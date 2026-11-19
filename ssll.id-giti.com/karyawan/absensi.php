@@ -580,7 +580,11 @@ $asset_version = '2026.09.02.2';
                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                     <span class="fw-bold text-slate-700 small"><i class="fa-solid fa-arrow-right-to-bracket text-primary me-1"></i>Absen Masuk</span>
                                     <?php if ($today_absen_data['masuk']): ?>
-                                        <span class="badge bg-success-subtle text-success-emphasis rounded-pill"><i class="fa-solid fa-check me-1"></i>Tercatat</span>
+                                        <?php if (($today_absen_data['masuk']['verif'] ?? 'Yes') === 'Pending'): ?>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill" title="Lokasi di luar radius kantor, menunggu persetujuan Admin"><i class="fa-solid fa-hourglass-half me-1"></i>Pending Verifikasi</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-success-subtle text-success-emphasis rounded-pill"><i class="fa-solid fa-check me-1"></i>Tercatat</span>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">Belum Absen</span>
                                     <?php endif; ?>
@@ -616,7 +620,11 @@ $asset_version = '2026.09.02.2';
                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                     <span class="fw-bold text-slate-700 small"><i class="fa-solid fa-arrow-right-from-bracket text-info me-1"></i>Absen Pulang</span>
                                     <?php if ($today_absen_data['pulang']): ?>
-                                        <span class="badge bg-success-subtle text-success-emphasis rounded-pill"><i class="fa-solid fa-check me-1"></i>Tercatat</span>
+                                        <?php if (($today_absen_data['pulang']['verif'] ?? 'Yes') === 'Pending'): ?>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill" title="Lokasi di luar radius kantor, menunggu persetujuan Admin"><i class="fa-solid fa-hourglass-half me-1"></i>Pending Verifikasi</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-success-subtle text-success-emphasis rounded-pill"><i class="fa-solid fa-check me-1"></i>Tercatat</span>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">Belum Absen</span>
                                     <?php endif; ?>
@@ -751,21 +759,19 @@ $asset_version = '2026.09.02.2';
             const cachedLng = localStorage.getItem('last_user_lng');
             const cachedTime = localStorage.getItem('last_user_time');
             
-            if (cachedLat && cachedLng && cachedTime && (Date.now() - parseInt(cachedTime)) < 3600000) {
+            const cachedDist = (cachedLat && cachedLng) ? getDistanceFromLatLonInM(parseFloat(cachedLat), parseFloat(cachedLng), targetLat, targetLng) : null;
+            if (cachedLat && cachedLng && cachedTime && (Date.now() - parseInt(cachedTime)) < 600000 && cachedDist !== null && cachedDist <= 150) {
                 userLat = parseFloat(cachedLat);
                 userLng = parseFloat(cachedLng);
                 userLocationAddress = localStorage.getItem('last_user_addr') || `Lat: ${userLat.toFixed(4)}, Lng: ${userLng.toFixed(4)}`;
                 
-                const distance = getDistanceFromLatLonInM(userLat, userLng, targetLat, targetLng);
-                let distanceText = distance !== null ? ` (Jarak: ${distance.toFixed(0)}m)` : '';
-                let locationIconClass = distance !== null && distance <= 150 ? 'text-success' : 'text-warning';
-                
-                locationStatusEl.html(`<i class="fas fa-map-marker-alt ${locationIconClass} me-2"></i> ${userLocationAddress.substring(0, 35)}...${distanceText}`);
-                if (distance > 150) { $('#locationWarning').removeClass('d-none'); } else { $('#locationWarning').addClass('d-none'); }
+                let distanceText = ` (Jarak: ${cachedDist.toFixed(0)}m)`;
+                locationStatusEl.html(`<i class="fas fa-map-marker-alt text-success me-2"></i> ${userLocationAddress.substring(0, 35)}...${distanceText}`);
+                $('#locationWarning').addClass('d-none');
                 
                 checkAbsenConditions();
             } else {
-                locationStatusEl.html('<i class="fas fa-spinner fa-spin me-2 text-primary"></i> Mengambil lokasi...');
+                locationStatusEl.html('<i class="fas fa-spinner fa-spin me-2 text-primary"></i> Mengambil lokasi GPS akurat...');
             }
 
             if (!navigator.geolocation) {
@@ -803,6 +809,7 @@ $asset_version = '2026.09.02.2';
                     .catch(() => { });
             }
 
+            // Prioritaskan GPS akurasi tinggi terlebih dahulu agar lokasi Wi-Fi/ISP tidak meleset >150m
             navigator.geolocation.getCurrentPosition(
                 handlePositionSuccess,
                 function(error) {
@@ -817,10 +824,10 @@ $asset_version = '2026.09.02.2';
                                 checkAbsenConditions();
                             }
                         },
-                        { enableHighAccuracy: true, timeout: 5000, maximumAge: 300000 }
+                        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
                     );
                 },
-                { enableHighAccuracy: false, timeout: 3000, maximumAge: 300000 }
+                { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
             );
         }
 
@@ -1183,7 +1190,7 @@ $asset_version = '2026.09.02.2';
                 success: function(response) {
                     window.onbeforeunload = null;
                     if (response && response.success) { 
-                        alert('Absen ' + attendanceType + ' berhasil dicatat!'); 
+                        alert(response.message || ('Absen ' + attendanceType + ' berhasil dicatat!')); 
                         location.reload(); 
                     } else { 
                         $('#fullScreenLoader').addClass('d-none'); 

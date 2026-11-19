@@ -254,7 +254,11 @@ try {
             }
         }
 
-        sendJsonResponse(true, 'Presensi ' . $type . ' berhasil dicatat.');
+        if ($verif_status === 'Yes') {
+            sendJsonResponse(true, 'Presensi ' . $type . ' berhasil dicatat.');
+        } else {
+            sendJsonResponse(true, 'Presensi ' . $type . ' tercatat di luar radius kantor (>150m) dan menunggu verifikasi Admin agar terbaca di rekap.');
+        }
     } else {
         if (file_exists($filepath)) @unlink($filepath);
         sendJsonResponse(false, 'Gagal menyimpan data presensi: ' . $stmt->error);

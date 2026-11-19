@@ -23,11 +23,17 @@ if (!in_array($status_verif, ['Yes', 'No'])) {
 }
 
 // 1. Ambil semua detail yang diperlukan dari data absensi manual dan karyawan
+// Hindari pencocokan string kosong ('') pada pin/nik yang dapat mengenai akun non-karyawan
 $stmt_get = $conn->prepare("
     SELECT am.tgl_absen, am.nama, am.nip, k.pin_absen, k.nik 
     FROM absen_manual am
-    JOIN karyawan k ON (am.nip = k.nip OR am.nip = k.pin_absen OR am.nip = k.nik OR am.pin = k.pin_absen OR am.pin = k.nik)
+    JOIN karyawan k ON (
+        (am.nip != '' AND (am.nip = k.nip OR am.nip = k.pin_absen OR am.nip = k.nik))
+        OR (am.pin != '' AND (am.pin = k.pin_absen OR am.pin = k.nik))
+    )
     WHERE am.id = ?
+    ORDER BY (am.nip = k.nip) DESC
+    LIMIT 1
 ");
 $stmt_get->bind_param("i", $id_absen);
 $stmt_get->execute();
