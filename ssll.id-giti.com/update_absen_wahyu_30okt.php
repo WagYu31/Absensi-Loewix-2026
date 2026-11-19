@@ -196,8 +196,29 @@ try {
             }
 
             if (!$miss_in) {
+                $cur_shift = $shift;
+                $stmt_sr = $conn->prepare("SELECT shifting FROM shift_req WHERE nip = ? AND ? BETWEEN tgl_mulai AND tgl_selesai LIMIT 1");
+                if ($stmt_sr) {
+                    $stmt_sr->bind_param("ss", $pin, $d_str);
+                    $stmt_sr->execute();
+                    $res_sr = $stmt_sr->get_result();
+                    if ($r_sr = $res_sr->fetch_assoc()) $cur_shift = $r_sr['shifting'];
+                    $stmt_sr->close();
+                }
                 $dayEng = date('l', strtotime($d_str));
-                $jadwal = ($dayEng === 'Saturday') ? '08:30:00' : '09:00:00';
+                if ($dayEng === 'Saturday') {
+                    if ($cur_shift === 'T') $cur_shift = 'TW';
+                    elseif ($cur_shift === 'P8') $cur_shift = 'P8W';
+                    else $cur_shift = 'W';
+                }
+                $jadwal = match ($cur_shift) {
+                    'P' => '07:00:00',
+                    'P8', 'P8W' => '08:00:00',
+                    'M', 'W' => '08:30:00',
+                    'S' => '09:30:00',
+                    'T', 'TW' => '09:10:00',
+                    default => '09:00:00',
+                };
                 $jadwal_unix = strtotime("$d_str $jadwal");
                 if ($dt_in->getTimestamp() > $jadwal_unix) {
                     $total_menit += floor(($dt_in->getTimestamp() - $jadwal_unix) / 60);
@@ -225,9 +246,19 @@ try {
     }
     $denda_akhir = $denda_telat + ($total_tidak_absen * $gabsen);
 
+    // Hanya update baris denda & rincian_gaji khusus "Periode Oktober 2026" milik Wahyu (tidak menyentuh periode bulan lain / denda lain)
     $ket_denda = "Denda telat Periode Oktober 2026 {$total_menit}m" . ($total_tidak_absen > 0 ? " dan Tidak Absen {$total_tidak_absen} kali" : "");
-    $conn->query("UPDATE denda SET jumlah = $denda_akhir, keterangan = '$ket_denda' WHERE (nip = '$nip' OR nip = '$nik') AND MONTH(tanggal) = 10 AND YEAR(tanggal) = 2026 AND ket1 = 'Denda'");
-    $conn->query("UPDATE rincian_gaji SET denda = $denda_akhir WHERE (nip = '$nip' OR nip = '$nik') AND MONTH(tanggal) = 10 AND YEAR(tanggal) = 2026");
+    $res_existing_denda = $conn->query("SELECT id_denda, nip AS denda_nip, tanggal, jumlah FROM denda WHERE (nip = '$nip' OR nip = '$nik') AND ket1 = 'Denda' AND keterangan LIKE 'Denda telat Periode Oktober 2026%' ORDER BY id_denda DESC LIMIT 1");
+    if ($res_existing_denda && $row_ed = $res_existing_denda->fetch_assoc()) {
+        $id_ed = (int)$row_ed['id_denda'];
+        $old_jml = (float)$row_ed['jumlah'];
+        $bln_ed = (int)date('m', strtotime($row_ed['tanggal']));
+        $thn_ed = (int)date('Y', strtotime($row_ed['tanggal']));
+        $nip_ed = $conn->real_escape_string($row_ed['denda_nip']);
+
+        $conn->query("UPDATE denda SET jumlah = $denda_akhir, keterangan = '$ket_denda' WHERE id_denda = $id_ed");
+        $conn->query("UPDATE rincian_gaji SET denda = GREATEST(0, denda - $old_jml + $denda_akhir) WHERE nip = '$nip_ed' AND MONTH(tanggal) = $bln_ed AND YEAR(tanggal) = $thn_ed");
+    }
 
     $conn->commit();
     $sukses = true;
@@ -321,3 +352,4 @@ if ($is_cli) {
 </div>
 </body>
 </html>
+
