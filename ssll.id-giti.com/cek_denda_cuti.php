@@ -63,13 +63,13 @@ function cutiMap($conn, $from, $to) {
 $cuti_ytd = cutiMap($conn, $year_start_str, $month_end_str);
 $cuti_bln = cutiMap($conn, $month_start_str, $month_end_str);
 
-// Tunjangan lainnya dari rincian_gaji periode gaji
-$tl_map = [];
-$st = $conn->prepare("SELECT nip, tunjangan_lainnya FROM rincian_gaji WHERE MONTH(tanggal) = ? AND YEAR(tanggal) = ?");
+// Gaji & tunjangan jabatan dari rincian_gaji periode gaji (sama dengan slip gaji)
+$rg_map = [];
+$st = $conn->prepare("SELECT nip, gaji, tunjangan_jabatan FROM rincian_gaji WHERE MONTH(tanggal) = ? AND YEAR(tanggal) = ?");
 $st->bind_param("ss", $bulan_gaji, $tahun_gaji);
 $st->execute();
 $res = $st->get_result();
-while ($r = $res->fetch_assoc()) $tl_map[$r['nip']] = (float)$r['tunjangan_lainnya'];
+while ($r = $res->fetch_assoc()) $rg_map[$r['nip']] = $r;
 $st->close();
 
 function tunjanganMasaKerja($tgl_masuk) {
@@ -98,7 +98,7 @@ $rp = fn($n) => 'Rp ' . number_format($n, 0, ',', '.');
 $bln = ['01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni','07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'];
 
 echo "\n=== CEK DENDA CUTI — Slip Gaji {$bln[$bulan_gaji]} $tahun_gaji (cuti bulan {$bln[$periode_denda_dt->format('m')]} $tahun_denda) ===\n";
-echo "Jatah cuti tahunan $tahun_denda: $jatah_global hari | Rumus: (Gaji Pokok + Tunjangan) / 26 x hari lebih\n\n";
+echo "Jatah cuti tahunan $tahun_denda: $jatah_global hari | Rumus: (Gaji Pokok + Tunj. Jabatan + Masa Kerja) / 26 x hari lebih\n\n";
 printf("%-5s %-28s %5s %6s %6s %5s %6s %14s %14s %14s\n", 'NIK', 'Nama', 'Jatah', 'YTD', 'BlnIni', 'Sisa', 'Lebih', 'Gaji+Tunj', 'Per Hari', 'Denda Cuti');
 echo str_repeat('-', 125) . "\n";
 
@@ -122,7 +122,10 @@ foreach ($karyawan as $k) {
     $sisa_sebelum = $jatah - ($ytd - $bulan_ini);
     $lebih = ($sisa_sebelum < $bulan_ini) ? $bulan_ini - max(0, $sisa_sebelum) : 0;
 
-    $gaji_tunj = (float)$k['gaji_pokok'] + (float)$k['tunjangan'] + tunjanganMasaKerja($k['tanggal_masuk']) + ($tl_map[$nip] ?? 0);
+    $rg = $rg_map[$nip] ?? null;
+    $gaji_dasar = ($rg && (float)$rg['gaji'] != 0) ? (float)$rg['gaji'] : (float)$k['gaji_pokok'];
+    $tunj_jab = ($rg && (float)$rg['tunjangan_jabatan'] != 0) ? (float)$rg['tunjangan_jabatan'] : 0;
+    $gaji_tunj = $gaji_dasar + $tunj_jab + tunjanganMasaKerja($k['tanggal_masuk']);
     $per_hari = $gaji_tunj / 26;
     $denda = $per_hari * $lebih;
 

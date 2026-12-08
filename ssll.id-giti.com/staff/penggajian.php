@@ -550,7 +550,10 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
                                                     $hari_kena_denda = $total_cuti_terpakai_bulan_ini - max(0, $sisa_cuti_sebelum_bulan_ini);
                                                 }
                                                 
-                                                $total_gaji_untuk_denda = $karyawan['gaji_pokok'] + $total_tunjangan;
+                                                // Samakan dengan slip gaji: Gaji Pokok + Tunjangan Jabatan + Masa Kerja (tanpa Tunjangan Lain-lain/Biaya Pengganti)
+                                                $gaji_dasar_denda = (!empty($data['gaji']) && $data['gaji'] != 0) ? $data['gaji'] : $karyawan['gaji_pokok'];
+                                                $tunj_jabatan_denda = (!empty($data['tunjangan_jabatan']) && $data['tunjangan_jabatan'] != 0) ? $data['tunjangan_jabatan'] : 0;
+                                                $total_gaji_untuk_denda = $gaji_dasar_denda + $tunj_jabatan_denda + $tunjangan_masa_kerja;
                                                 $denda_per_hari = $total_gaji_untuk_denda / 26;
                                                 $total_denda_cuti = $denda_per_hari * $hari_kena_denda;
                                                 
