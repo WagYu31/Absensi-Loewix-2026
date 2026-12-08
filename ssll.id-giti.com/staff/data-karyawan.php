@@ -52,7 +52,7 @@ if ($res_jabatan) {
     }
 }
 
-$query = "SELECT nik, nama, jabatan, tanggal_masuk, nomor_handphone, alamat, status_karyawan, nip, gaji_pokok, pas_photo FROM karyawan WHERE deleted_at IS NULL AND nip NOT IN (SELECT nip FROM users WHERE role = 'superadmin') ORDER BY nama ASC";
+$query = "SELECT nik, nama, jabatan, tanggal_masuk, nomor_handphone, email, alamat, status_karyawan, nip, gaji_pokok, pas_photo FROM karyawan WHERE deleted_at IS NULL AND nip NOT IN (SELECT nip FROM users WHERE role = 'superadmin') ORDER BY nama ASC";
 $result = $conn->query($query);
 if (!$result) {
     die("Query gagal dieksekusi: " . $conn->error);
@@ -378,7 +378,7 @@ $asset_version = time();
                     <div class="row g-2 align-items-center">
                         <div class="col-12 col-md-4">
                             <label class="mb-1"><i class="fa-solid fa-magnifying-glass me-1 text-primary"></i>Pencarian Cepat</label>
-                            <input type="text" id="searchInput" class="form-control" placeholder="Cari nama, NIK, Jabatan, atau No. HP..." onkeyup="applyFilter()">
+                            <input type="text" id="searchInput" class="form-control" placeholder="Cari nama, NIK, Jabatan, Email, atau No. HP..." onkeyup="applyFilter()">
                         </div>
 
                         <div class="col-6 col-md-3">
@@ -422,6 +422,7 @@ $asset_version = time();
                                         <th>Jabatan</th>
                                         <th>Tgl. Masuk</th>
                                         <th>No. Handphone</th>
+                                        <th>Email</th>
                                         <th class="text-center">Status</th>
                                         <th class="text-center">Aksi</th>
                                     </tr>
@@ -429,7 +430,7 @@ $asset_version = time();
                                 <tbody>
                                     <?php if (empty($karyawanData)): ?>
                                         <tr>
-                                            <td colspan="7" class="text-center text-muted p-4">Belum ada data karyawan.</td>
+                                            <td colspan="8" class="text-center text-muted p-4">Belum ada data karyawan.</td>
                                         </tr>
                                     <?php endif; ?>
                                     <?php foreach ($karyawanData as $karyawan) :
@@ -441,6 +442,7 @@ $asset_version = time();
                                             data-nik="<?php echo htmlspecialchars(strtolower($karyawan['nik'])); ?>"
                                             data-jabatan="<?php echo htmlspecialchars(strtolower($karyawan['jabatan'])); ?>"
                                             data-phone="<?php echo htmlspecialchars(strtolower($karyawan['nomor_handphone'])); ?>"
+                                            data-email="<?php echo htmlspecialchars(strtolower($karyawan['email'] ?? '')); ?>"
                                             data-status="<?php echo htmlspecialchars(strtolower($karyawan['status_karyawan'])); ?>">
                                             <td class="fw-bold text-secondary"><?php echo htmlspecialchars($karyawan['nik']); ?></td>
                                             <td>
@@ -472,6 +474,14 @@ $asset_version = time();
                                                      $waLink = 'https://api.whatsapp.com/send?phone=' . (substr($nomorHandphone, 0, 1) === '0' ? '62' . substr($nomorHandphone, 1) : $nomorHandphone);
                                                  ?>
                                                      <a href="<?php echo $waLink; ?>" target="_blank" class="text-decoration-none fw-semibold text-success"><i class="fa-brands fa-whatsapp me-1 fs-6"></i><?php echo htmlspecialchars($nomorHandphone); ?></a>
+                                                 <?php else: ?>
+                                                     <span class="text-muted small">-</span>
+                                                 <?php endif; ?>
+                                             </td>
+                                             <td>
+                                                 <?php $emailKar = trim($karyawan['email'] ?? ''); ?>
+                                                 <?php if ($emailKar !== ''): ?>
+                                                     <a href="mailto:<?php echo htmlspecialchars($emailKar); ?>" class="text-decoration-none fw-medium text-primary"><i class="fa-regular fa-envelope me-1"></i><?php echo htmlspecialchars($emailKar); ?></a>
                                                  <?php else: ?>
                                                      <span class="text-muted small">-</span>
                                                  <?php endif; ?>
@@ -690,9 +700,10 @@ $asset_version = time();
             const nik = $(this).attr('data-nik') || '';
             const jabatan = $(this).attr('data-jabatan') || '';
             const phone = $(this).attr('data-phone') || '';
+            const email = $(this).attr('data-email') || '';
             const status = $(this).attr('data-status') || '';
 
-            const matchSearch = query === '' || name.includes(query) || nik.includes(query) || jabatan.includes(query) || phone.includes(query);
+            const matchSearch = query === '' || name.includes(query) || nik.includes(query) || jabatan.includes(query) || phone.includes(query) || email.includes(query);
             const matchStatus = selectedStatus === 'all' || status === selectedStatus;
             const matchJabatan = selectedJabatan === 'all' || jabatan === selectedJabatan;
 
