@@ -8,6 +8,7 @@ if (!isset($_SESSION['nip']) || $_SESSION['role'] !== 'karyawan') {
 
 include '../conn.php';
 include 'get-kar-login-data.php';
+include_once __DIR__ . '/render_announcement_modal.php';
 
 // Ambil 3 pengumuman terbaru
 $pengumuman_list = [];
@@ -203,108 +204,6 @@ if ($hour < 11) {
             transform: translateY(-1px) scale(1.03);
             box-shadow: 0 6px 18px rgba(37, 99, 235, 0.4);
             color: #ffffff !important;
-        }
-
-        /* Modern Premium Modal Styles */
-        .modal-backdrop.show {
-            background-color: rgba(15, 23, 42, 0.75) !important;
-            backdrop-filter: blur(8px) !important;
-        }
-        .modern-announcement-modal .modal-content {
-            border-radius: 28px !important;
-            border: 1px solid rgba(255, 255, 255, 0.8) !important;
-            background: rgba(255, 255, 255, 0.98) !important;
-            backdrop-filter: blur(25px) !important;
-            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.03) !important;
-            overflow: hidden;
-            animation: modalPopIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        @keyframes modalPopIn {
-            0% { transform: scale(0.92) translateY(20px); opacity: 0; }
-            100% { transform: scale(1) translateY(0); opacity: 1; }
-        }
-        .modern-announcement-modal .modal-header {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
-            color: #ffffff !important;
-            padding: 1.5rem 1.75rem !important;
-            border-bottom: none !important;
-            position: relative;
-        }
-        .modern-announcement-modal .modal-header .modal-title {
-            color: #ffffff !important;
-            font-size: 1.2rem !important;
-            font-weight: 800 !important;
-            letter-spacing: -0.3px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-        .modern-announcement-modal .btn-close-modal {
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.12);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.85rem;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            outline: none;
-        }
-        .modern-announcement-modal .btn-close-modal:hover {
-            background: rgba(255, 255, 255, 0.25);
-            transform: rotate(90deg);
-            color: #ffffff;
-        }
-        .modern-announcement-modal .modal-body {
-            padding: 1.75rem !important;
-        }
-        .modern-announcement-modal .meta-badge-box {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            padding: 8px 14px;
-            border-radius: 14px;
-            font-size: 0.82rem;
-            color: #64748b;
-            font-weight: 600;
-        }
-        .modern-announcement-modal .announcement-body-card {
-            background: #ffffff;
-            border: 1px solid #f1f5f9;
-            border-radius: 18px;
-            padding: 1.5rem;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.02);
-            color: #1e293b;
-            font-size: 0.98rem;
-            line-height: 1.7;
-            letter-spacing: -0.1px;
-        }
-        .modern-announcement-modal .modal-footer {
-            background: #f8fafc !important;
-            border-top: 1px solid #f1f5f9 !important;
-            padding: 1rem 1.75rem !important;
-        }
-        .btn-dismiss-announcement {
-            background: #e2e8f0;
-            color: #334155;
-            font-weight: 700;
-            font-size: 0.88rem;
-            padding: 9px 24px;
-            border-radius: 50px;
-            border: none;
-            transition: all 0.2s ease;
-        }
-        .btn-dismiss-announcement:hover {
-            background: #cbd5e1;
-            color: #0f172a;
-            transform: translateY(-1px);
         }
 
         /* Executive Hero Card Styling */
@@ -786,6 +685,7 @@ if ($hour < 11) {
         .icon-sky { background: linear-gradient(135deg, #0284c7, #38bdf8) !important; color: #ffffff !important; box-shadow: 0 6px 16px rgba(56, 189, 248, 0.35) !important; }
         .icon-emerald { background: linear-gradient(135deg, #0f172a, #334155) !important; color: #ffffff !important; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.35) !important; }
     </style>
+    <?php renderAppleAnnouncementStyles(); ?>
 </head>
 
 <body>
@@ -866,15 +766,15 @@ if ($hour < 11) {
                                             <?php echo $item['judul']; ?>
                                         </a>
                                         <div class="d-flex align-items-center gap-2 flex-wrap">
-                                            <span class="text-muted" style="font-size: 0.75rem;"><i class="fa-regular fa-calendar me-1"></i><?php echo date('d M Y', strtotime($item['created_at'])); ?></span>
+                                            <span class="text-muted" style="font-size: 0.75rem;"><i class="fa-regular fa-calendar me-1"></i><?php echo formatTanggalIndoPengumuman($item['created_at'], false); ?></span>
                                             <?php
                                             $jenis_lower = strtolower($item['jenis']);
                                             if ($jenis_lower === 'penting') {
-                                                echo '<span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold rounded-pill px-2.5 py-0.5" style="font-size:0.68rem;"><i class="fa-solid fa-circle-exclamation me-1"></i>Penting</span>';
+                                                echo '<span class="ann-cat-pill ann-cat-penting" style="font-size:0.65rem;padding:2px 8px;">Penting</span>';
                                             } elseif ($jenis_lower === 'acara') {
-                                                echo '<span class="badge bg-warning-subtle text-dark border border-warning fw-bold rounded-pill px-2.5 py-0.5" style="font-size:0.68rem;"><i class="fa-solid fa-calendar-star me-1"></i>Acara</span>';
+                                                echo '<span class="ann-cat-pill ann-cat-acara" style="font-size:0.65rem;padding:2px 8px;">Acara</span>';
                                             } else {
-                                                echo '<span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold rounded-pill px-2.5 py-0.5" style="font-size:0.68rem;"><i class="fa-solid fa-circle-info me-1"></i>Info</span>';
+                                                echo '<span class="ann-cat-pill ann-cat-info" style="font-size:0.65rem;padding:2px 8px;">Info</span>';
                                             }
                                             ?>
                                         </div>
@@ -1175,56 +1075,13 @@ if ($hour < 11) {
     </script>
 
     <!-- Modals for Home Announcements -->
-    <?php if (!empty($pengumuman_list)): ?>
-        <?php foreach ($pengumuman_list as $item_modal): ?>
-            <div class="modal fade modern-announcement-modal" id="announcementHomeModal_<?php echo $item_modal['id']; ?>" tabindex="-1" aria-hidden="true" style="z-index: 1100;">
-                <div class="modal-dialog modal-lg modal-dialog-centered">
-                    <div class="modal-content shadow-lg border-0">
-                        <div class="modal-header d-flex align-items-center justify-content-between">
-                            <h5 class="modal-title m-0">
-                                <i class="fa-solid fa-bullhorn text-warning me-2"></i><?php echo $item_modal['judul']; ?>
-                            </h5>
-                            <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Close">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                                <div class="meta-badge-box">
-                                    <i class="fa-regular fa-calendar-days text-primary"></i>
-                                    <span>Diposting: <?php echo date('d F Y, H:i', strtotime($item_modal['created_at'])); ?> WIB</span>
-                                </div>
-                                <?php
-                                $modal_jenis_lower = strtolower($item_modal['jenis']);
-                                if ($modal_jenis_lower === 'penting') {
-                                    echo '<span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold rounded-pill px-3 py-1.5"><i class="fa-solid fa-triangle-exclamation me-1.5"></i>PENTING</span>';
-                                } elseif ($modal_jenis_lower === 'acara') {
-                                    echo '<span class="badge bg-warning-subtle text-dark border border-warning fw-bold rounded-pill px-3 py-1.5"><i class="fa-solid fa-calendar-check me-1.5"></i>ACARA</span>';
-                                } else {
-                                    echo '<span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold rounded-pill px-3 py-1.5"><i class="fa-solid fa-info-circle me-1.5"></i>INFORMASI</span>';
-                                }
-                                ?>
-                            </div>
-
-                            <?php if (!empty($item_modal['gambar']) && file_exists('../uploads/pengumuman/' . $item_modal['gambar'])): ?>
-                                <div class="mb-3 text-center">
-                                    <img src="../uploads/pengumuman/<?php echo htmlspecialchars($item_modal['gambar']); ?>" class="img-fluid rounded-4 shadow-sm" style="max-height: 380px; width: 100%; object-fit: contain; background: #f8fafc; border: 1px solid #e2e8f0; padding: 6px;">
-                                </div>
-                            <?php endif; ?>
-
-                            <div class="announcement-body-card">
-                                <?php echo $item_modal['isi']; ?>
-                            </div>
-                        </div>
-                        <div class="modal-footer d-flex justify-content-end">
-                            <button type="button" class="btn-dismiss-announcement" data-bs-dismiss="modal">
-                                <i class="fa-solid fa-check me-1.5"></i>Tutup Pengumuman
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        <?php endforeach; ?>
-    <?php endif; ?>
+    <?php
+    renderAppleAnnouncementStyles();
+    if (!empty($pengumuman_list)):
+        foreach ($pengumuman_list as $item_modal):
+            renderAppleAnnouncementModal($item_modal, 'announcementHomeModal_' . $item_modal['id']);
+        endforeach;
+    endif;
+    ?>
 </body>
 </html>
