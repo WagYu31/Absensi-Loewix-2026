@@ -1,0 +1,118 @@
+package config
+
+import (
+	"bufio"
+	"fmt"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Config struct {
+	Addr                string
+	PublicBaseURL       string
+	DBHost              string
+	DBPort              string
+	DBUser              string
+	DBPass              string
+	DBName              string
+	JWTSecret           string
+	JWTExpiry           time.Duration
+	UploadAttendanceDir string
+	UploadRootDir       string
+	OfficeLat           float64
+	OfficeLon           float64
+	OfficeRadiusMeters  float64
+}
+
+func Load() (*Config, error) {
+	// Muat file .env lokal jika tersedia (tidak menimpa environment variable sistem).
+	loadDotEnv(".env")
+
+	expiryHours := getEnvInt("JWT_EXPIRY_HOURS", 720) // default 30 hari
+
+	cfg := &Config{
+		Addr:                getEnv("APP_ADDR", "127.0.0.1:8080"),
+		PublicBaseURL:       strings.TrimRight(getEnv("PUBLIC_BASE_URL", "https://ssll.id-giti.com"), "/"),
+		DBHost:              getEnv("DB_HOST", "127.0.0.1"),
+		DBPort:              getEnv("DB_PORT", "3306"),
+		DBUser:              getEnv("DB_USER", "u836263092_ssll"),
+		DBPass:              getEnv("DB_PASS", ""),
+		DBName:              getEnv("DB_NAME", "u836263092_ssll"),
+		JWTSecret:           getEnv("JWT_SECRET", ""),
+		JWTExpiry:           time.Duration(expiryHours) * time.Hour,
+		UploadAttendanceDir: getEnv("UPLOAD_ATTENDANCE_DIR", "../ssll.id-giti.com/uploads/attendance"),
+		UploadRootDir:       getEnv("UPLOAD_ROOT_DIR", "../ssll.id-giti.com/uploads"),
+		OfficeLat:           getEnvFloat("OFFICE_LAT", -6.130189784035325),
+		OfficeLon:           getEnvFloat("OFFICE_LON", 106.75142085117402),
+		OfficeRadiusMeters:  getEnvFloat("OFFICE_RADIUS_METERS", 150),
+	}
+
+	if cfg.JWTSecret == "" {
+		return nil, fmt.Errorf("JWT_SECRET wajib diisi di environment atau file .env")
+	}
+
+	return cfg, nil
+}
+
+func (c *Config) MySQLDSN() string {
+	tz := url.QueryEscape("'+07:00'")
+	loc := url.QueryEscape("Asia/Jakarta")
+	return fmt.Sprintf(
+		"%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=true&loc=%s&time_zone=%s",
+		c.DBUser, c.DBPass, c.DBHost, c.DBPort, c.DBName, loc, tz,
+	)
+}
+
+func loadDotEnv(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		idx := strings.IndexByte(line, '=')
+		if idx <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:idx])
+		val := strings.TrimSpace(line[idx+1:])
+		val = strings.Trim(val, `"'`)
+		if _, exists := os.LookupEnv(key); !exists {
+			_ = os.Setenv(key, val)
+		}
+	}
+}
+
+func getEnv(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func getEnvInt(key string, fallback int) int {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return fallback
+}
+
+func getEnvFloat(key string, fallback float64) float64 {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f
+		}
+	}
+	return fallback
+}

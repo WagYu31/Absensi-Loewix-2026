@@ -1,0 +1,17 @@
+[Unit]
+Description=Absensi Loewix Go REST API
+After=network.target mysql.service mysqld.service
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/ssll.id-giti.com/api-go
+EnvironmentFile=/www/wwwroot/ssll.id-giti.com/api-go/.env
+ExecStart=/www/wwwroot/ssll.id-giti.com/api-go/absensi-api-linux-amd64
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

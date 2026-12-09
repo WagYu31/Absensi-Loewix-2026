@@ -1,0 +1,190 @@
+import Foundation
+import UIKit
+
+enum APIError: LocalizedError {
+    case invalidURL
+    case unauthorized(String)
+    case server(String)
+    case network(String)
+    case decoding(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL:
+            return "URL server tidak valid."
+        case .unauthorized(let msg),
+             .server(let msg),
+             .network(let msg),
+             .decoding(let msg):
+            return msg
+        }
+    }
+}
+
+final class APIClient {
+    static let shared = APIClient()
+
+    private let session: URLSession
+    private let decoder = JSONDecoder()
+
+    private init() {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 25
+        config.timeoutIntervalForResource = 60
+        self.session = URLSession(configuration: config)
+    }
+
+    private func makeURL(path: String, queryItems: [URLQueryItem] = []) throws -> URL {
+        let base = AppConfig.apiBaseURL
+        guard var components = URLComponents(string: base + path) else {
+            throw APIError.invalidURL
+        }
+        if !queryItems.isEmpty {
+            components.queryItems = queryItems
+        }
+        guard let url = components.url else {
+            throw APIError.invalidURL
+        }
+        return url
+    }
+
+    private func perform<T: Decodable>(_ request: URLRequest) async throws -> (data: T, message: String) {
+        let rawData: Data
+        let response: URLResponse
+        do {
+            (rawData, response) = try await session.data(for: request)
+        } catch {
+            throw APIError.network("Tidak dapat terhubung ke server. Periksa koneksi internet Anda.")
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError.network("Respons server tidak valid.")
+        }
+
+        let envelope: APIEnvelope<T>
+        do {
+            envelope = try decoder.decode(APIEnvelope<T>.self, from: rawData)
+        } catch {
+            if http.statusCode == 401 {
+                throw APIError.unauthorized("Sesi login berakhir. Silakan login kembali.")
+            }
+            if http.statusCode >= 500 {
+                throw APIError.server("Server sedang bermasalah (HTTP \(http.statusCode)).")
+            }
+            throw APIError.decoding("Gagal membaca data dari server (HTTP \(http.statusCode)).")
+        }
+
+        if http.statusCode == 401 {
+            throw APIError.unauthorized(envelope.message ?? "Sesi login berakhir. Silakan login kembali.")
+        }
+
+        guard envelope.success, let payload = envelope.data else {
+            throw APIError.server(envelope.message ?? "Permintaan gagal diproses (HTTP \(http.statusCode)).")
+        }
+
+        return (payload, envelope.message ?? "")
+    }
+
+    func login(username: String, password: String) async throws -> LoginPayload {
+        let url = try makeURL(path: "/auth/login")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body = ["username": username, "password": password]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (payload, _): (LoginPayload, String) = try await perform(req)
+        return payload
+    }
+
+    func fetchMe(token: String) async throws -> Employee {
+        let url = try makeURL(path: "/auth/me")
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (emp, _): (Employee, String) = try await perform(req)
+        return emp
+    }
+
+    func fetchDashboard(token: String) async throws -> DashboardData {
+        let url = try makeURL(path: "/dashboard")
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (DashboardData, String) = try await perform(req)
+        return data
+    }
+
+    func fetchTodayAttendance(token: String) async throws -> TodayStatusData {
+        let url = try makeURL(path: "/attendance/today")
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (TodayStatusData, String) = try await perform(req)
+        return data
+    }
+
+    func fetchHistory(token: String, month: Int, year: Int) async throws -> MonthlyHistoryData {
+        let url = try makeURL(
+            path: "/attendance/history",
+            queryItems: [
+                URLQueryItem(name: "bulan", value: String(month)),
+                URLQueryItem(name: "tahun", value: String(year))
+            ]
+        )
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (MonthlyHistoryData, String) = try await perform(req)
+        return data
+    }
+
+    func submitAttendance(
+        token: String,
+        type: String,
+        imageData: Data,
+        latitude: Double?,
+        longitude: Double?,
+        locationAddress: String,
+        deviceName: String
+    ) async throws -> (data: SubmitAttendanceData, message: String) {
+        let url = try makeURL(path: "/attendance/submit")
+        let boundary = "Boundary-\(UUID().uuidString)"
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        var body = Data()
+        func appendField(_ name: String, _ value: String) {
+            body.append(Data("--\(boundary)\r\n".utf8))
+            body.append(Data("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".utf8))
+            body.append(Data("\(value)\r\n".utf8))
+        }
+
+        appendField("tipe_absen", type)
+        appendField("lokasi_absen", locationAddress)
+        appendField("device_name", deviceName)
+        if let lat = latitude {
+            appendField("latitude", String(format: "%.7f", lat))
+        }
+        if let lon = longitude {
+            appendField("longitude", String(format: "%.7f", lon))
+        }
+
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"photo\"; filename=\"selfie.jpg\"\r\n".utf8))
+        body.append(Data("Content-Type: image/jpeg\r\n\r\n".utf8))
+        body.append(imageData)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+
+        req.httpBody = body
+        return try await perform(req)
+    }
+
+    func updateProfile(token: String, payload: UpdateProfilePayload) async throws -> (data: Employee, message: String) {
+        let url = try makeURL(path: "/profile")
+        var req = URLRequest(url: url)
+        req.httpMethod = "PUT"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(payload)
+        return try await perform(req)
+    }
+}

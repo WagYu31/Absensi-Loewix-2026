@@ -1,0 +1,7 @@
+*.xcuserdata
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+.DS_Store

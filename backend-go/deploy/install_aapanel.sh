@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+WEBROOT="/www/wwwroot/ssll.id-giti.com"
+REPO_DEPLOY_DIR="${WEBROOT}/backend-go/deploy"
+TARGET_DIR="${WEBROOT}/api-go"
+BIN_SRC="${REPO_DEPLOY_DIR}/absensi-api-linux-amd64"
+BIN_DST="${TARGET_DIR}/absensi-api-linux-amd64"
+ENV_FILE="${TARGET_DIR}/.env"
+SERVICE_SRC="${REPO_DEPLOY_DIR}/absensi-api.service"
+SERVICE_DST="/etc/systemd/system/absensi-api.service"
+CONN_PHP="${WEBROOT}/conn.php"
+
+if [[ "${EUID}" -ne 0 ]]; then
+  echo "Harap jalankan dengan sudo: sudo bash backend-go/deploy/install_aapanel.sh"
+  exit 1
+fi
+
+if [[ ! -f "${BIN_SRC}" ]]; then
+  echo "ERROR: Binary ${BIN_SRC} tidak ditemukan. Pastikan sudah git pull origin main."
+  exit 1
+fi
+
+echo "==> 1. Menyiapkan folder ${TARGET_DIR}..."
+mkdir -p "${TARGET_DIR}"
+mkdir -p "${WEBROOT}/uploads/attendance"
+
+echo "==> 2. Memasang binary Go API..."
+systemctl stop absensi-api 2>/dev/null || true
+cp -f "${BIN_SRC}" "${BIN_DST}"
+chmod 755 "${BIN_DST}"
+
+if [[ ! -f "${ENV_FILE}" ]]; then
+  echo "==> 3. Membuat ${ENV_FILE} otomatis dari conn.php + JWT secret acak..."
+  DB_USER="u836263092_ssll"
+  DB_PASS=""
+  DB_NAME="u836263092_ssll"
+
+  if [[ -f "${CONN_PHP}" ]]; then
+    DB_USER=$(sed -n 's/^\$user[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${CONN_PHP}" | head -n1 || echo "u836263092_ssll")
+    DB_PASS=$(sed -n 's/^\$password[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${CONN_PHP}" | head -n1 || true)
+    DB_NAME=$(sed -n 's/^\$database[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${CONN_PHP}" | head -n1 || echo "u836263092_ssll")
+  fi
+
+  JWT_SECRET=$(openssl rand -hex 32)
+
+  cat > "${ENV_FILE}" <<EOF
+APP_ADDR=127.0.0.1:8080
+PUBLIC_BASE_URL=https://ssll.id-giti.com
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=${DB_USER}
+DB_PASS=${DB_PASS}
+DB_NAME=${DB_NAME}
+JWT_SECRET=${JWT_SECRET}
+JWT_EXPIRY_HOURS=720
+UPLOAD_ATTENDANCE_DIR=${WEBROOT}/uploads/attendance
+UPLOAD_ROOT_DIR=${WEBROOT}/uploads
+OFFICE_LAT=-6.130189784035325
+OFFICE_LON=106.75142085117402
+OFFICE_RADIUS_METERS=150
+EOF
+  chmod 600 "${ENV_FILE}"
+else
+  echo "==> 3. File ${ENV_FILE} sudah ada (dipertahankan agar JWT_SECRET tidak berubah)."
+fi
+
+if id -u www >/dev/null 2>&1; then
+  chown -R www:www "${TARGET_DIR}"
+  chown -R www:www "${WEBROOT}/uploads/attendance"
+fi
+
+echo "==> 4. Memasang & menjalankan systemd service absensi-api..."
+cp -f "${SERVICE_SRC}" "${SERVICE_DST}"
+systemctl daemon-reload
+systemctl enable absensi-api
+systemctl restart absensi-api
+
+sleep 2
+echo "==> 5. Cek status service & health endpoint lokal..."
+systemctl is-active absensi-api
+curl -fsS http://127.0.0.1:8080/api/v1/health
+echo ""
+echo "SELESAI! Go API sudah aktif di http://127.0.0.1:8080"
+echo "Langkah terakhir: pastikan blok location ^~ /api/v1/ dari backend-go/deploy/nginx-api.conf sudah ditambahkan di Nginx Config ssll.id-giti.com di aaPanel."
