@@ -23,60 +23,41 @@ struct PerformanceView: View {
         "Juli", "Agustus", "September", "Oktober", "November", "Desember"
     ]
 
-    private var currentYear: Int {
-        max(2026, Calendar.current.component(.year, from: Date()))
-    }
-
-    private var currentMonth: Int {
-        Calendar.current.component(.month, from: Date())
-    }
-
+    private var currentYear: Int { max(2026, Calendar.current.component(.year, from: Date())) }
+    private var currentMonth: Int { Calendar.current.component(.month, from: Date()) }
     private var canStepForward: Bool {
-        if filterType == "yearly" {
-            return selectedYear < currentYear
-        }
+        if filterType == "yearly" { return selectedYear < currentYear }
         return selectedYear < currentYear || (selectedYear == currentYear && selectedMonth < currentMonth)
+    }
+    private var canStepBackward: Bool {
+        if filterType == "yearly" { return selectedYear > 2026 }
+        return selectedYear > 2026 || selectedMonth > 1
     }
 
     var body: some View {
-        ZStack {
-            AtmosphericBackground(tint: DS.sky)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 20) {
+                filterBar
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    filterControls
-
-                    if let data {
-                        if let me = data.myPerformance {
-                            myPerformanceHeroCard(me, data: data)
-                        }
-
-                        if !data.topPerformance.isEmpty {
-                            topScoreBarChartCard(data)
-                        }
-
-                        leaderboardSection(data)
-                    } else if isLoading {
-                        VStack(spacing: 12) {
-                            ProgressView().controlSize(.large)
-                            Text("Menghitung analitik kinerja tim...")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 76)
-                    } else if let errorMessage {
-                        Text(errorMessage)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 48)
+                if let data {
+                    if let me = data.myPerformance {
+                        myScoreCard(me, data: data)
                     }
+                    if !data.topPerformance.isEmpty {
+                        topChartCard(data)
+                    }
+                    leaderboardCard(data)
+                } else if isLoading {
+                    ProgressView().controlSize(.large).padding(.top, 96)
+                } else if let errorMessage {
+                    Text(errorMessage).font(.subheadline).foregroundStyle(.secondary).padding(.top, 48)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
         }
+        .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Kinerja Saya")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
@@ -84,24 +65,14 @@ struct PerformanceView: View {
             await loadPerformance()
         }
         .task {
-            if data == nil {
-                await loadPerformance()
-            }
+            if data == nil { await loadPerformance() }
         }
-        .onChange(of: filterType) { _ in
-            Task { await loadPerformance() }
-        }
-        .onChange(of: selectedMonth) { _ in
-            Task { await loadPerformance() }
-        }
-        .onChange(of: selectedYear) { _ in
-            Task { await loadPerformance() }
-        }
+        .onChange(of: filterType) { _ in Task { await loadPerformance() } }
+        .onChange(of: selectedMonth) { _ in Task { await loadPerformance() } }
+        .onChange(of: selectedYear) { _ in Task { await loadPerformance() } }
     }
 
-    // MARK: - Filter Controls
-
-    private var filterControls: some View {
+    private var filterBar: some View {
         VStack(spacing: 10) {
             Picker("Mode", selection: $filterType) {
                 Text("Bulanan").tag("monthly")
@@ -110,226 +81,126 @@ struct PerformanceView: View {
             .pickerStyle(.segmented)
             .onChange(of: filterType) { _ in Haptics.light() }
 
-            HStack(spacing: 10) {
+            HStack {
                 Button {
                     Haptics.light()
                     stepPeriod(by: -1)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.subheadline.weight(.bold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(canStepBackward ? .primary : .quaternary)
-                        .frame(width: 38, height: 38)
-                        .background(DS.surface, in: Circle())
-                        .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.9))
+                        .frame(width: 36, height: 36)
                 }
                 .disabled(!canStepBackward)
 
-                HStack(spacing: 6) {
-                    Image(systemName: "chart.line.uptrend.xyaxis")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(DS.sky)
-                    Text(filterType == "yearly" ? "Tahun \(String(selectedYear))" : "\(monthNames[selectedMonth - 1]) \(String(selectedYear))")
-                        .font(.system(.subheadline, design: .rounded).weight(.bold))
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 38)
-                .background(DS.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(DS.hairline, lineWidth: 0.9))
+                Spacer()
+                Text(filterType == "yearly" ? "Tahun \(String(selectedYear))" : "\(monthNames[selectedMonth - 1]) \(String(selectedYear))")
+                    .font(.system(size: 16, weight: .semibold))
+                Spacer()
 
                 Button {
                     Haptics.light()
                     stepPeriod(by: 1)
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.bold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(canStepForward ? .primary : .quaternary)
-                        .frame(width: 38, height: 38)
-                        .background(DS.surface, in: Circle())
-                        .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.9))
+                        .frame(width: 36, height: 36)
                 }
                 .disabled(!canStepForward)
             }
+            .cleanCard(padding: 4, radius: 14)
         }
     }
 
-    private var canStepBackward: Bool {
-        if filterType == "yearly" {
-            return selectedYear > 2026
-        }
-        return selectedYear > 2026 || selectedMonth > 1
-    }
-
-    // MARK: - My Performance Signature Hero Card
-
-    private func myPerformanceHeroCard(_ me: EmployeePerformance, data: PerformanceData) -> some View {
-        let topScore = max(data.topPerformance.first?.performanceScore ?? 1, 1)
-        let ratio = min(me.performanceScore / topScore, 1.0)
-        let aboveAvg = me.performanceScore >= data.teamAvgScore
-
-        return ZStack(alignment: .topTrailing) {
-            Circle()
-                .fill(DS.sky.opacity(0.28))
-                .frame(width: 190, height: 190)
-                .blur(radius: 44)
-                .offset(x: 45, y: -55)
-
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    HStack(spacing: 6) {
-                        Image(systemName: "trophy.fill")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Color(hex: 0xFCD34D))
-                        Text("PERINGKAT #\(me.rank) DARI \(data.totalEmployees)")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(0.9)
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.white.opacity(0.12), in: Capsule())
-
-                    Spacer()
-
-                    Text(aboveAvg ? "Di Atas Rata-rata" : "Terus Tingkatkan")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(aboveAvg ? DS.mintGlow : Color(hex: 0xFCD34D))
-                }
-
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("SKOR KINERJA SAYA")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(0.8)
-                            .foregroundStyle(.white.opacity(0.65))
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(String(format: "%.1f", me.performanceScore))
-                                .font(.system(size: 38, weight: .heavy, design: .rounded).monospacedDigit())
-                                .foregroundStyle(.white)
-                            Text("poin")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.7))
-                        }
-                    }
-
-                    Spacer()
-
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("RATA-RATA TIM")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .tracking(0.6)
-                            .foregroundStyle(.white.opacity(0.58))
-                        Text(String(format: "%.1f", data.teamAvgScore))
-                            .font(.title3.weight(.bold).monospacedDigit())
-                            .foregroundStyle(DS.mintGlow)
-                    }
-                }
-
-                // Score Bar vs #1
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Color.white.opacity(0.12))
-                            .frame(height: 6)
-                        Capsule()
-                            .fill(LinearGradient(colors: [DS.mintGlow, DS.sky], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: max(10, geo.size.width * ratio), height: 6)
-                    }
-                }
-                .frame(height: 6)
-
-                // 4-Column Translucent Stats
-                HStack(spacing: 8) {
-                    heroMicroMetric(value: "\(me.hadirCount)", label: "Hadir")
-                    heroMicroMetric(value: "\(me.totalJamKerja)j", label: "Jam Kerja")
-                    heroMicroMetric(value: "\(me.totalOvertime)j", label: "Lembur")
-                    heroMicroMetric(value: "\(me.totalTelatMenit)m", label: "Telat")
-                }
+    private func myScoreCard(_ me: EmployeePerformance, data: PerformanceData) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Peringkat #\(me.rank) dari \(data.totalEmployees)")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("Rata-rata tim \(String(format: "%.1f", data.teamAvgScore))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
-            .padding(20)
+
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(String(format: "%.1f", me.performanceScore))
+                    .font(.system(size: 40, weight: .bold).monospacedDigit())
+                    .tracking(-1.0)
+                Text("poin")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Divider().overlay(DS.hairline)
+
+            HStack(spacing: 0) {
+                miniStat("\(me.hadirCount)", "Hadir")
+                Rectangle().fill(DS.hairline).frame(width: 0.7, height: 32)
+                miniStat("\(me.totalJamKerja)j", "Kerja")
+                Rectangle().fill(DS.hairline).frame(width: 0.7, height: 32)
+                miniStat("\(me.totalOvertime)j", "Lembur")
+                Rectangle().fill(DS.hairline).frame(width: 0.7, height: 32)
+                miniStat("\(me.totalTelatMenit)m", "Telat")
+            }
         }
-        .background(
-            RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous)
-                .fill(DS.horologySapphireGradient)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous).strokeBorder(DS.specularRim, lineWidth: 1))
-        .shadow(color: DS.sapphire.opacity(0.30), radius: 20, y: 10)
+        .cleanCard(padding: 18)
     }
 
-    private func heroMicroMetric(value: String, label: String) -> some View {
+    private func miniStat(_ value: String, _ label: String) -> some View {
         VStack(spacing: 3) {
             Text(value)
-                .font(.system(.subheadline, design: .rounded).weight(.heavy).monospacedDigit())
-                .foregroundStyle(.white)
+                .font(.subheadline.weight(.bold).monospacedDigit())
             Text(label)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.68))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 9)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    // MARK: - Top 5 Score Comparison Bar Chart
-
-    private func topScoreBarChartCard(_ data: PerformanceData) -> some View {
+    private func topChartCard(_ data: PerformanceData) -> some View {
         let maxScore = max(data.topPerformance.first?.performanceScore ?? 1, 1)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            SectionEyebrow(title: "Grafik Top 5 Kinerja", trailing: data.periodeLabel)
+        return VStack(alignment: .leading, spacing: 10) {
+            CleanSectionHeader(title: "Top 5 Kinerja", trailing: data.periodeLabel)
 
             VStack(spacing: 12) {
                 ForEach(data.topPerformance) { emp in
-                    let barRatio = max(0.06, emp.performanceScore / maxScore)
+                    let ratio = max(0.04, emp.performanceScore / maxScore)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
-                            HStack(spacing: 6) {
-                                Text("#\(emp.rank)")
-                                    .font(.caption2.weight(.heavy).monospacedDigit())
-                                    .foregroundStyle(rankColor(emp.rank))
-                                Text(emp.nama)
-                                    .font(.caption.weight(emp.isMe ? .heavy : .semibold))
-                                    .lineLimit(1)
-                                if emp.isMe {
-                                    Text("Anda")
-                                        .font(.system(size: 9.5, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(DS.cobalt, in: Capsule())
-                                }
+                            Text("\(emp.rank). \(emp.nama)")
+                                .font(.caption.weight(emp.isMe ? .bold : .medium))
+                                .lineLimit(1)
+                            if emp.isMe {
+                                Text("(Anda)")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(DS.accent)
                             }
                             Spacer()
                             Text(String(format: "%.1f", emp.performanceScore))
-                                .font(.caption.weight(.bold).monospacedDigit())
-                                .foregroundStyle(emp.isMe ? DS.emerald : .primary)
+                                .font(.caption.weight(.semibold).monospacedDigit())
                         }
 
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
+                                Capsule().fill(DS.surfaceMuted).frame(height: 6)
                                 Capsule()
-                                    .fill(DS.surfaceMuted)
-                                    .frame(height: 8)
-                                Capsule()
-                                    .fill(
-                                        emp.isMe
-                                            ? LinearGradient(colors: [DS.emerald, DS.mintGlow], startPoint: .leading, endPoint: .trailing)
-                                            : LinearGradient(colors: [DS.cobalt, DS.sky], startPoint: .leading, endPoint: .trailing)
-                                    )
-                                    .frame(width: geo.size.width * barRatio, height: 8)
+                                    .fill(emp.isMe ? DS.accent : DS.ink)
+                                    .frame(width: geo.size.width * ratio, height: 6)
                             }
                         }
-                        .frame(height: 8)
+                        .frame(height: 6)
                     }
                 }
             }
+            .cleanCard(padding: 16)
         }
-        .bentoCard(padding: 18)
     }
 
-    // MARK: - Interactive Leaderboard Tabs
-
-    private func leaderboardSection(_ data: PerformanceData) -> some View {
+    private func leaderboardCard(_ data: PerformanceData) -> some View {
         let list: [EmployeePerformance] = {
             switch leaderboardTab {
             case .performance: return data.fullLeaderboard
@@ -338,8 +209,8 @@ struct PerformanceView: View {
             }
         }()
 
-        return VStack(alignment: .leading, spacing: 12) {
-            SectionEyebrow(title: "Papan Peringkat", trailing: "\(list.count) karyawan")
+        return VStack(alignment: .leading, spacing: 10) {
+            CleanSectionHeader(title: "Papan Peringkat", trailing: "\(list.count) karyawan")
 
             Picker("Kategori", selection: $leaderboardTab) {
                 ForEach(LeaderboardTab.allCases) { tab in
@@ -349,113 +220,70 @@ struct PerformanceView: View {
             .pickerStyle(.segmented)
             .onChange(of: leaderboardTab) { _ in Haptics.light() }
 
-            LazyVStack(spacing: 10) {
-                ForEach(list) { emp in
-                    leaderboardRow(emp)
-                }
-            }
-        }
-    }
+            VStack(spacing: 0) {
+                ForEach(Array(list.enumerated()), id: \.element.id) { idx, emp in
+                    HStack(spacing: 12) {
+                        Text("\(emp.rank)")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(emp.rank <= 3 ? .primary : .secondary)
+                            .frame(width: 24, alignment: .leading)
 
-    private func leaderboardRow(_ emp: EmployeePerformance) -> some View {
-        HStack(spacing: 12) {
-            // Rank Medallion
-            ZStack {
-                Circle()
-                    .fill(rankColor(emp.rank).opacity(emp.rank <= 3 ? 0.16 : 0.08))
-                    .frame(width: 32, height: 32)
-                Text("\(emp.rank)")
-                    .font(.system(size: 13, weight: .heavy, design: .rounded).monospacedDigit())
-                    .foregroundStyle(emp.rank <= 3 ? rankColor(emp.rank) : .secondary)
-            }
+                        EmployeeAvatar(photoURL: emp.photoURL, initials: emp.initials, size: 36)
 
-            EmployeeAvatar(photoURL: emp.photoURL, initials: emp.initials, size: 42)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 5) {
+                                Text(emp.nama)
+                                    .font(.subheadline.weight(emp.isMe ? .bold : .medium))
+                                    .lineLimit(1)
+                                if emp.isMe {
+                                    Text("Anda")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(DS.accent)
+                                }
+                            }
+                            Text("\(emp.totalJamKerja)j kerja · \(emp.totalOvertime)j lembur")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(emp.nama)
-                        .font(.subheadline.weight(emp.isMe ? .heavy : .semibold))
-                        .lineLimit(1)
-                    if emp.isMe {
-                        Text("Anda")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(DS.cobalt, in: Capsule())
+                        Spacer(minLength: 4)
+
+                        switch leaderboardTab {
+                        case .performance:
+                            Text(String(format: "%.1f", emp.performanceScore))
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                        case .telat:
+                            Text("\(emp.totalTelatMenit) m")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(emp.totalTelatMenit > 0 ? DS.danger : DS.positive)
+                        case .cuti:
+                            Text("\(emp.totalCutiDays) hr")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                        }
+                    }
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 11)
+                    .background(emp.isMe ? DS.accent.opacity(0.06) : Color.clear)
+
+                    if idx < list.count - 1 {
+                        Divider().overlay(DS.hairline).padding(.leading, 51)
                     }
                 }
-                Text("\(emp.totalJamKerja)j kerja · \(emp.totalOvertime)j lembur · \(emp.hadirCount) hr")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
             }
-
-            Spacer(minLength: 4)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                switch leaderboardTab {
-                case .performance:
-                    Text(String(format: "%.1f", emp.performanceScore))
-                        .font(.system(.subheadline, design: .rounded).weight(.heavy).monospacedDigit())
-                        .foregroundStyle(DS.cobalt)
-                    Text("poin")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                case .telat:
-                    Text("\(emp.totalTelatMenit) mnt")
-                        .font(.system(.subheadline, design: .rounded).weight(.heavy).monospacedDigit())
-                        .foregroundStyle(emp.totalTelatMenit > 0 ? DS.coral : DS.emerald)
-                    Text("terlambat")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                case .cuti:
-                    Text("\(emp.totalCutiDays) hr")
-                        .font(.system(.subheadline, design: .rounded).weight(.heavy).monospacedDigit())
-                        .foregroundStyle(DS.amber)
-                    Text("cuti")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(13)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(DS.surface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(emp.isMe ? DS.cobalt.opacity(0.65) : DS.hairline, lineWidth: emp.isMe ? 1.5 : 0.8)
-        )
-    }
-
-    private func rankColor(_ rank: Int) -> Color {
-        switch rank {
-        case 1: return DS.amber
-        case 2: return Color(hex: 0x94A3B8)
-        case 3: return Color(hex: 0xCD7F32)
-        default: return DS.cobalt
+            .cleanCard(padding: 0)
         }
     }
 
     private func stepPeriod(by delta: Int) {
         if filterType == "yearly" {
             let next = selectedYear + delta
-            if next >= 2026 && next <= currentYear {
-                selectedYear = next
-            }
+            if next >= 2026 && next <= currentYear { selectedYear = next }
             return
         }
         var m = selectedMonth + delta
         var y = selectedYear
-        if m < 1 {
-            m = 12
-            y -= 1
-        } else if m > 12 {
-            m = 1
-            y += 1
-        }
+        if m < 1 { m = 12; y -= 1 }
+        else if m > 12 { m = 1; y += 1 }
         if y < 2026 { return }
         if y > currentYear || (y == currentYear && m > currentMonth) { return }
         selectedMonth = m

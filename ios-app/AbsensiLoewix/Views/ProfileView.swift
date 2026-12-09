@@ -6,8 +6,6 @@ struct ProfileView: View {
 
     @State private var showEditSheet = false
     @State private var showLogoutConfirm = false
-    @State private var isRefreshing = false
-
     @State private var editEmail = ""
     @State private var editHP = ""
     @State private var editTelp = ""
@@ -17,26 +15,135 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AtmosphericBackground(tint: DS.cobalt)
-
-                ScrollView(showsIndicators: false) {
-                    if let emp = authStore.employee {
-                        VStack(spacing: 16) {
-                            heroIdentityCard(emp)
-                            employmentCard(emp)
-                            contactCard(emp)
-                            bankCard(emp)
-                            appearanceCard
-                            securityCard
-                            logoutButton
+            ScrollView(showsIndicators: false) {
+                if let emp = authStore.employee {
+                    VStack(spacing: 22) {
+                        // Clean Identity Header Card
+                        HStack(spacing: 14) {
+                            EmployeeAvatar(photoURL: emp.photoURL, initials: emp.initials, size: 60)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(emp.nama)
+                                    .font(.title3.weight(.bold))
+                                Text(emp.jabatan)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                Text("NIK \(emp.nik) · Shift \(emp.shifting.isEmpty ? "-" : emp.shifting)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                        .padding(.bottom, 32)
+                        .cleanCard(padding: 16)
+
+                        // Kepegawaian
+                        VStack(alignment: .leading, spacing: 8) {
+                            CleanSectionHeader(title: "Kepegawaian")
+                            VStack(spacing: 0) {
+                                kvRow("NIP", emp.nip)
+                                Divider().overlay(DS.hairline).padding(.leading, 15)
+                                kvRow("Status", emp.statusKaryawan.isEmpty ? "Aktif" : emp.statusKaryawan)
+                                Divider().overlay(DS.hairline).padding(.leading, 15)
+                                kvRow("Tanggal Masuk", emp.tanggalMasuk.isEmpty ? "-" : emp.tanggalMasuk)
+                            }
+                            .cleanCard(padding: 0)
+                        }
+
+                        // Kontak & Alamat
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("KONTAK & ALAMAT")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                                    .tracking(0.5)
+                                Spacer()
+                                Button("Edit") {
+                                    Haptics.light()
+                                    editEmail = emp.email
+                                    editHP = emp.nomorHandphone
+                                    editTelp = emp.nomorTelepon
+                                    editAlamat = emp.alamat
+                                    saveError = nil
+                                    showEditSheet = true
+                                }
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(DS.accent)
+                            }
+                            .padding(.horizontal, 4)
+
+                            VStack(spacing: 0) {
+                                kvRow("Email", emp.email.isEmpty ? "-" : emp.email)
+                                Divider().overlay(DS.hairline).padding(.leading, 15)
+                                kvRow("Handphone", emp.nomorHandphone.isEmpty ? "-" : emp.nomorHandphone)
+                                Divider().overlay(DS.hairline).padding(.leading, 15)
+                                kvRow("Telepon", emp.nomorTelepon.isEmpty ? "-" : emp.nomorTelepon)
+                                Divider().overlay(DS.hairline).padding(.leading, 15)
+                                kvRow("Alamat", emp.alamat.isEmpty ? "-" : emp.alamat)
+                            }
+                            .cleanCard(padding: 0)
+                        }
+
+                        // Rekening
+                        VStack(alignment: .leading, spacing: 8) {
+                            CleanSectionHeader(title: "Rekening Penggajian")
+                            VStack(spacing: 0) {
+                                kvRow("Bank", emp.namaBank.isEmpty ? "-" : emp.namaBank)
+                                Divider().overlay(DS.hairline).padding(.leading, 15)
+                                kvRow("No. Rekening", emp.nomorRekening.isEmpty ? "-" : emp.nomorRekening)
+                                Divider().overlay(DS.hairline).padding(.leading, 15)
+                                kvRow("Atas Nama", emp.namaPemilikRekening.isEmpty ? "-" : emp.namaPemilikRekening)
+                            }
+                            .cleanCard(padding: 0)
+                        }
+
+                        // Preferensi & Keamanan
+                        VStack(alignment: .leading, spacing: 8) {
+                            CleanSectionHeader(title: "Preferensi")
+                            VStack(spacing: 0) {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text("Tampilan")
+                                        .font(.subheadline.weight(.medium))
+                                    Picker("Tema", selection: $themeModeRaw) {
+                                        ForEach(AppThemeMode.allCases) { mode in
+                                            Text(mode.shortLabel).tag(mode.rawValue)
+                                        }
+                                    }
+                                    .pickerStyle(.segmented)
+                                    .onChange(of: themeModeRaw) { _ in Haptics.light() }
+                                }
+                                .padding(15)
+
+                                Divider().overlay(DS.hairline).padding(.leading, 15)
+
+                                Toggle("Kunci dengan Face ID", isOn: $authStore.biometricEnabled)
+                                    .font(.subheadline.weight(.medium))
+                                    .tint(DS.ink)
+                                    .padding(.horizontal, 15)
+                                    .padding(.vertical, 12)
+                            }
+                            .cleanCard(padding: 0)
+                        }
+
+                        // Logout
+                        Button {
+                            Haptics.light()
+                            showLogoutConfirm = true
+                        } label: {
+                            Text("Keluar dari Akun")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(DS.danger)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 50)
+                                .background(DS.surface, in: RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.6))
+                        }
+                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 32)
                 }
             }
+            .background(DS.canvas.ignoresSafeArea())
             .navigationTitle("Profil")
             .navigationBarTitleDisplayMode(.large)
             .refreshable {
@@ -56,183 +163,18 @@ struct ProfileView: View {
         }
     }
 
-    private func heroIdentityCard(_ emp: Employee) -> some View {
-        VStack(spacing: 14) {
-            EmployeeAvatar(
-                photoURL: emp.photoURL,
-                initials: emp.initials,
-                size: 86,
-                showHalo: true
-            )
-
-            VStack(spacing: 5) {
-                Text(emp.nama)
-                    .font(.system(.title2, design: .rounded).weight(.heavy))
-                    .multilineTextAlignment(.center)
-                Text(emp.jabatan)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 8) {
-                identityChip(icon: "number", text: "NIK \(emp.nik)", tint: DS.cobalt)
-                identityChip(icon: "checkmark.circle.fill", text: emp.statusKaryawan.isEmpty ? "Aktif" : emp.statusKaryawan, tint: DS.emerald)
-                if !emp.shifting.isEmpty {
-                    identityChip(icon: "clock.fill", text: "Shift \(emp.shifting)", tint: DS.violet)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .bentoCard(padding: 22, radius: DS.radiusHero)
-    }
-
-    private func identityChip(icon: String, text: String, tint: Color) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.system(size: 10, weight: .bold))
-            Text(text)
-                .font(.caption2.weight(.bold))
-        }
-        .foregroundStyle(tint)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(tint.opacity(0.13), in: Capsule())
-    }
-
-    private func employmentCard(_ emp: Employee) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionEyebrow(title: "Kepegawaian")
-            infoLine(icon: "person.text.rectangle", tint: DS.cobalt, label: "NIP", value: emp.nip)
-            Divider().overlay(DS.hairline)
-            infoLine(icon: "calendar.badge.clock", tint: DS.emerald, label: "Tanggal Masuk", value: emp.tanggalMasuk.isEmpty ? "-" : emp.tanggalMasuk)
-        }
-        .bentoCard(padding: 18)
-    }
-
-    private func contactCard(_ emp: Employee) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Kontak & Alamat")
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                Spacer()
-                Button {
-                    Haptics.light()
-                    editEmail = emp.email
-                    editHP = emp.nomorHandphone
-                    editTelp = emp.nomorTelepon
-                    editAlamat = emp.alamat
-                    saveError = nil
-                    showEditSheet = true
-                } label: {
-                    Label("Edit", systemImage: "pencil")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(DS.cobalt)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .background(DS.cobalt.opacity(0.12), in: Capsule())
-                }
-            }
-
-            infoLine(icon: "envelope.fill", tint: DS.cobalt, label: "Email", value: emp.email.isEmpty ? "-" : emp.email)
-            Divider().overlay(DS.hairline)
-            infoLine(icon: "iphone", tint: DS.emerald, label: "Handphone", value: emp.nomorHandphone.isEmpty ? "-" : emp.nomorHandphone)
-            Divider().overlay(DS.hairline)
-            infoLine(icon: "phone.fill", tint: DS.sky, label: "Telepon", value: emp.nomorTelepon.isEmpty ? "-" : emp.nomorTelepon)
-            Divider().overlay(DS.hairline)
-            infoLine(icon: "house.fill", tint: DS.amber, label: "Alamat", value: emp.alamat.isEmpty ? "-" : emp.alamat)
-        }
-        .bentoCard(padding: 18)
-    }
-
-    private func bankCard(_ emp: Employee) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionEyebrow(title: "Rekening Penggajian")
-            infoLine(icon: "building.columns.fill", tint: DS.emerald, label: "Bank", value: emp.namaBank.isEmpty ? "-" : emp.namaBank)
-            Divider().overlay(DS.hairline)
-            infoLine(icon: "creditcard.fill", tint: DS.cobalt, label: "Nomor Rekening", value: emp.nomorRekening.isEmpty ? "-" : emp.nomorRekening)
-            Divider().overlay(DS.hairline)
-            infoLine(icon: "person.fill", tint: DS.violet, label: "Atas Nama", value: emp.namaPemilikRekening.isEmpty ? "-" : emp.namaPemilikRekening)
-        }
-        .bentoCard(padding: 18)
-    }
-
-    private var appearanceCard: some View {
-        let selectedMode = AppThemeMode(rawValue: themeModeRaw) ?? .light
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                IconSquircle(systemName: selectedMode.iconName, tint: selectedMode == .light ? DS.amber : DS.cobalt, size: 38)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Tampilan Aplikasi")
-                        .font(.subheadline.weight(.bold))
-                    Text("Pilih mode terang, gelap, atau ikuti pengaturan iPhone")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-            }
-
-            Picker("Tema", selection: $themeModeRaw) {
-                ForEach(AppThemeMode.allCases) { mode in
-                    Text(mode.shortLabel).tag(mode.rawValue)
-                }
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: themeModeRaw) { _ in
-                Haptics.light()
-            }
-        }
-        .bentoCard(padding: 16)
-    }
-
-    private var securityCard: some View {
-        HStack(spacing: 12) {
-            IconSquircle(systemName: "faceid", tint: DS.cobalt, size: 40)
-            Toggle(isOn: $authStore.biometricEnabled) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Kunci dengan Face ID")
-                        .font(.subheadline.weight(.bold))
-                    Text("Minta autentikasi saat membuka aplikasi")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .tint(DS.cobalt)
-        }
-        .bentoCard(padding: 16)
-    }
-
-    private var logoutButton: some View {
-        Button {
-            Haptics.light()
-            showLogoutConfirm = true
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "rectangle.portrait.and.arrow.right")
-                Text("Keluar dari Akun")
-            }
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(DS.coral)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
-            .background(DS.coral.opacity(0.11), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(DS.coral.opacity(0.24), lineWidth: 0.8))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func infoLine(icon: String, tint: Color, label: String, value: String) -> some View {
+    private func kvRow(_ key: String, _ value: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            IconSquircle(systemName: icon, tint: tint, size: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text(value)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
-            }
-            Spacer(minLength: 0)
+            Text(key)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            Text(value)
+                .font(.subheadline.weight(.medium))
+                .multilineTextAlignment(.trailing)
         }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 13)
     }
 
     private var editProfileSheet: some View {
@@ -254,9 +196,7 @@ struct ProfileView: View {
                 }
                 if let saveError {
                     Section {
-                        Text(saveError)
-                            .font(.footnote)
-                            .foregroundStyle(DS.coral)
+                        Text(saveError).font(.footnote).foregroundStyle(DS.danger)
                     }
                 }
             }
@@ -264,19 +204,14 @@ struct ProfileView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Batal") { showEditSheet = false }
-                        .disabled(isSaving)
+                    Button("Batal") { showEditSheet = false }.disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         Haptics.medium()
                         Task { await saveProfile() }
                     } label: {
-                        if isSaving {
-                            ProgressView()
-                        } else {
-                            Text("Simpan").fontWeight(.semibold)
-                        }
+                        if isSaving { ProgressView() } else { Text("Simpan").fontWeight(.semibold) }
                     }
                     .disabled(isSaving)
                 }
@@ -286,8 +221,6 @@ struct ProfileView: View {
 
     private func refreshProfile() async {
         guard let token = authStore.token else { return }
-        isRefreshing = true
-        defer { isRefreshing = false }
         do {
             let fresh = try await APIClient.shared.fetchMe(token: token)
             authStore.employee = fresh

@@ -9,42 +9,77 @@ struct CashbonView: View {
     @State private var showCreateSheet = false
 
     var body: some View {
-        ZStack {
-            AtmosphericBackground(tint: DS.amber)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 20) {
+                if let data {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Plafon Maksimal")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("0% Bunga · 1–12 Bln")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    if let data {
-                        plafonHeroCard(data)
+                        Text(data.maxLimitFormatted)
+                            .font(.system(size: 32, weight: .bold).monospacedDigit())
+                            .tracking(-0.6)
 
-                        if data.items.isEmpty {
-                            emptyState
-                        } else {
-                            VStack(alignment: .leading, spacing: 11) {
-                                SectionEyebrow(title: "Riwayat Cashbon", trailing: "\(data.items.count) pengajuan")
+                        if data.hasActiveRequest {
+                            Divider().overlay(DS.hairline)
+                            Text("Anda masih memiliki pengajuan cashbon yang sedang diproses atau belum lunas.")
+                                .font(.caption)
+                                .foregroundStyle(DS.warning)
+                        }
+                    }
+                    .cleanCard(padding: 18)
 
-                                LazyVStack(spacing: 12) {
-                                    ForEach(data.items) { item in
-                                        cashbonCard(item)
+                    Button {
+                        Haptics.medium()
+                        showCreateSheet = true
+                    } label: {
+                        Label("Ajukan Cashbon", systemImage: "plus")
+                    }
+                    .buttonStyle(SolidPrimaryButtonStyle(disabled: data.hasActiveRequest))
+                    .disabled(data.hasActiveRequest)
+
+                    if data.items.isEmpty {
+                        VStack(spacing: 6) {
+                            Text("Belum ada riwayat cashbon")
+                                .font(.subheadline.weight(.semibold))
+                            Text("Pengajuan pinjaman Anda akan tercatat di sini.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 36)
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            CleanSectionHeader(title: "Riwayat Pengajuan", trailing: "\(data.items.count) data")
+                            VStack(spacing: 0) {
+                                ForEach(Array(data.items.enumerated()), id: \.element.id) { idx, item in
+                                    cashbonRow(item)
+                                    if idx < data.items.count - 1 {
+                                        Divider().overlay(DS.hairline).padding(.leading, 15)
                                     }
                                 }
                             }
+                            .cleanCard(padding: 0)
                         }
-                    } else if isLoading {
-                        ProgressView("Memuat data cashbon...")
-                            .padding(.top, 72)
-                    } else if let errorMessage {
-                        Text(errorMessage)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 48)
                     }
+                } else if isLoading {
+                    ProgressView().controlSize(.large).padding(.top, 96)
+                } else if let errorMessage {
+                    Text(errorMessage).font(.subheadline).foregroundStyle(.secondary).padding(.top, 48)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
         }
+        .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Cashbon")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -53,8 +88,7 @@ struct CashbonView: View {
                     Haptics.light()
                     showCreateSheet = true
                 } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title3)
+                    Image(systemName: "plus")
                 }
                 .disabled(data?.hasActiveRequest ?? false)
             }
@@ -64,9 +98,7 @@ struct CashbonView: View {
             await loadCashbon()
         }
         .task {
-            if data == nil {
-                await loadCashbon()
-            }
+            if data == nil { await loadCashbon() }
         }
         .sheet(isPresented: $showCreateSheet) {
             CreateCashbonSheet(maxLimit: Int(data?.maxLimit ?? 5_000_000)) {
@@ -75,132 +107,24 @@ struct CashbonView: View {
         }
     }
 
-    private func plafonHeroCard(_ data: CashbonData) -> some View {
-        ZStack(alignment: .topTrailing) {
-            Circle()
-                .fill(DS.amber.opacity(0.24))
-                .frame(width: 180, height: 180)
-                .blur(radius: 42)
-                .offset(x: 45, y: -45)
-
-            VStack(alignment: .leading, spacing: 15) {
-                HStack {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkles")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Color(hex: 0xFCD34D))
-                        Text("FASILITAS 0% BUNGA")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(0.9)
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.white.opacity(0.10), in: Capsule())
-
-                    Spacer()
-
-                    Text("1–12 Bulan")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white.opacity(0.75))
-                }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("PLAFON MAKSIMAL")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(0.9)
-                        .foregroundStyle(.white.opacity(0.62))
-                    Text(data.maxLimitFormatted)
-                        .font(.system(size: 32, weight: .heavy, design: .rounded).monospacedDigit())
-                        .tracking(-0.5)
-                        .foregroundStyle(.white)
-                }
-
-                if data.hasActiveRequest {
-                    HStack(spacing: 8) {
-                        Image(systemName: "hourglass")
-                            .foregroundStyle(Color(hex: 0xFCD34D))
-                        Text("Anda masih memiliki pengajuan cashbon yang sedang diproses atau belum lunas.")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.86))
-                    }
-                    .padding(12)
-                    .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                } else {
-                    Button {
-                        Haptics.medium()
-                        showCreateSheet = true
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "plus")
-                                .font(.caption.weight(.bold))
-                            Text("Ajukan Cashbon Baru")
-                                .font(.subheadline.weight(.bold))
-                        }
-                        .foregroundStyle(Color(hex: 0x261408))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                }
-            }
-            .padding(20)
-        }
-        .background(
-            RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous)
-                .fill(DS.titaniumAmberGradient)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous)
-                .strokeBorder(DS.specularRim, lineWidth: 1)
-        )
-        .shadow(color: Color(hex: 0x261408, alpha: 0.34), radius: 20, y: 10)
-    }
-
-    private func cashbonCard(_ item: CashbonItem) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
+    private func cashbonRow(_ item: CashbonItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
-                HStack(spacing: 10) {
-                    IconSquircle(systemName: "banknote.fill", tint: DS.amber, size: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.jumlahFormatted)
-                            .font(.system(.headline, design: .rounded).weight(.heavy).monospacedDigit())
-                        Text("\(item.cicil)x cicilan · \(item.cicilanPerBulanFormatted)/bln")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                Text(item.jumlahFormatted)
+                    .font(.subheadline.weight(.bold).monospacedDigit())
                 Spacer()
                 WorkflowStatusBadge(status: item.status)
             }
-
+            Text("\(item.cicil)x cicilan (\(item.cicilanPerBulanFormatted)/bln) · \(item.tanggalID)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Text(item.keterangan)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineSpacing(2)
-                .lineLimit(3)
-
-            Text("Diajukan \(item.tanggalID)")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .lineLimit(2)
         }
-        .bentoCard(padding: 15, radius: 20)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            IconSquircle(systemName: "banknote", tint: DS.amber, size: 52)
-            Text("Belum Ada Riwayat Cashbon")
-                .font(.headline)
-            Text("Belum ada pengajuan pinjaman dana. Ketuk Ajukan Cashbon Baru bila membutuhkan.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 36)
-        .bentoCard()
+        .padding(.horizontal, 15)
+        .padding(.vertical, 13)
     }
 
     private func loadCashbon() async {
@@ -231,15 +155,11 @@ private struct CreateCashbonSheet: View {
     @State private var isSubmitting = false
     @State private var errorMessage: String?
 
-    private var parsedAmount: Int {
-        Int(jumlahText.filter(\.isNumber)) ?? 0
-    }
-
+    private var parsedAmount: Int { Int(jumlahText.filter(\.isNumber)) ?? 0 }
     private var monthlyInstallment: Double {
         guard parsedAmount > 0, cicil > 0 else { return 0 }
         return Double(parsedAmount) / Double(cicil)
     }
-
     private let quickAmounts = [500_000, 1_000_000, 2_000_000, 3_000_000]
 
     var body: some View {
@@ -248,7 +168,7 @@ private struct CreateCashbonSheet: View {
                 Section("Nominal Pinjaman") {
                     TextField("Contoh: 1000000", text: $jumlahText)
                         .keyboardType(.numberPad)
-                        .font(.title3.weight(.bold).monospacedDigit())
+                        .font(.title3.weight(.semibold).monospacedDigit())
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -261,63 +181,47 @@ private struct CreateCashbonSheet: View {
                                 .controlSize(.small)
                             }
                         }
-                        .padding(.vertical, 2)
                     }
 
                     Picker("Rencana Cicilan", selection: $cicil) {
-                        ForEach(1...12, id: \.self) { m in
-                            Text("\(m) Bulan").tag(m)
-                        }
+                        ForEach(1...12, id: \.self) { m in Text("\(m) Bulan").tag(m) }
                     }
 
                     if parsedAmount >= 50_000 {
                         HStack {
-                            Text("Estimasi Potongan / Bulan")
+                            Text("Potongan / Bulan")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Text(RupiahFormatter.string(from: monthlyInstallment))
-                                .font(.subheadline.weight(.bold).monospacedDigit())
-                                .foregroundStyle(DS.cobalt)
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
                         }
                     }
                 }
-
-                Section("Alasan Pengajuan") {
-                    TextField("Jelaskan keperluan pengajuan cashbon...", text: $keterangan, axis: .vertical)
+                Section("Alasan") {
+                    TextField("Jelaskan keperluan cashbon...", text: $keterangan, axis: .vertical)
                         .lineLimit(3...6)
                 }
-
                 Section {
-                    Toggle("Saya menyetujui Syarat & Ketentuan Cashbon (potong gaji bulanan, tanpa bunga)", isOn: $agreedSnK)
+                    Toggle("Saya menyetujui Syarat & Ketentuan Cashbon (potong gaji bulanan, 0% bunga)", isOn: $agreedSnK)
                         .font(.footnote)
                 }
-
                 if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(DS.coral)
-                    }
+                    Section { Text(errorMessage).font(.footnote).foregroundStyle(DS.danger) }
                 }
             }
             .navigationTitle("Ajukan Cashbon")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Batal") { dismiss() }
-                        .disabled(isSubmitting)
+                    Button("Batal") { dismiss() }.disabled(isSubmitting)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         Haptics.medium()
                         Task { await submit() }
                     } label: {
-                        if isSubmitting {
-                            ProgressView()
-                        } else {
-                            Text("Kirim").fontWeight(.semibold)
-                        }
+                        if isSubmitting { ProgressView() } else { Text("Kirim").fontWeight(.semibold) }
                     }
                     .disabled(isSubmitting || parsedAmount < 50_000 || !agreedSnK || keterangan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -330,7 +234,6 @@ private struct CreateCashbonSheet: View {
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
-
         do {
             _ = try await APIClient.shared.createCashbon(
                 token: token,

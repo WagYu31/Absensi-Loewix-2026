@@ -30,8 +30,8 @@ enum AppThemeMode: String, CaseIterable, Identifiable {
 
     var iconName: String {
         switch self {
-        case .light: return "sun.max.fill"
-        case .dark: return "moon.stars.fill"
+        case .light: return "sun.max"
+        case .dark: return "moon"
         case .system: return "circle.lefthalf.filled"
         }
     }
@@ -45,7 +45,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Adaptive Color Helpers
+// MARK: - Color Helpers
 
 extension Color {
     static func adaptive(light: UIColor, dark: UIColor) -> Color {
@@ -62,106 +62,82 @@ extension Color {
     }
 }
 
-// MARK: - Flagship Design Tokens (Apple HIG + HarmonyOS NEXT)
+// MARK: - Restrained Apple / Swiss Product Design System
+// Zero glow orbs, zero rainbow squircles, zero gradient bloat.
 
 enum DS {
-    // Canvas & Surfaces
+    // Neutral Apple Stone / OLED Surfaces
     static let canvas = Color.adaptive(
-        light: UIColor(red: 0.925, green: 0.937, blue: 0.965, alpha: 1.0), // #ECEFF6 Crisp Porcelain
-        dark: UIColor(red: 0.035, green: 0.043, blue: 0.063, alpha: 1.0)   // #090B10 Deep Obsidian
+        light: UIColor(red: 0.961, green: 0.961, blue: 0.969, alpha: 1.0), // #F5F5F7 Apple Stone
+        dark: UIColor(red: 0.000, green: 0.000, blue: 0.000, alpha: 1.0)   // #000000 Pure OLED
     )
 
     static let surface = Color.adaptive(
-        light: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0), // Pure White
-        dark: UIColor(red: 0.075, green: 0.090, blue: 0.129, alpha: 1.0)   // #131721 Elevated Slate
+        light: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0), // #FFFFFF
+        dark: UIColor(red: 0.098, green: 0.098, blue: 0.106, alpha: 1.0)   // #19191B
     )
 
     static let surfaceMuted = Color.adaptive(
-        light: UIColor(red: 0.949, green: 0.961, blue: 0.984, alpha: 1.0), // #F2F5FB Soft Inset
-        dark: UIColor(red: 0.106, green: 0.129, blue: 0.180, alpha: 1.0)   // #1B212E Recessed Graphite
+        light: UIColor(red: 0.945, green: 0.945, blue: 0.953, alpha: 1.0), // #F1F1F3
+        dark: UIColor(red: 0.145, green: 0.145, blue: 0.157, alpha: 1.0)   // #252528
     )
 
+    // Primary Ink CTA (Matte Black in Light, Crisp White in Dark — Revolut / Apple Store style)
+    static let ink = Color.adaptive(
+        light: UIColor(red: 0.067, green: 0.067, blue: 0.075, alpha: 1.0), // #111113
+        dark: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0)
+    )
+
+    static let inkInverse = Color.adaptive(
+        light: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0),
+        dark: UIColor(red: 0.067, green: 0.067, blue: 0.075, alpha: 1.0)
+    )
+
+    // Hairlines
     static let hairline = Color.adaptive(
-        light: UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 0.075),
-        dark: UIColor(white: 1.0, alpha: 0.09)
+        light: UIColor(white: 0.0, alpha: 0.075),
+        dark: UIColor(white: 1.0, alpha: 0.10)
     )
 
     static let hairlineStrong = Color.adaptive(
-        light: UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 0.13),
-        dark: UIColor(white: 1.0, alpha: 0.16)
+        light: UIColor(white: 0.0, alpha: 0.14),
+        dark: UIColor(white: 1.0, alpha: 0.18)
     )
 
-    // Calibrated Accent Palette
-    static let cobalt = Color.adaptive(
-        light: UIColor(red: 0.145, green: 0.388, blue: 0.945, alpha: 1.0), // #2563F1
-        dark: UIColor(red: 0.310, green: 0.545, blue: 1.000, alpha: 1.0)   // #4F8BFF
+    // Single Calibrated Brand Accent + Functional Semantics ONLY
+    static let accent = Color.adaptive(
+        light: UIColor(red: 0.000, green: 0.443, blue: 0.890, alpha: 1.0), // #0071E3 Apple Blue
+        dark: UIColor(red: 0.161, green: 0.592, blue: 1.000, alpha: 1.0)
     )
 
-    static let sapphire = Color(hex: 0x1639A6)
-    static let emerald = Color(hex: 0x10B981)
-    static let mintGlow = Color(hex: 0x6EE7B7)
-    static let amber = Color(hex: 0xF59E0B)
-    static let coral = Color(hex: 0xF43F5E)
-    static let violet = Color(hex: 0x7C5CFF)
-    static let sky = Color(hex: 0x0EA5E9)
-
-    // Signature Gradients
-    static let walletEmeraldGradient = LinearGradient(
-        colors: [
-            Color(hex: 0x093B2D),
-            Color(hex: 0x06261E),
-            Color(hex: 0x041713)
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
+    static let positive = Color.adaptive(
+        light: UIColor(red: 0.086, green: 0.553, blue: 0.298, alpha: 1.0), // #168D4C
+        dark: UIColor(red: 0.188, green: 0.820, blue: 0.345, alpha: 1.0)
     )
 
-    static let horologySapphireGradient = LinearGradient(
-        colors: [
-            Color(hex: 0x0F1C3F),
-            Color(hex: 0x132E6E),
-            Color(hex: 0x0B1530)
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
+    static let warning = Color.adaptive(
+        light: UIColor(red: 0.784, green: 0.435, blue: 0.016, alpha: 1.0), // #C86F04
+        dark: UIColor(red: 1.000, green: 0.624, blue: 0.039, alpha: 1.0)
     )
 
-    static let titaniumAmberGradient = LinearGradient(
-        colors: [
-            Color(hex: 0x3D2109),
-            Color(hex: 0x261408),
-            Color(hex: 0x160C06)
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
+    static let danger = Color.adaptive(
+        light: UIColor(red: 0.835, green: 0.169, blue: 0.149, alpha: 1.0), // #D52B26
+        dark: UIColor(red: 1.000, green: 0.271, blue: 0.227, alpha: 1.0)
     )
 
-    static let cobaltButtonGradient = LinearGradient(
-        colors: [Color(hex: 0x3A7BFF), Color(hex: 0x1F56E8)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
+    // Matte Titanium Dark Surface (used ONLY for the single Payroll card)
+    static let titaniumCard = Color.adaptive(
+        light: UIColor(red: 0.086, green: 0.090, blue: 0.102, alpha: 1.0), // #16171A Matte Titanium
+        dark: UIColor(red: 0.118, green: 0.122, blue: 0.137, alpha: 1.0)   // #1E1F23
     )
 
-    static let indigoButtonGradient = LinearGradient(
-        colors: [Color(hex: 0x6366F1), Color(hex: 0x4338CA)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-
-    static let specularRim = LinearGradient(
-        colors: [Color.white.opacity(0.24), Color.white.opacity(0.05), Color.white.opacity(0.10)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-
-    // Radii
-    static let radiusHero: CGFloat = 28
-    static let radiusCard: CGFloat = 24
-    static let radiusInset: CGFloat = 16
-    static let radiusControl: CGFloat = 14
+    // Consistent Radii
+    static let radiusCard: CGFloat = 18
+    static let radiusControl: CGFloat = 13
+    static let radiusSmall: CGFloat = 10
 }
 
-// MARK: - Haptic Feedback
+// MARK: - Haptics
 
 enum Haptics {
     static func light() {
@@ -178,69 +154,16 @@ enum Haptics {
     }
 }
 
-// MARK: - Atmospheric Canvas Background
+// MARK: - Clean Surface Modifier (No heavy shadows, no glow)
 
-struct AtmosphericBackground: View {
-    var tint: Color = DS.cobalt
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        ZStack {
-            DS.canvas.ignoresSafeArea()
-
-            RadialGradient(
-                colors: [
-                    tint.opacity(scheme == .dark ? 0.22 : 0.10),
-                    tint.opacity(scheme == .dark ? 0.05 : 0.02),
-                    Color.clear
-                ],
-                center: .init(x: 0.5, y: -0.08),
-                startRadius: 20,
-                endRadius: 420
-            )
-            .ignoresSafeArea()
-        }
-    }
-}
-
-// MARK: - Surface Card Modifiers
-
-struct BentoCardModifier: ViewModifier {
-    var padding: CGFloat = 18
+struct CleanCardModifier: ViewModifier {
+    var padding: CGFloat = 16
     var radius: CGFloat = DS.radiusCard
-    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(DS.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(DS.hairline, lineWidth: 0.9)
-            )
-            .shadow(
-                color: scheme == .dark ? Color.black.opacity(0.28) : Color(hex: 0x0F172A, alpha: 0.075),
-                radius: scheme == .dark ? 16 : 16,
-                x: 0,
-                y: scheme == .dark ? 8 : 7
-            )
-    }
-}
-
-struct InsetCardModifier: ViewModifier {
-    var padding: CGFloat = 13
-    var radius: CGFloat = DS.radiusInset
-
-    func body(content: Content) -> some View {
-        content
-            .padding(padding)
-            .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(DS.surfaceMuted)
-            )
+            .background(DS.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(DS.hairline, lineWidth: 0.6)
@@ -249,124 +172,121 @@ struct InsetCardModifier: ViewModifier {
 }
 
 extension View {
-    func bentoCard(padding: CGFloat = 18, radius: CGFloat = DS.radiusCard) -> some View {
-        modifier(BentoCardModifier(padding: padding, radius: radius))
-    }
-
-    func insetCard(padding: CGFloat = 13, radius: CGFloat = DS.radiusInset) -> some View {
-        modifier(InsetCardModifier(padding: padding, radius: radius))
+    func cleanCard(padding: CGFloat = 16, radius: CGFloat = DS.radiusCard) -> some View {
+        modifier(CleanCardModifier(padding: padding, radius: radius))
     }
 }
 
-// MARK: - Reusable Section Eyebrow & Progress Ring
+// MARK: - Tactile Monochrome Primary Button (Apple / Revolut / Wise)
 
-struct SectionEyebrow: View {
+struct SolidPrimaryButtonStyle: ButtonStyle {
+    var disabled: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(disabled ? Color.secondary : DS.inkInverse)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background(
+                RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                    .fill(disabled ? DS.surfaceMuted : DS.ink)
+            )
+            .opacity(configuration.isPressed && !disabled ? 0.86 : 1.0)
+            .scaleEffect(configuration.isPressed && !disabled ? 0.99 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
+struct SecondaryOutlineButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background(
+                RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                    .fill(DS.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                    .strokeBorder(DS.hairlineStrong, lineWidth: 0.8)
+            )
+            .opacity(configuration.isPressed ? 0.78 : 1.0)
+    }
+}
+
+// MARK: - Section Heading (Apple HIG Clean)
+
+struct CleanSectionHeader: View {
     let title: String
     var trailing: String? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(size: 17, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+                .tracking(0.5)
             Spacer()
             if let trailing {
                 Text(trailing)
-                    .font(.caption.weight(.semibold))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(.horizontal, 4)
     }
 }
 
-struct ActivityRingView: View {
-    let progress: Double
-    let color: Color
-    var lineWidth: CGFloat = 9
-    var size: CGFloat = 82
-    let centerTitle: String
-    let centerSubtitle: String
+// MARK: - Face-Centered Square Thumbnail
 
-    private var clamped: Double {
-        min(max(progress, 0), 1)
-    }
+struct FaceThumbnail: View {
+    let urlString: String?
+    var size: CGFloat = 46
+    var cornerRadius: CGFloat = 10
+    var fallbackIcon: String = "clock"
+    var onTap: ((URL) -> Void)? = nil
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(color.opacity(0.16), lineWidth: lineWidth)
-
-            Circle()
-                .trim(from: 0, to: clamped)
-                .stroke(
-                    AngularGradient(
-                        colors: [color.opacity(0.75), color],
-                        center: .center
-                    ),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+        if let urlString, let url = URL(string: urlString), !urlString.isEmpty {
+            Button {
+                Haptics.light()
+                onTap?(url)
+            } label: {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: size, height: size, alignment: .top)
+                            .clipped()
+                    default:
+                        DS.surfaceMuted
+                            .overlay(Image(systemName: "person.fill").font(.caption).foregroundStyle(.tertiary))
+                    }
+                }
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(DS.hairline, lineWidth: 0.6)
                 )
-                .rotationEffect(.degrees(-90))
-                .animation(.spring(response: 0.75, dampingFraction: 0.82), value: clamped)
-
-            VStack(spacing: 1) {
-                Text(centerTitle)
-                    .font(.system(size: size * 0.24, weight: .heavy, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.primary)
-                Text(centerSubtitle)
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
             }
+            .buttonStyle(.plain)
+            .disabled(onTap == nil)
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(DS.surfaceMuted)
+                Image(systemName: fallbackIcon)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(width: size, height: size)
         }
-        .frame(width: size, height: size)
-    }
-}
-
-struct IconSquircle: View {
-    let systemName: String
-    let tint: Color
-    var size: CGFloat = 40
-    var filled: Bool = false
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
-                .fill(
-                    filled
-                    ? AnyShapeStyle(LinearGradient(colors: [tint, tint.opacity(0.75)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    : AnyShapeStyle(tint.opacity(0.14))
-                )
-            Image(systemName: systemName)
-                .font(.system(size: size * 0.44, weight: .semibold))
-                .foregroundStyle(filled ? .white : tint)
-        }
-        .frame(width: size, height: size)
-    }
-}
-
-struct PrimaryActionButtonStyle: ButtonStyle {
-    var gradient: LinearGradient = DS.cobaltButtonGradient
-    var disabled: Bool = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(.headline, design: .rounded).weight(.bold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(disabled ? AnyShapeStyle(Color.gray.opacity(0.32)) : AnyShapeStyle(gradient))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.white.opacity(disabled ? 0.05 : 0.22), lineWidth: 0.8)
-            )
-            .shadow(
-                color: disabled ? .clear : DS.cobalt.opacity(configuration.isPressed ? 0.12 : 0.28),
-                radius: configuration.isPressed ? 6 : 14,
-                y: configuration.isPressed ? 2 : 7
-            )
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .animation(.spring(response: 0.22, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }

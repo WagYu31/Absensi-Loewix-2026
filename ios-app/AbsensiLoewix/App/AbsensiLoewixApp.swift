@@ -25,7 +25,7 @@ struct AbsensiLoewixApp: App {
                 }
             }
             .environmentObject(authStore)
-            .tint(DS.cobalt)
+            .tint(DS.accent)
             .preferredColorScheme(themeMode.colorScheme)
         }
     }
@@ -34,36 +34,12 @@ struct AbsensiLoewixApp: App {
 private struct SplashLoadingView: View {
     var body: some View {
         ZStack {
-            AtmosphericBackground(tint: DS.cobalt)
-
-            VStack(spacing: 18) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(DS.horologySapphireGradient)
-                        .frame(width: 84, height: 84)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                .strokeBorder(DS.specularRim, lineWidth: 1)
-                        )
-                        .shadow(color: DS.cobalt.opacity(0.35), radius: 22, y: 10)
-
-                    Image(systemName: "person.badge.clock.fill")
-                        .font(.system(size: 38, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-
-                VStack(spacing: 4) {
-                    Text("Absensi Loewix")
-                        .font(.system(.title2, design: .rounded).weight(.bold))
-                    Text("Gravitti Technology")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .tracking(0.8)
-                }
-
+            DS.canvas.ignoresSafeArea()
+            VStack(spacing: 14) {
+                Text("Absensi Loewix")
+                    .font(.system(size: 24, weight: .bold))
+                    .tracking(-0.5)
                 ProgressView()
-                    .tint(DS.cobalt)
-                    .padding(.top, 8)
             }
         }
     }
@@ -75,32 +51,25 @@ private struct BiometricLockView: View {
 
     var body: some View {
         ZStack {
-            AtmosphericBackground(tint: DS.cobalt)
+            DS.canvas.ignoresSafeArea()
+            VStack(spacing: 20) {
+                Image(systemName: "faceid")
+                    .font(.system(size: 46, weight: .light))
+                    .foregroundStyle(.primary)
 
-            VStack(spacing: 24) {
-                ZStack {
-                    Circle()
-                        .fill(DS.cobalt.opacity(0.14))
-                        .frame(width: 96, height: 96)
-                    Image(systemName: "faceid")
-                        .font(.system(size: 46, weight: .medium))
-                        .foregroundStyle(DS.cobalt)
-                }
-
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     Text("Absensi Loewix Terkunci")
-                        .font(.system(.title3, design: .rounded).weight(.bold))
-                    Text("Autentikasi dengan Face ID atau kode sandi perangkat untuk melanjutkan.")
+                        .font(.title3.weight(.bold))
+                    Text("Autentikasi dengan Face ID untuk melanjutkan.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 }
-                .padding(.horizontal, 28)
 
                 if unlockFailed {
                     Text("Autentikasi dibatalkan. Ketuk tombol di bawah untuk mencoba lagi.")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(DS.amber)
+                        .font(.caption)
+                        .foregroundStyle(DS.warning)
+                        .multilineTextAlignment(.center)
                 }
 
                 Button {
@@ -112,12 +81,10 @@ private struct BiometricLockView: View {
                 } label: {
                     Label("Buka dengan Face ID", systemImage: "faceid")
                 }
-                .buttonStyle(PrimaryActionButtonStyle())
-                .padding(.horizontal, 28)
+                .buttonStyle(SolidPrimaryButtonStyle())
+                .padding(.top, 8)
             }
-            .padding(28)
-            .bentoCard(padding: 24, radius: DS.radiusHero)
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 32)
         }
         .task {
             let ok = await authStore.unlockWithBiometrics()

@@ -15,10 +15,6 @@ struct CalendarWorkView: View {
         "Januari", "Februari", "Maret", "April", "Mei", "Juni",
         "Juli", "Agustus", "September", "Oktober", "November", "Desember"
     ]
-    private let shortMonths = [
-        "JAN", "FEB", "MAR", "APR", "MEI", "JUN",
-        "JUL", "AGU", "SEP", "OKT", "NOV", "DES"
-    ]
     private let weekdayHeaders = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
 
     private var availableYears: [Int] {
@@ -41,36 +37,38 @@ struct CalendarWorkView: View {
     }
 
     var body: some View {
-        ZStack {
-            AtmosphericBackground(tint: DS.coral)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 20) {
+                monthStepper
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    calendarStepperBar
-
-                    if let data {
-                        if !data.todayBirthdays.isEmpty {
-                            birthdayHeroBanner(data.todayBirthdays)
-                        }
-
-                        calendarGridCard(data)
-                        filterChipsRow(data)
-                        agendaListSection
-                    } else if isLoading {
-                        ProgressView("Memuat kalender kerja...")
-                            .padding(.top, 76)
-                    } else if let errorMessage {
-                        Text(errorMessage)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 48)
+                if let data {
+                    if !data.todayBirthdays.isEmpty {
+                        birthdayNoticeCard(data.todayBirthdays)
                     }
+
+                    calendarGridCard(data)
+
+                    Picker("Filter", selection: $selectedFilter) {
+                        Text("Semua").tag("semua")
+                        Text("Libur").tag("libur")
+                        Text("Acara").tag("acara")
+                        Text("Ultah").tag("ultah")
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: selectedFilter) { _ in Haptics.light() }
+
+                    agendaListSection
+                } else if isLoading {
+                    ProgressView().controlSize(.large).padding(.top, 96)
+                } else if let errorMessage {
+                    Text(errorMessage).font(.subheadline).foregroundStyle(.secondary).padding(.top, 48)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
         }
+        .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Kalender Kerja")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
@@ -78,9 +76,7 @@ struct CalendarWorkView: View {
             await loadCalendar()
         }
         .task {
-            if data == nil {
-                await loadCalendar()
-            }
+            if data == nil { await loadCalendar() }
         }
         .onChange(of: selectedMonth) { _ in
             selectedDay = nil
@@ -92,156 +88,94 @@ struct CalendarWorkView: View {
         }
     }
 
-    // MARK: - Month Stepper
-
-    private var calendarStepperBar: some View {
-        HStack(spacing: 10) {
+    private var monthStepper: some View {
+        HStack {
             Button {
                 Haptics.light()
                 stepMonth(by: -1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.subheadline.weight(.bold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 40, height: 40)
-                    .background(DS.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.9))
+                    .frame(width: 36, height: 36)
             }
 
+            Spacer()
+
             Menu {
-                Section("Pilih Bulan") {
+                Section("Bulan") {
                     ForEach(1...12, id: \.self) { m in
-                        Button {
-                            Haptics.light()
-                            selectedMonth = m
-                        } label: {
-                            if m == selectedMonth {
-                                Label(monthNames[m - 1], systemImage: "checkmark")
-                            } else {
-                                Text(monthNames[m - 1])
-                            }
-                        }
+                        Button(monthNames[m - 1]) { selectedMonth = m }
                     }
                 }
-                Section("Pilih Tahun") {
+                Section("Tahun") {
                     ForEach(availableYears, id: \.self) { y in
-                        Button {
-                            Haptics.light()
-                            selectedYear = y
-                        } label: {
-                            if y == selectedYear {
-                                Label(String(y), systemImage: "checkmark")
-                            } else {
-                                Text(String(y))
-                            }
-                        }
+                        Button(String(y)) { selectedYear = y }
                     }
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "calendar")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(DS.coral)
+                HStack(spacing: 5) {
                     Text("\(monthNames[selectedMonth - 1]) \(String(selectedYear))")
-                        .font(.system(.subheadline, design: .rounded).weight(.bold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.primary)
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 40)
-                .background(DS.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(DS.hairline, lineWidth: 0.9))
             }
+
+            Spacer()
 
             Button {
                 Haptics.light()
                 stepMonth(by: 1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.subheadline.weight(.bold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 40, height: 40)
-                    .background(DS.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.9))
+                    .frame(width: 36, height: 36)
             }
         }
+        .cleanCard(padding: 4, radius: 14)
     }
 
-    // MARK: - Today Birthday Hero Card
+    private func birthdayNoticeCard(_ people: [BirthdayPerson]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("ULANG TAHUN HARI INI")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(DS.accent)
+                .tracking(0.6)
 
-    private func birthdayHeroBanner(_ people: [BirthdayPerson]) -> some View {
-        ZStack(alignment: .topTrailing) {
-            Circle()
-                .fill(Color(hex: 0xF472B6).opacity(0.30))
-                .frame(width: 150, height: 150)
-                .blur(radius: 36)
-                .offset(x: 35, y: -35)
-
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 6) {
-                    Image(systemName: "birthday.cake.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Color(hex: 0xFCD34D))
-                    Text("SELAMAT ULANG TAHUN HARI INI")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(0.9)
-                        .foregroundStyle(.white.opacity(0.9))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Color.white.opacity(0.14), in: Capsule())
-
-                ForEach(people) { person in
-                    HStack(spacing: 12) {
-                        EmployeeAvatar(photoURL: person.photoURL, initials: person.initials, size: 46)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(person.nama)
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(.white)
-                            Text("\(person.jabatan) • Ke-\(person.umur)")
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.78))
-                        }
-                        Spacer()
+            ForEach(people) { person in
+                HStack(spacing: 12) {
+                    EmployeeAvatar(photoURL: person.photoURL, initials: person.initials, size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(person.nama).font(.subheadline.weight(.semibold))
+                        Text("\(person.jabatan) · Ke-\(person.umur)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
+                    Spacer()
                 }
             }
-            .padding(18)
         }
-        .background(
-            RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(hex: 0x4C1D95), Color(hex: 0x831843)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous).strokeBorder(DS.specularRim, lineWidth: 1))
+        .cleanCard(padding: 15)
     }
-
-    // MARK: - Interactive Monthly Calendar Grid
 
     private func calendarGridCard(_ calData: CalendarData) -> some View {
         let cells = buildMonthCells(year: selectedYear, month: selectedMonth)
         let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
 
-        return VStack(spacing: 14) {
-            // Weekday Headers
+        return VStack(spacing: 12) {
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(Array(weekdayHeaders.enumerated()), id: \.offset) { idx, wd in
                     Text(wd)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(idx == 6 ? DS.coral : .secondary)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(idx == 6 ? DS.danger : .secondary)
                         .frame(maxWidth: .infinity)
                 }
             }
 
-            // Day Cells
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(Array(cells.enumerated()), id: \.offset) { idx, day in
                     if let day {
@@ -256,42 +190,29 @@ struct CalendarWorkView: View {
 
                         Button {
                             Haptics.light()
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                selectedDay = (selectedDay == day) ? nil : day
-                            }
+                            selectedDay = (selectedDay == day) ? nil : day
                         } label: {
                             VStack(spacing: 4) {
                                 Text("\(day)")
-                                    .font(.system(size: 14, weight: (isToday || isSelected) ? .heavy : .semibold, design: .rounded).monospacedDigit())
+                                    .font(.system(size: 14, weight: (isToday || isSelected) ? .bold : .regular).monospacedDigit())
                                     .foregroundStyle(
-                                        isToday ? .white
-                                            : (isSelected ? DS.cobalt
-                                                : ((isSunday || hasLibur) ? DS.coral : .primary))
+                                        isToday ? DS.inkInverse
+                                            : ((isSunday || hasLibur) ? DS.danger : .primary)
                                     )
-                                    .frame(width: 34, height: 34)
+                                    .frame(width: 32, height: 32)
                                     .background(
                                         Circle()
-                                            .fill(
-                                                isToday ? AnyShapeStyle(DS.cobaltButtonGradient)
-                                                    : (isSelected ? AnyShapeStyle(DS.cobalt.opacity(0.14)) : AnyShapeStyle(Color.clear))
-                                            )
+                                            .fill(isToday ? DS.ink : (isSelected ? DS.surfaceMuted : Color.clear))
                                     )
                                     .overlay(
                                         Circle()
-                                            .strokeBorder(isSelected && !isToday ? DS.cobalt : Color.clear, lineWidth: 1.4)
+                                            .strokeBorder(isSelected && !isToday ? DS.ink : Color.clear, lineWidth: 1)
                                     )
 
-                                // Multi-category event dots
                                 HStack(spacing: 3) {
-                                    if hasLibur {
-                                        Circle().fill(DS.coral).frame(width: 5, height: 5)
-                                    }
-                                    if hasAcara {
-                                        Circle().fill(DS.amber).frame(width: 5, height: 5)
-                                    }
-                                    if hasUltah {
-                                        Circle().fill(DS.sky).frame(width: 5, height: 5)
-                                    }
+                                    if hasLibur { Circle().fill(DS.danger).frame(width: 4.5, height: 4.5) }
+                                    if hasAcara { Circle().fill(DS.warning).frame(width: 4.5, height: 4.5) }
+                                    if hasUltah { Circle().fill(DS.accent).frame(width: 4.5, height: 4.5) }
                                 }
                                 .frame(height: 5)
                             }
@@ -299,182 +220,104 @@ struct CalendarWorkView: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        Color.clear.frame(height: 43)
+                        Color.clear.frame(height: 41)
                     }
                 }
             }
 
             Divider().overlay(DS.hairline)
 
-            // Legend + Reset Selected Day
             HStack(spacing: 14) {
-                legendDot(color: DS.coral, label: "Libur")
-                legendDot(color: DS.amber, label: "Acara")
-                legendDot(color: DS.sky, label: "Ulang Tahun")
+                legendDot(DS.danger, "Libur")
+                legendDot(DS.warning, "Acara")
+                legendDot(DS.accent, "Ultah")
                 Spacer()
                 if selectedDay != nil {
-                    Button("Tampilkan Semua") {
+                    Button("Reset") {
                         Haptics.light()
-                        withAnimation { selectedDay = nil }
+                        selectedDay = nil
                     }
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(DS.cobalt)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(DS.accent)
                 }
             }
         }
-        .bentoCard(padding: 16, radius: 24)
+        .cleanCard(padding: 15)
     }
 
-    private func legendDot(color: Color, label: String) -> some View {
+    private func legendDot(_ color: Color, _ label: String) -> some View {
         HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 7, height: 7)
-            Text(label)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label).font(.caption2).foregroundStyle(.secondary)
         }
     }
-
-    // MARK: - Filter Chips
-
-    private func filterChipsRow(_ calData: CalendarData) -> some View {
-        let chips: [(id: String, label: String)] = [
-            ("semua", "Semua (\(calData.events.count))"),
-            ("libur", "Libur (\(calData.totalLibur))"),
-            ("acara", "Acara (\(calData.totalAcara))"),
-            ("ultah", "Ultah (\(calData.totalUltah))")
-        ]
-
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(chips, id: \.id) { chip in
-                    let active = selectedFilter == chip.id
-                    Button {
-                        Haptics.light()
-                        withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                            selectedFilter = chip.id
-                        }
-                    } label: {
-                        Text(chip.label)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(active ? .white : .secondary)
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 8)
-                            .background(
-                                active ? AnyShapeStyle(DS.cobaltButtonGradient) : AnyShapeStyle(DS.surface),
-                                in: Capsule()
-                            )
-                            .overlay(Capsule().strokeBorder(active ? Color.clear : DS.hairline, lineWidth: 0.8))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-
-    // MARK: - Agenda List
 
     private var agendaListSection: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            SectionEyebrow(
+        VStack(alignment: .leading, spacing: 10) {
+            CleanSectionHeader(
                 title: selectedDay != nil ? "Agenda Tanggal \(selectedDay!)" : "Agenda Bulan Ini",
-                trailing: "\(displayedEvents.count) agenda"
+                trailing: "\(displayedEvents.count)"
             )
 
             if displayedEvents.isEmpty {
-                VStack(spacing: 10) {
-                    IconSquircle(systemName: "calendar.badge.checkmark", tint: DS.emerald, size: 46)
-                    Text("Tidak Ada Agenda")
-                        .font(.subheadline.weight(.bold))
-                    Text(selectedDay != nil ? "Tidak ada hari libur, acara, atau ulang tahun pada tanggal yang dipilih." : "Belum ada jadwal libur atau acara pada bulan ini.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 28)
-                .bentoCard()
+                Text("Tidak ada agenda pada tanggal/filter ini.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
             } else {
-                LazyVStack(spacing: 11) {
-                    ForEach(displayedEvents) { ev in
-                        eventRowCard(ev)
+                VStack(spacing: 0) {
+                    ForEach(Array(displayedEvents.enumerated()), id: \.element.id) { idx, ev in
+                        eventRow(ev)
+                        if idx < displayedEvents.count - 1 {
+                            Divider().overlay(DS.hairline).padding(.leading, 15)
+                        }
                     }
                 }
+                .cleanCard(padding: 0)
             }
         }
     }
 
-    private func eventRowCard(_ ev: CalendarEvent) -> some View {
-        let tint: Color = ev.category == "libur" ? DS.coral : (ev.category == "acara" ? DS.amber : DS.sky)
-        let icon: String = ev.category == "libur" ? "sun.horizon.fill" : (ev.category == "acara" ? "sparkles" : "birthday.cake.fill")
-
-        return HStack(spacing: 13) {
-            VStack(spacing: 0) {
-                Text(String(format: "%02d", ev.dayNumber))
-                    .font(.system(size: 17, weight: .heavy, design: .rounded).monospacedDigit())
-                    .foregroundStyle(tint)
-                Text(shortMonths[selectedMonth - 1])
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(tint.opacity(0.8))
-            }
-            .frame(width: 44, height: 44)
-            .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 4) {
+    private func eventRow(_ ev: CalendarEvent) -> some View {
+        let dot: Color = ev.category == "libur" ? DS.danger : (ev.category == "acara" ? DS.warning : DS.accent)
+        return HStack(spacing: 12) {
+            Circle().fill(dot).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(ev.title)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                HStack(spacing: 6) {
-                    Text("\(ev.dayName), \(ev.dateID)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                    .font(.subheadline.weight(.medium))
+                Text("\(ev.dayName), \(ev.dateID)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-
-            Spacer(minLength: 4)
-
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 10, weight: .bold))
-                Text(ev.label)
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-            }
-            .foregroundStyle(tint)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(tint.opacity(0.13), in: Capsule())
-            .fixedSize(horizontal: true, vertical: false)
+            Spacer()
+            Text(ev.label)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
         }
-        .bentoCard(padding: 14, radius: 19)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 12)
     }
 
     private func buildMonthCells(year: Int, month: Int) -> [Int?] {
         var cal = Calendar(identifier: .gregorian)
-        cal.firstWeekday = 2 // Senin
+        cal.firstWeekday = 2
         guard let firstOfMonth = cal.date(from: DateComponents(year: year, month: month, day: 1)),
               let range = cal.range(of: .day, in: .month, for: firstOfMonth) else {
             return []
         }
-        // Weekday: 1 = Sun, 2 = Mon ... 7 = Sat -> convert to Mon=0 .. Sun=6
         let wd = cal.component(.weekday, from: firstOfMonth)
         let leadingBlanks = (wd + 5) % 7
         var cells: [Int?] = Array(repeating: nil, count: leadingBlanks)
-        for d in range {
-            cells.append(d)
-        }
+        for d in range { cells.append(d) }
         return cells
     }
 
     private func stepMonth(by delta: Int) {
         var m = selectedMonth + delta
         var y = selectedYear
-        if m < 1 {
-            m = 12
-            y -= 1
-        } else if m > 12 {
-            m = 1
-            y += 1
-        }
+        if m < 1 { m = 12; y -= 1 }
+        else if m > 12 { m = 1; y += 1 }
         selectedMonth = m
         selectedYear = y
     }
