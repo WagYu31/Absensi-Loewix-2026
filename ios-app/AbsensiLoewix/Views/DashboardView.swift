@@ -2,6 +2,8 @@ import SwiftUI
 
 struct DashboardView: View {
     @EnvironmentObject private var authStore: AuthStore
+    @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
+    @Environment(\.colorScheme) private var currentScheme
     let onOpenAttendance: () -> Void
 
     @State private var dashboard: DashboardData?
@@ -102,25 +104,42 @@ struct DashboardView: View {
 
             Spacer(minLength: 0)
 
-            NavigationLink(destination: AnnouncementsView()) {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: "bell.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 42, height: 42)
+            HStack(spacing: 8) {
+                Button {
+                    Haptics.light()
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        themeModeRaw = (currentScheme == .dark ? AppThemeMode.light : AppThemeMode.dark).rawValue
+                    }
+                } label: {
+                    Image(systemName: currentScheme == .dark ? "sun.max.fill" : "moon.stars.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(currentScheme == .dark ? DS.amber : DS.cobalt)
+                        .frame(width: 40, height: 40)
                         .background(DS.surface, in: Circle())
                         .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.9))
+                }
+                .accessibilityLabel(currentScheme == .dark ? "Ganti ke Mode Terang" : "Ganti ke Mode Gelap")
 
-                    if data.latestAnnouncement != nil {
-                        Circle()
-                            .fill(DS.coral)
-                            .frame(width: 9, height: 9)
-                            .overlay(Circle().stroke(DS.canvas, lineWidth: 1.5))
-                            .offset(x: -2, y: 2)
+                NavigationLink(destination: AnnouncementsView()) {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "bell.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 40, height: 40)
+                            .background(DS.surface, in: Circle())
+                            .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.9))
+
+                        if data.latestAnnouncement != nil {
+                            Circle()
+                                .fill(DS.coral)
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().stroke(DS.canvas, lineWidth: 1.5))
+                                .offset(x: -2, y: 2)
+                        }
                     }
                 }
+                .accessibilityLabel("Pengumuman")
             }
-            .accessibilityLabel("Pengumuman")
         }
         .padding(.top, 6)
         .padding(.bottom, 2)

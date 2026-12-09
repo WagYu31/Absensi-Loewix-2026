@@ -3,6 +3,11 @@ import SwiftUI
 @main
 struct AbsensiLoewixApp: App {
     @StateObject private var authStore = AuthStore()
+    @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
+
+    private var themeMode: AppThemeMode {
+        AppThemeMode(rawValue: themeModeRaw) ?? .light
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -21,6 +26,7 @@ struct AbsensiLoewixApp: App {
             }
             .environmentObject(authStore)
             .tint(DS.cobalt)
+            .preferredColorScheme(themeMode.colorScheme)
         }
     }
 }

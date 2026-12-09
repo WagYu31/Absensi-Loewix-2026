@@ -1,6 +1,50 @@
 import SwiftUI
 import UIKit
 
+// MARK: - App Theme Mode (Default: Terang / Light Mode)
+
+enum AppThemeMode: String, CaseIterable, Identifiable {
+    case light
+    case dark
+    case system
+
+    static let storageKey = "loewix_app_theme_mode"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .light: return "Terang"
+        case .dark: return "Gelap"
+        case .system: return "Ikuti iPhone"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .light: return "Terang"
+        case .dark: return "Gelap"
+        case .system: return "Otomatis"
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.stars.fill"
+        case .system: return "circle.lefthalf.filled"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .light: return .light
+        case .dark: return .dark
+        case .system: return nil
+        }
+    }
+}
+
 // MARK: - Adaptive Color Helpers
 
 extension Color {

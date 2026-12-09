@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProfileView: View {
     @EnvironmentObject private var authStore: AuthStore
+    @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
 
     @State private var showEditSheet = false
     @State private var showLogoutConfirm = false
@@ -26,6 +27,7 @@ struct ProfileView: View {
                             employmentCard(emp)
                             contactCard(emp)
                             bankCard(emp)
+                            appearanceCard
                             securityCard
                             logoutButton
                         }
@@ -152,6 +154,34 @@ struct ProfileView: View {
             infoLine(icon: "person.fill", tint: DS.violet, label: "Atas Nama", value: emp.namaPemilikRekening.isEmpty ? "-" : emp.namaPemilikRekening)
         }
         .bentoCard(padding: 18)
+    }
+
+    private var appearanceCard: some View {
+        let selectedMode = AppThemeMode(rawValue: themeModeRaw) ?? .light
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                IconSquircle(systemName: selectedMode.iconName, tint: selectedMode == .light ? DS.amber : DS.cobalt, size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tampilan Aplikasi")
+                        .font(.subheadline.weight(.bold))
+                    Text("Pilih mode terang, gelap, atau ikuti pengaturan iPhone")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+
+            Picker("Tema", selection: $themeModeRaw) {
+                ForEach(AppThemeMode.allCases) { mode in
+                    Text(mode.shortLabel).tag(mode.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: themeModeRaw) { _ in
+                Haptics.light()
+            }
+        }
+        .bentoCard(padding: 16)
     }
 
     private var securityCard: some View {
