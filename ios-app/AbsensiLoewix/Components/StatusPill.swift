@@ -1,116 +1,143 @@
 import SwiftUI
 
-// MARK: - Subtle Status Indicator (No bulky neon pills)
-
 struct VerifBadge: View {
     let status: String
-    var compact: Bool = false
 
-    private var meta: (label: String, color: Color) {
-        switch status {
-        case "Yes":
-            return (compact ? "Terverifikasi" : "Terverifikasi", DS.positive)
-        case "No":
-            return ("Ditolak", DS.danger)
-        default:
-            return ("Pending", DS.warning)
+    private var normalized: String { status.lowercased() }
+
+    private var label: String {
+        switch normalized {
+        case "diterima": return "Terverifikasi"
+        case "pending": return "Menunggu"
+        case "ditolak": return "Ditolak"
+        default: return status.isEmpty ? "-" : status.capitalized
+        }
+    }
+
+    private var dotColor: Color {
+        switch normalized {
+        case "diterima": return DS.emerald
+        case "pending": return DS.warning
+        case "ditolak": return DS.danger
+        default: return DS.inkTertiary
+        }
+    }
+
+    private var tintBg: Color {
+        switch normalized {
+        case "diterima": return DS.emeraldTint
+        case "pending": return DS.warningTint
+        case "ditolak": return DS.dangerTint
+        default: return DS.surfaceMuted
         }
     }
 
     var body: some View {
         HStack(spacing: 5) {
             Circle()
-                .fill(meta.color)
+                .fill(dotColor)
                 .frame(width: 6, height: 6)
-            Text(meta.label)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(meta.color)
+            Text(label)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(dotColor)
                 .lineLimit(1)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(tintBg))
     }
 }
 
 struct WorkflowStatusBadge: View {
     let status: String
 
-    private var meta: (label: String, color: Color) {
-        switch status.lowercased() {
-        case "disetujui":
-            return ("Disetujui", DS.positive)
-        case "lunas":
-            return ("Lunas", DS.accent)
-        case "ditolak":
-            return ("Ditolak", DS.danger)
-        case "dibatalkan":
-            return ("Dibatalkan", .secondary)
-        default:
-            return (status.isEmpty ? "Pending" : status, DS.warning)
+    private var normalized: String { status.lowercased() }
+
+    private var label: String {
+        switch normalized {
+        case "diterima", "approved", "disetujui", "selesai", "lunas": return "Disetujui"
+        case "pending", "menunggu": return "Menunggu"
+        case "ditolak", "rejected": return "Ditolak"
+        default: return status.isEmpty ? "-" : status.capitalized
+        }
+    }
+
+    private var fg: Color {
+        switch normalized {
+        case "diterima", "approved", "disetujui", "selesai", "lunas": return DS.emerald
+        case "pending", "menunggu": return DS.warning
+        case "ditolak", "rejected": return DS.danger
+        default: return DS.inkSecondary
+        }
+    }
+
+    private var bg: Color {
+        switch normalized {
+        case "diterima", "approved", "disetujui", "selesai", "lunas": return DS.emeraldTint
+        case "pending", "menunggu": return DS.warningTint
+        case "ditolak", "rejected": return DS.dangerTint
+        default: return DS.surfaceMuted
         }
     }
 
     var body: some View {
         HStack(spacing: 5) {
             Circle()
-                .fill(meta.color)
+                .fill(fg)
                 .frame(width: 6, height: 6)
-            Text(meta.label)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(meta.color)
+            Text(label)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(fg)
                 .lineLimit(1)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
-        .background(meta.color.opacity(0.10), in: Capsule())
-        .fixedSize(horizontal: true, vertical: false)
+        .background(Capsule().fill(bg))
     }
 }
 
 struct EmployeeAvatar: View {
     let photoURL: String
     let initials: String
-    var size: CGFloat = 44
+    var size: CGFloat = 46
+    var liveRingColor: Color? = nil
 
     var body: some View {
-        Group {
-            if let url = URL(string: photoURL), !photoURL.isEmpty {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    default:
-                        initialsFallback
-                    }
-                }
-            } else {
-                initialsFallback
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.7))
-    }
-
-    private var initialsFallback: some View {
         ZStack {
-            DS.surfaceMuted
-            Text(initials)
-                .font(.system(size: size * 0.36, weight: .semibold))
-                .foregroundStyle(.secondary)
+            Group {
+                if !photoURL.isEmpty, let url = URL(string: photoURL) {
+                    AsyncImage(url: url) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image.resizable()
+                                .scaledToFill()
+                                .frame(width: size, height: size, alignment: .top)
+                                .clipped()
+                        default:
+                            fallback
+                        }
+                    }
+                } else {
+                    fallback
+                }
+            }
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .overlay(
+                Circle().strokeBorder(
+                    liveRingColor ?? DS.border,
+                    lineWidth: liveRingColor != nil ? 2.2 : 1.0
+                )
+            )
         }
     }
-}
 
-enum RupiahFormatter {
-    static func string(from value: Double) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.groupingSeparator = "."
-        formatter.maximumFractionDigits = 0
-        let rounded = Int64(value.rounded())
-        let formatted = formatter.string(from: NSNumber(value: abs(rounded))) ?? "0"
-        return rounded < 0 ? "Rp -\(formatted)" : "Rp \(formatted)"
+    private var fallback: some View {
+        ZStack {
+            DS.ceruleanTint
+            Text(initials)
+                .font(.system(size: size * 0.36, weight: .bold))
+                .foregroundStyle(DS.cerulean)
+        }
     }
 }

@@ -3,335 +3,351 @@ import SwiftUI
 struct CalendarWorkView: View {
     @EnvironmentObject private var authStore: AuthStore
 
-    @State private var selectedMonth: Int = Calendar.current.component(.month, from: Date())
-    @State private var selectedYear: Int = Calendar.current.component(.year, from: Date())
-    @State private var selectedDay: Int? = nil
-    @State private var selectedFilter: String = "semua"
-    @State private var data: CalendarData?
+    @State private var selectedMonth: Int
+    @State private var selectedYear: Int
+    @State private var calendarData: CalendarData?
+    @State private var selectedFilter: String = "all" // all, libur, acara, ultah
     @State private var isLoading = false
     @State private var errorMessage: String?
 
-    private let monthNames = [
-        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-        "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-    ]
-    private let weekdayHeaders = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
+    private let weekdayHeaders = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
 
-    private var availableYears: [Int] {
-        let curr = Calendar.current.component(.year, from: Date())
-        return Array((curr - 1)...(curr + 1))
+    init() {
+        let cal = Calendar.current
+        let now = Date()
+        _selectedMonth = State(initialValue: cal.component(.month, from: now))
+        _selectedYear = State(initialValue: cal.component(.year, from: now))
     }
 
-    private var eventsByDay: [Int: [CalendarEvent]] {
-        guard let events = data?.events else { return [:] }
-        return Dictionary(grouping: events, by: \.dayNumber)
-    }
-
-    private var displayedEvents: [CalendarEvent] {
-        guard let events = data?.events else { return [] }
-        return events.filter { ev in
-            let matchDay = (selectedDay == nil) || (ev.dayNumber == selectedDay)
-            let matchCat = (selectedFilter == "semua") || (ev.category == selectedFilter)
-            return matchDay && matchCat
-        }
+    private var filteredEvents: [CalendarEvent] {
+        guard let events = calendarData?.events else { return [] }
+        if selectedFilter == "all" { return events }
+        return events.filter { $0.category == selectedFilter }
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 monthStepper
 
-                if let data {
+                if let errorMessage {
+                    InlineNotice(text: errorMessage, tone: .error)
+                }
+
+                if let data = calendarData {
                     if !data.todayBirthdays.isEmpty {
-                        birthdayNoticeCard(data.todayBirthdays)
+                        birthdayBanner(data.todayBirthdays)
                     }
 
-                    calendarGridCard(data)
+                    monthGridCard(data)
+                    filterStrip(data)
 
-                    Picker("Filter", selection: $selectedFilter) {
-                        Text("Semua").tag("semua")
-                        Text("Libur").tag("libur")
-                        Text("Acara").tag("acara")
-                        Text("Ultah").tag("ultah")
+                    VStack(alignment: .leading, spacing: 10) {
+                        LoewixSectionHeader(
+                            title: "Agenda Bulan Ini",
+                            dotColor: DS.cerulean,
+                            trailingText: "\(filteredEvents.count) item"
+                        )
+
+                        if filteredEvents.isEmpty {
+                            EmptyStateView(
+                                icon: "calendar",
+                                title: "Tidak Ada Agenda",
+                                message: "Belum ada agenda untuk kategori ini pada \(data.periodeLabel)."
+                            )
+                        } else {
+                            VStack(spacing: 10) {
+                                ForEach(filteredEvents) { ev in
+                                    eventRow(ev)
+                                }
+                            }
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .onChange(of: selectedFilter) { _ in Haptics.light() }
-
-                    agendaListSection
                 } else if isLoading {
-                    ProgressView().controlSize(.large).padding(.top, 96)
-                } else if let errorMessage {
-                    Text(errorMessage).font(.subheadline).foregroundStyle(.secondary).padding(.top, 48)
+                    RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 290)
+                        .redacted(reason: .placeholder)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
+            .padding(.horizontal, DS.pagePadding)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
         }
         .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Kalender Kerja")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
-            Haptics.light()
-            await loadCalendar()
-        }
-        .task {
-            if data == nil { await loadCalendar() }
-        }
-        .onChange(of: selectedMonth) { _ in
-            selectedDay = nil
-            Task { await loadCalendar() }
-        }
-        .onChange(of: selectedYear) { _ in
-            selectedDay = nil
-            Task { await loadCalendar() }
-        }
+        .refreshable { await loadCalendar() }
+        .task(id: "\(selectedYear)-\(selectedMonth)") { await loadCalendar() }
     }
 
     private var monthStepper: some View {
         HStack {
             Button {
                 Haptics.light()
-                stepMonth(by: -1)
+                stepMonth(-1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(DS.cerulean)
                     .frame(width: 36, height: 36)
+                    .background(Circle().fill(DS.ceruleanTint))
             }
+            .buttonStyle(.plain)
 
             Spacer()
 
-            Menu {
-                Section("Bulan") {
-                    ForEach(1...12, id: \.self) { m in
-                        Button(monthNames[m - 1]) { selectedMonth = m }
-                    }
-                }
-                Section("Tahun") {
-                    ForEach(availableYears, id: \.self) { y in
-                        Button(String(y)) { selectedYear = y }
-                    }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Text("\(monthNames[selectedMonth - 1]) \(String(selectedYear))")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
+            Text("\(FormatHelper.monthName(selectedMonth)) \(String(selectedYear))")
+                .font(.system(size: 15.5, weight: .bold))
+                .foregroundStyle(DS.ink)
 
             Spacer()
 
             Button {
                 Haptics.light()
-                stepMonth(by: 1)
+                stepMonth(1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(DS.cerulean)
                     .frame(width: 36, height: 36)
+                    .background(Circle().fill(DS.ceruleanTint))
             }
+            .buttonStyle(.plain)
         }
-        .cleanCard(padding: 4, radius: 14)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .loewixCard(padding: 6, radius: DS.radiusXL)
     }
 
-    private func birthdayNoticeCard(_ people: [BirthdayPerson]) -> some View {
+    private func birthdayBanner(_ people: [BirthdayPerson]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("ULANG TAHUN HARI INI")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(DS.accent)
-                .tracking(0.6)
+            HStack(spacing: 6) {
+                Image(systemName: "birthday.cake.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(DS.warning)
+                Text("ULANG TAHUN HARI INI")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(0.9)
+                    .foregroundStyle(DS.warning)
+            }
 
-            ForEach(people) { person in
-                HStack(spacing: 12) {
-                    EmployeeAvatar(photoURL: person.photoURL, initials: person.initials, size: 40)
+            ForEach(people) { p in
+                HStack(spacing: 11) {
+                    EmployeeAvatar(photoURL: p.photoURL, initials: p.initials, size: 40, liveRingColor: DS.warning)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(person.nama).font(.subheadline.weight(.semibold))
-                        Text("\(person.jabatan) · Ke-\(person.umur)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(p.nama)
+                            .font(.system(size: 14.5, weight: .bold))
+                            .foregroundStyle(DS.ink)
+                        Text(p.jabatan)
+                            .font(.system(size: 12))
+                            .foregroundStyle(DS.inkSecondary)
                     }
                     Spacer()
+                    if p.umur > 0 {
+                        Text("\(p.umur) thn")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(DS.warning)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(DS.surface))
+                    }
                 }
             }
         }
-        .cleanCard(padding: 15)
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                .fill(DS.warningTint)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                .strokeBorder(DS.warning.opacity(0.28), lineWidth: 0.9)
+        )
     }
 
-    private func calendarGridCard(_ calData: CalendarData) -> some View {
-        let cells = buildMonthCells(year: selectedYear, month: selectedMonth)
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+    private func monthGridCard(_ data: CalendarData) -> some View {
+        let cells = makeMonthCells(month: data.bulan, year: data.tahun)
+        let eventsByDay = Dictionary(grouping: data.events, by: \.dayNumber)
 
         return VStack(spacing: 12) {
-            LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(Array(weekdayHeaders.enumerated()), id: \.offset) { idx, wd in
-                    Text(wd)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(idx == 6 ? DS.danger : .secondary)
-                        .frame(maxWidth: .infinity)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 8) {
+                ForEach(Array(weekdayHeaders.enumerated()), id: \.offset) { idx, label in
+                    Text(label)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(idx == 0 ? DS.danger : DS.inkTertiary)
                 }
-            }
 
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(Array(cells.enumerated()), id: \.offset) { idx, day in
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
                     if let day {
-                        let dateStr = String(format: "%04d-%02d-%02d", selectedYear, selectedMonth, day)
-                        let isToday = (dateStr == calData.todayYMD)
-                        let isSelected = (selectedDay == day)
-                        let isSunday = (idx % 7 == 6)
+                        let ymd = String(format: "%04d-%02d-%02d", data.tahun, data.bulan, day)
+                        let isToday = ymd == data.todayYMD
                         let dayEvents = eventsByDay[day] ?? []
                         let hasLibur = dayEvents.contains { $0.category == "libur" }
                         let hasAcara = dayEvents.contains { $0.category == "acara" }
                         let hasUltah = dayEvents.contains { $0.category == "ultah" }
 
-                        Button {
-                            Haptics.light()
-                            selectedDay = (selectedDay == day) ? nil : day
-                        } label: {
-                            VStack(spacing: 4) {
-                                Text("\(day)")
-                                    .font(.system(size: 14, weight: (isToday || isSelected) ? .bold : .regular).monospacedDigit())
-                                    .foregroundStyle(
-                                        isToday ? DS.inkInverse
-                                            : ((isSunday || hasLibur) ? DS.danger : .primary)
-                                    )
-                                    .frame(width: 32, height: 32)
-                                    .background(
-                                        Circle()
-                                            .fill(isToday ? DS.ink : (isSelected ? DS.surfaceMuted : Color.clear))
-                                    )
-                                    .overlay(
-                                        Circle()
-                                            .strokeBorder(isSelected && !isToday ? DS.ink : Color.clear, lineWidth: 1)
-                                    )
+                        VStack(spacing: 3) {
+                            Text("\(day)")
+                                .font(.system(size: 13.5, weight: isToday ? .bold : .medium, design: .rounded))
+                                .foregroundStyle(
+                                    isToday ? Color.white : (hasLibur ? DS.danger : DS.ink)
+                                )
+                                .frame(width: 32, height: 32)
+                                .background(
+                                    Circle()
+                                        .fill(isToday ? DS.cerulean : (hasLibur ? DS.dangerTint : Color.clear))
+                                )
 
-                                HStack(spacing: 3) {
-                                    if hasLibur { Circle().fill(DS.danger).frame(width: 4.5, height: 4.5) }
-                                    if hasAcara { Circle().fill(DS.warning).frame(width: 4.5, height: 4.5) }
-                                    if hasUltah { Circle().fill(DS.accent).frame(width: 4.5, height: 4.5) }
-                                }
-                                .frame(height: 5)
+                            HStack(spacing: 3) {
+                                if hasLibur { Circle().fill(DS.danger).frame(width: 4.5, height: 4.5) }
+                                if hasAcara { Circle().fill(DS.cerulean).frame(width: 4.5, height: 4.5) }
+                                if hasUltah { Circle().fill(DS.warning).frame(width: 4.5, height: 4.5) }
                             }
-                            .frame(maxWidth: .infinity)
+                            .frame(height: 5)
                         }
-                        .buttonStyle(.plain)
                     } else {
-                        Color.clear.frame(height: 41)
+                        Color.clear.frame(height: 40)
                     }
                 }
             }
 
-            Divider().overlay(DS.hairline)
+            Divider().overlay(DS.border)
 
-            HStack(spacing: 14) {
-                legendDot(DS.danger, "Libur")
-                legendDot(DS.warning, "Acara")
-                legendDot(DS.accent, "Ultah")
+            HStack(spacing: 16) {
+                legendDot(color: DS.danger, label: "Libur (\(data.totalLibur))")
+                legendDot(color: DS.cerulean, label: "Acara (\(data.totalAcara))")
+                legendDot(color: DS.warning, label: "Ultah (\(data.totalUltah))")
                 Spacer()
-                if selectedDay != nil {
-                    Button("Reset") {
-                        Haptics.light()
-                        selectedDay = nil
-                    }
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(DS.accent)
-                }
             }
         }
-        .cleanCard(padding: 15)
+        .loewixCard(padding: 15)
     }
 
-    private func legendDot(_ color: Color, _ label: String) -> some View {
+    private func legendDot(color: Color, label: String) -> some View {
         HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 6, height: 6)
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Circle().fill(color).frame(width: 6.5, height: 6.5)
+            Text(label)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(DS.inkSecondary)
         }
     }
 
-    private var agendaListSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            CleanSectionHeader(
-                title: selectedDay != nil ? "Agenda Tanggal \(selectedDay!)" : "Agenda Bulan Ini",
-                trailing: "\(displayedEvents.count)"
-            )
+    private func filterStrip(_ data: CalendarData) -> some View {
+        let tabs: [(id: String, title: String)] = [
+            ("all", "Semua"),
+            ("libur", "Libur"),
+            ("acara", "Acara"),
+            ("ultah", "Ulang Tahun")
+        ]
 
-            if displayedEvents.isEmpty {
-                Text("Tidak ada agenda pada tanggal/filter ini.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 32)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(displayedEvents.enumerated()), id: \.element.id) { idx, ev in
-                        eventRow(ev)
-                        if idx < displayedEvents.count - 1 {
-                            Divider().overlay(DS.hairline).padding(.leading, 15)
-                        }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(tabs, id: \.id) { tab in
+                    let active = selectedFilter == tab.id
+                    Button {
+                        Haptics.light()
+                        selectedFilter = tab.id
+                    } label: {
+                        Text(tab.title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(active ? .white : DS.inkSecondary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(
+                                Capsule().fill(active ? DS.cerulean : DS.surface)
+                            )
+                            .overlay(
+                                Capsule().strokeBorder(active ? Color.clear : DS.border, lineWidth: 0.75)
+                            )
                     }
+                    .buttonStyle(.plain)
                 }
-                .cleanCard(padding: 0)
             }
         }
     }
 
     private func eventRow(_ ev: CalendarEvent) -> some View {
-        let dot: Color = ev.category == "libur" ? DS.danger : (ev.category == "acara" ? DS.warning : DS.accent)
-        return HStack(spacing: 12) {
-            Circle().fill(dot).frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ev.title)
-                    .font(.subheadline.weight(.medium))
-                Text("\(ev.dayName), \(ev.dateID)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        let accent: Color = {
+            switch ev.category {
+            case "libur": return DS.danger
+            case "ultah": return DS.warning
+            default: return DS.cerulean
             }
-            Spacer()
+        }()
+        let tintBg: Color = {
+            switch ev.category {
+            case "libur": return DS.dangerTint
+            case "ultah": return DS.warningTint
+            default: return DS.ceruleanTint
+            }
+        }()
+
+        return HStack(spacing: 12) {
+            VStack(spacing: 1) {
+                Text(String(format: "%02d", ev.dayNumber))
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundStyle(accent)
+                    .monospacedDigit()
+                Text(String(ev.dayName.prefix(3)).uppercased())
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(accent.opacity(0.8))
+            }
+            .frame(width: 44, height: 44)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(tintBg))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(ev.title)
+                    .font(.system(size: 14.5, weight: .bold))
+                    .foregroundStyle(DS.ink)
+                Text("\(ev.dayName), \(ev.dateID)")
+                    .font(.system(size: 12))
+                    .foregroundStyle(DS.inkSecondary)
+            }
+
+            Spacer(minLength: 4)
+
             Text(ev.label)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(accent)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(tintBg))
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 12)
+        .loewixCard(padding: 13)
     }
 
-    private func buildMonthCells(year: Int, month: Int) -> [Int?] {
+    private func makeMonthCells(month: Int, year: Int) -> [Int?] {
         var cal = Calendar(identifier: .gregorian)
-        cal.firstWeekday = 2
-        guard let firstOfMonth = cal.date(from: DateComponents(year: year, month: month, day: 1)),
-              let range = cal.range(of: .day, in: .month, for: firstOfMonth) else {
+        cal.timeZone = TimeZone(identifier: "Asia/Jakarta") ?? .current
+        guard let first = cal.date(from: DateComponents(year: year, month: month, day: 1)),
+              let range = cal.range(of: .day, in: .month, for: first) else {
             return []
         }
-        let wd = cal.component(.weekday, from: firstOfMonth)
-        let leadingBlanks = (wd + 5) % 7
+        let firstWeekday = cal.component(.weekday, from: first) // 1 = Sun
+        let leadingBlanks = max(firstWeekday - 1, 0)
         var cells: [Int?] = Array(repeating: nil, count: leadingBlanks)
-        for d in range { cells.append(d) }
+        cells.append(contentsOf: range.map { Optional($0) })
         return cells
     }
 
-    private func stepMonth(by delta: Int) {
+    private func stepMonth(_ delta: Int) {
         var m = selectedMonth + delta
         var y = selectedYear
         if m < 1 { m = 12; y -= 1 }
-        else if m > 12 { m = 1; y += 1 }
+        if m > 12 { m = 1; y += 1 }
         selectedMonth = m
         selectedYear = y
     }
 
     private func loadCalendar() async {
         guard let token = authStore.token else { return }
-        isLoading = data == nil
+        isLoading = true
+        defer { isLoading = false }
         errorMessage = nil
         do {
-            data = try await APIClient.shared.fetchCalendar(token: token, month: selectedMonth, year: selectedYear)
+            calendarData = try await APIClient.shared.fetchCalendar(token: token, month: selectedMonth, year: selectedYear)
         } catch {
             authStore.handleUnauthorizedIfNeeded(error)
             errorMessage = error.localizedDescription
         }
-        isLoading = false
     }
 }

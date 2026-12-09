@@ -1,205 +1,235 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 
 struct LeaveView: View {
     @EnvironmentObject private var authStore: AuthStore
 
-    @State private var data: LeavesData?
+    @State private var selectedYear: Int
+    @State private var leavesData: LeavesData?
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var noticeText: String?
+    @State private var noticeTone: InlineNotice.Tone = .info
     @State private var showCreateSheet = false
-    @State private var previewURL: URL?
 
-    private var currentYear: Int { Calendar.current.component(.year, from: Date()) }
+    init() {
+        _selectedYear = State(initialValue: Calendar.current.component(.year, from: Date()))
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 20) {
-                if let data {
+            VStack(spacing: 16) {
+                yearStepper
+
+                if let noticeText {
+                    InlineNotice(text: noticeText, tone: noticeTone)
+                }
+
+                if let data = leavesData {
                     quotaCard(data.stats)
 
                     Button {
-                        Haptics.medium()
+                        Haptics.light()
                         showCreateSheet = true
                     } label: {
-                        Label("Ajukan Cuti Baru", systemImage: "plus")
+                        Label("Ajukan Cuti / Izin", systemImage: "plus.circle.fill")
                     }
-                    .buttonStyle(SolidPrimaryButtonStyle())
+                    .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
 
-                    if data.items.isEmpty {
-                        VStack(spacing: 6) {
-                            Text("Belum ada pengajuan cuti")
-                                .font(.subheadline.weight(.semibold))
-                            Text("Riwayat pengajuan cuti Anda akan muncul di sini.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 36)
-                    } else {
-                        VStack(alignment: .leading, spacing: 10) {
-                            CleanSectionHeader(title: "Riwayat Pengajuan", trailing: "\(data.items.count) data")
+                    VStack(alignment: .leading, spacing: 10) {
+                        LoewixSectionHeader(title: "Riwayat Pengajuan", dotColor: DS.warning, trailingText: "\(data.items.count) data")
 
-                            VStack(spacing: 0) {
-                                ForEach(Array(data.items.enumerated()), id: \.element.id) { idx, item in
+                        if data.items.isEmpty {
+                            EmptyStateView(
+                                icon: "calendar.badge.checkmark",
+                                title: "Belum Ada Pengajuan",
+                                message: "Belum ada pengajuan cuti atau izin tercatat di tahun \(selectedYear)."
+                            )
+                        } else {
+                            VStack(spacing: 10) {
+                                ForEach(data.items) { item in
                                     leaveRow(item)
-                                    if idx < data.items.count - 1 {
-                                        Divider().overlay(DS.hairline).padding(.leading, 15)
-                                    }
                                 }
                             }
-                            .cleanCard(padding: 0)
                         }
                     }
                 } else if isLoading {
-                    ProgressView().controlSize(.large).padding(.top, 96)
-                } else if let errorMessage {
-                    Text(errorMessage).font(.subheadline).foregroundStyle(.secondary).padding(.top, 48)
+                    RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 150)
+                        .redacted(reason: .placeholder)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
+            .padding(.horizontal, DS.pagePadding)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
         }
         .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Cuti & Izin")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Haptics.light()
-                    showCreateSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-            }
-        }
-        .refreshable {
-            Haptics.light()
-            await loadLeaves()
-        }
-        .task {
-            if data == nil { await loadLeaves() }
-        }
+        .refreshable { await loadLeaves() }
+        .task(id: selectedYear) { await loadLeaves() }
         .sheet(isPresented: $showCreateSheet) {
-            CreateLeaveSheet { Task { await loadLeaves() } }
-        }
-        .sheet(isPresented: Binding(
-            get: { previewURL != nil },
-            set: { if !$0 { previewURL = nil } }
-        )) {
-            if let url = previewURL {
-                NavigationStack {
-                    ZStack {
-                        Color.black.ignoresSafeArea()
-                        AsyncImage(url: url) { phase in
-                            switch phase {
-                            case .success(let img): img.resizable().scaledToFit()
-                            case .failure: Link("Buka di Safari", destination: url).buttonStyle(.borderedProminent)
-                            default: ProgressView().tint(.white)
-                            }
-                        }
-                    }
-                    .navigationTitle("Lampiran")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Tutup") { previewURL = nil }
-                        }
-                    }
-                }
+            CreateLeaveSheet { message in
+                noticeTone = .success
+                noticeText = message
+                Task { await loadLeaves() }
             }
+            .environmentObject(authStore)
         }
+    }
+
+    private var yearStepper: some View {
+        HStack {
+            Button {
+                Haptics.light()
+                selectedYear -= 1
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(DS.cerulean)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(DS.ceruleanTint))
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            Text("Tahun \(String(selectedYear))")
+                .font(.system(size: 15.5, weight: .bold))
+                .foregroundStyle(DS.ink)
+
+            Spacer()
+
+            Button {
+                Haptics.light()
+                selectedYear += 1
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(DS.cerulean)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(DS.ceruleanTint))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .loewixCard(padding: 6, radius: DS.radiusXL)
     }
 
     private func quotaCard(_ stats: LeaveStats) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Kuota Cuti \(String(stats.tahun))")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(.secondary)
+        let usedRatio = stats.jatah > 0 ? min(Double(stats.terpakaiPotong) / Double(stats.jatah), 1.0) : 0
+        let barColor: Color = stats.sisa <= 0 ? DS.danger : (stats.sisa <= 3 ? DS.warning : DS.cerulean)
+
+        return VStack(spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("SISA JATAH CUTI")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .tracking(0.9)
+                        .foregroundStyle(DS.inkSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(stats.sisa)")
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .foregroundStyle(barColor)
+                            .monospacedDigit()
+                        Text("hari tersisa")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(DS.inkSecondary)
+                    }
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("Total Kuota")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.inkTertiary)
+                    Text("\(stats.jatah) hari")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(DS.ink)
+                }
+            }
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(DS.surfaceMuted).frame(height: 8)
+                    Capsule()
+                        .fill(barColor)
+                        .frame(width: max(0, geo.size.width * usedRatio), height: 8)
+                }
+            }
+            .frame(height: 8)
 
             HStack(spacing: 0) {
-                quotaCol(value: "\(stats.jatah)", label: "Jatah", tint: .primary)
-                Rectangle().fill(DS.hairline).frame(width: 0.7, height: 38)
-                quotaCol(value: "\(stats.terpakaiPotong)", label: "Terpakai", tint: .primary)
-                Rectangle().fill(DS.hairline).frame(width: 0.7, height: 38)
-                quotaCol(
-                    value: "\(stats.sisa)",
-                    label: "Sisa",
-                    tint: stats.sisa < 0 ? DS.danger : DS.positive
-                )
-            }
-
-            if stats.sisa < 0 {
-                Divider().overlay(DS.hairline)
-                Text("Jatah cuti tahunan terlampaui. Cuti berstatus potong berikutnya dikenakan potongan proporsional.")
-                    .font(.caption)
-                    .foregroundStyle(DS.danger)
+                quotaStat(value: "\(stats.terpakaiPotong)", label: "Potong Kuota", accent: DS.warning)
+                Rectangle().fill(DS.border).frame(width: 0.75, height: 28)
+                quotaStat(value: "\(stats.tidakPotong)", label: "Non-Kuota", accent: DS.emerald)
+                Rectangle().fill(DS.border).frame(width: 0.75, height: 28)
+                quotaStat(value: "\(stats.cutiKhusus)", label: "Khusus", accent: DS.cerulean)
             }
         }
-        .cleanCard(padding: 16)
+        .loewixCard(padding: 16)
     }
 
-    private func quotaCol(value: String, label: String, tint: Color) -> some View {
-        VStack(spacing: 3) {
+    private func quotaStat(value: String, label: String, accent: Color) -> some View {
+        VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 24, weight: .bold).monospacedDigit())
-                .foregroundStyle(tint)
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundStyle(accent)
+                .monospacedDigit()
             Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11))
+                .foregroundStyle(DS.inkSecondary)
         }
         .frame(maxWidth: .infinity)
     }
 
     private func leaveRow(_ item: LeaveItem) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(item.jenisLabel)
-                    .font(.subheadline.weight(.semibold))
-                Text("· \(item.durasiHari) hr")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.jenisLabel)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(DS.ink)
+                    Text("\(item.tglMulaiID) – \(item.tglSelesaiID)  ·  \(item.durasiHari) hari")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(DS.cerulean)
+                }
+                Spacer(minLength: 6)
                 WorkflowStatusBadge(status: item.verif)
             }
 
-            Text(item.tglMulai == item.tglSelesai ? item.tglMulaiID : "\(item.tglMulaiID) – \(item.tglSelesaiID)")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+            if !item.keterangan.isEmpty {
+                Text(item.keterangan)
+                    .font(.system(size: 13))
+                    .foregroundStyle(DS.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-            Text(item.keterangan)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-
-            if let bukti = item.buktiURL, let url = URL(string: bukti), !bukti.isEmpty {
-                Button {
-                    Haptics.light()
-                    previewURL = url
-                } label: {
-                    Label("Lihat Lampiran", systemImage: "paperclip")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(DS.accent)
-                }
-                .padding(.top, 2)
+            HStack {
+                Text(item.potongGaji ? "Potong kuota / gaji" : "Tidak potong gaji")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(item.potongGaji ? DS.warning : DS.emerald)
+                Spacer()
+                Text(item.createdAtLabel)
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.inkTertiary)
             }
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
+        .loewixCard(padding: 14)
     }
 
     private func loadLeaves() async {
         guard let token = authStore.token else { return }
-        isLoading = data == nil
-        errorMessage = nil
+        isLoading = true
+        defer { isLoading = false }
         do {
-            data = try await APIClient.shared.fetchLeaves(token: token, year: currentYear)
+            leavesData = try await APIClient.shared.fetchLeaves(token: token, year: selectedYear)
         } catch {
             authStore.handleUnauthorizedIfNeeded(error)
-            errorMessage = error.localizedDescription
+            noticeTone = .error
+            noticeText = error.localizedDescription
         }
-        isLoading = false
     }
 }
 
@@ -207,85 +237,102 @@ private struct CreateLeaveSheet: View {
     @EnvironmentObject private var authStore: AuthStore
     @Environment(\.dismiss) private var dismiss
 
-    let onSuccess: () -> Void
+    var onSuccess: (String) -> Void
 
-    @State private var startDate = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-    @State private var endDate = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-    @State private var jenis = "dipotong"
+    @State private var jenis = "cuti"
+    @State private var tglMulai = Date()
+    @State private var tglSelesai = Date()
     @State private var keterangan = ""
     @State private var selectedPhotoItem: PhotosPickerItem?
-    @State private var selectedImageData: Data?
+    @State private var buktiImage: UIImage?
     @State private var isSubmitting = false
     @State private var errorMessage: String?
 
+    private let jenisOptions: [(code: String, label: String)] = [
+        ("cuti", "Cuti Tahunan"),
+        ("izin", "Izin"),
+        ("sakit", "Sakit (dengan surat)"),
+        ("cuti_khusus", "Cuti Khusus")
+    ]
+
     private static let ymdFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.timeZone = TimeZone(identifier: "Asia/Jakarta")
-        df.dateFormat = "yyyy-MM-dd"
-        return df
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(identifier: "Asia/Jakarta")
+        return f
     }()
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Periode") {
-                    DatePicker("Tanggal Mulai", selection: $startDate, displayedComponents: .date)
-                        .onChange(of: startDate) { newStart in
-                            if endDate < newStart { endDate = newStart }
-                        }
-                    DatePicker("Tanggal Selesai", selection: $endDate, in: startDate..., displayedComponents: .date)
-                }
-                Section("Detail") {
-                    Picker("Jenis Cuti", selection: $jenis) {
-                        Text("Cuti Lainnya (Potong Jatah/Gaji)").tag("dipotong")
-                        Text("Cuti Khusus").tag("khusus")
+                if let errorMessage {
+                    Section {
+                        InlineNotice(text: errorMessage, tone: .error)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
                     }
-                    TextField("Alasan / keterangan cuti", text: $keterangan, axis: .vertical)
+                }
+
+                Section("Detail Pengajuan") {
+                    Picker("Jenis", selection: $jenis) {
+                        ForEach(jenisOptions, id: \.code) { opt in
+                            Text(opt.label).tag(opt.code)
+                        }
+                    }
+
+                    DatePicker("Tanggal Mulai", selection: $tglMulai, displayedComponents: .date)
+                    DatePicker("Tanggal Selesai", selection: $tglSelesai, in: tglMulai..., displayedComponents: .date)
+                }
+
+                Section("Keterangan") {
+                    TextField("Alasan cuti / izin", text: $keterangan, axis: .vertical)
                         .lineLimit(3...6)
                 }
+
                 Section("Lampiran Bukti (Opsional)") {
                     PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                         HStack {
-                            Label(selectedImageData == nil ? "Pilih Foto Bukti" : "Ganti Foto Bukti", systemImage: "paperclip")
-                            Spacer()
-                            if selectedImageData != nil {
-                                Image(systemName: "checkmark").foregroundStyle(DS.positive)
-                            }
+                            Image(systemName: "photo.on.rectangle.angled")
+                                .foregroundStyle(DS.cerulean)
+                            Text(buktiImage == nil ? "Pilih Foto Surat / Bukti" : "Ganti Foto Bukti")
+                                .foregroundStyle(DS.ink)
                         }
                     }
-                    .onChange(of: selectedPhotoItem) { newItem in
-                        Task {
-                            if let raw = try? await newItem?.loadTransferable(type: Data.self),
-                               let uiImg = UIImage(data: raw) {
-                                selectedImageData = uiImg.resizedForAttendance(maxDimension: 1400).jpegData(compressionQuality: 0.78)
-                            }
-                        }
+
+                    if let buktiImage {
+                        Image(uiImage: buktiImage)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxHeight: 170)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
-                    if selectedImageData != nil {
-                        Button("Hapus Lampiran", role: .destructive) {
-                            selectedPhotoItem = nil
-                            selectedImageData = nil
-                        }
-                    }
-                }
-                if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(DS.danger) }
                 }
             }
-            .navigationTitle("Ajukan Cuti")
+            .navigationTitle("Ajukan Cuti / Izin")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Batal") { dismiss() }.disabled(isSubmitting)
+                    Button("Batal") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        Haptics.medium()
                         Task { await submit() }
                     } label: {
-                        if isSubmitting { ProgressView() } else { Text("Kirim").fontWeight(.semibold) }
+                        if isSubmitting {
+                            ProgressView()
+                        } else {
+                            Text("Kirim").bold()
+                        }
                     }
                     .disabled(isSubmitting || keterangan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .onChange(of: selectedPhotoItem) { newItem in
+                Task {
+                    if let data = try? await newItem?.loadTransferable(type: Data.self),
+                       let img = UIImage(data: data) {
+                        buktiImage = img.resizedForAttendance(maxDimension: 1280)
+                    }
                 }
             }
         }
@@ -294,22 +341,22 @@ private struct CreateLeaveSheet: View {
     private func submit() async {
         guard let token = authStore.token else { return }
         isSubmitting = true
-        errorMessage = nil
         defer { isSubmitting = false }
+        errorMessage = nil
         do {
-            _ = try await APIClient.shared.createLeave(
+            let msg = try await APIClient.shared.createLeave(
                 token: token,
-                tglMulai: Self.ymdFormatter.string(from: startDate),
-                tglSelesai: Self.ymdFormatter.string(from: endDate),
+                tglMulai: Self.ymdFormatter.string(from: tglMulai),
+                tglSelesai: Self.ymdFormatter.string(from: tglSelesai),
                 jenis: jenis,
                 keterangan: keterangan.trimmingCharacters(in: .whitespacesAndNewlines),
-                buktiImageData: selectedImageData
+                buktiImageData: buktiImage?.jpegData(compressionQuality: 0.78)
             )
             Haptics.success()
-            onSuccess()
+            onSuccess(msg)
             dismiss()
         } catch {
-            Haptics.warning()
+            Haptics.error()
             authStore.handleUnauthorizedIfNeeded(error)
             errorMessage = error.localizedDescription
         }

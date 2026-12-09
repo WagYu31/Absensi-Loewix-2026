@@ -3,141 +3,158 @@ import SwiftUI
 struct CashbonView: View {
     @EnvironmentObject private var authStore: AuthStore
 
-    @State private var data: CashbonData?
+    @State private var cashbonData: CashbonData?
     @State private var isLoading = false
-    @State private var errorMessage: String?
+    @State private var noticeText: String?
+    @State private var noticeTone: InlineNotice.Tone = .info
     @State private var showCreateSheet = false
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 20) {
-                if let data {
+            VStack(spacing: 16) {
+                if let noticeText {
+                    InlineNotice(text: noticeText, tone: noticeTone)
+                }
+
+                if let data = cashbonData {
+                    limitCard(data)
+
+                    if data.eligibleTenure && !data.hasActiveRequest {
+                        Button {
+                            Haptics.light()
+                            showCreateSheet = true
+                        } label: {
+                            Label("Ajukan Cashbon", systemImage: "plus.circle.fill")
+                        }
+                        .buttonStyle(LoewixPrimaryButtonStyle(tone: .emerald))
+                    } else if !data.eligibleTenure {
+                        InlineNotice(text: "Pengajuan cashbon tersedia setelah memenuhi masa kerja minimum.", tone: .warning)
+                    } else if data.hasActiveRequest {
+                        InlineNotice(text: "Anda masih memiliki pengajuan cashbon yang aktif / menunggu persetujuan.", tone: .info)
+                    }
+
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text("Plafon Maksimal")
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text("0% Bunga · 1–12 Bln")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        LoewixSectionHeader(title: "Riwayat Cashbon", dotColor: DS.emerald, trailingText: "\(data.items.count) data")
 
-                        Text(data.maxLimitFormatted)
-                            .font(.system(size: 32, weight: .bold).monospacedDigit())
-                            .tracking(-0.6)
-
-                        if data.hasActiveRequest {
-                            Divider().overlay(DS.hairline)
-                            Text("Anda masih memiliki pengajuan cashbon yang sedang diproses atau belum lunas.")
-                                .font(.caption)
-                                .foregroundStyle(DS.warning)
-                        }
-                    }
-                    .cleanCard(padding: 18)
-
-                    Button {
-                        Haptics.medium()
-                        showCreateSheet = true
-                    } label: {
-                        Label("Ajukan Cashbon", systemImage: "plus")
-                    }
-                    .buttonStyle(SolidPrimaryButtonStyle(disabled: data.hasActiveRequest))
-                    .disabled(data.hasActiveRequest)
-
-                    if data.items.isEmpty {
-                        VStack(spacing: 6) {
-                            Text("Belum ada riwayat cashbon")
-                                .font(.subheadline.weight(.semibold))
-                            Text("Pengajuan pinjaman Anda akan tercatat di sini.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 36)
-                    } else {
-                        VStack(alignment: .leading, spacing: 10) {
-                            CleanSectionHeader(title: "Riwayat Pengajuan", trailing: "\(data.items.count) data")
-                            VStack(spacing: 0) {
-                                ForEach(Array(data.items.enumerated()), id: \.element.id) { idx, item in
+                        if data.items.isEmpty {
+                            EmptyStateView(
+                                icon: "banknote",
+                                title: "Belum Ada Riwayat",
+                                message: "Anda belum pernah mengajukan cashbon.",
+                                tint: DS.emerald
+                            )
+                        } else {
+                            VStack(spacing: 10) {
+                                ForEach(data.items) { item in
                                     cashbonRow(item)
-                                    if idx < data.items.count - 1 {
-                                        Divider().overlay(DS.hairline).padding(.leading, 15)
-                                    }
                                 }
                             }
-                            .cleanCard(padding: 0)
                         }
                     }
                 } else if isLoading {
-                    ProgressView().controlSize(.large).padding(.top, 96)
-                } else if let errorMessage {
-                    Text(errorMessage).font(.subheadline).foregroundStyle(.secondary).padding(.top, 48)
+                    RoundedRectangle(cornerRadius: DS.radiusXL).fill(DS.surfaceMuted).frame(height: 145)
+                        .redacted(reason: .placeholder)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
+            .padding(.horizontal, DS.pagePadding)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
         }
         .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Cashbon")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Haptics.light()
-                    showCreateSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .disabled(data?.hasActiveRequest ?? false)
-            }
-        }
-        .refreshable {
-            Haptics.light()
-            await loadCashbon()
-        }
-        .task {
-            if data == nil { await loadCashbon() }
-        }
+        .refreshable { await loadCashbon() }
+        .task { await loadCashbon() }
         .sheet(isPresented: $showCreateSheet) {
-            CreateCashbonSheet(maxLimit: Int(data?.maxLimit ?? 5_000_000)) {
+            CreateCashbonSheet(maxLimit: cashbonData?.maxLimit ?? 0) { msg in
+                noticeTone = .success
+                noticeText = msg
                 Task { await loadCashbon() }
             }
+            .environmentObject(authStore)
         }
     }
 
-    private func cashbonRow(_ item: CashbonItem) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func limitCard(_ data: CashbonData) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(item.jumlahFormatted)
-                    .font(.subheadline.weight(.bold).monospacedDigit())
+                Text("BATAS PENGAJUAN")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(1.1)
+                    .foregroundStyle(DS.champagne)
+                Spacer()
+                Text(data.eligibleTenure ? "Memenuhi Syarat" : "Belum Eligible")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(data.eligibleTenure ? Color(hex: 0x8CF0CA) : DS.champagne)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Capsule().fill(Color.white.opacity(0.11)))
+            }
+
+            Text(data.maxLimitFormatted)
+                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .monospacedDigit()
+
+            Text("Cicilan dipotong otomatis melalui slip gaji bulanan.")
+                .font(.system(size: 12))
+                .foregroundStyle(Color.white.opacity(0.68))
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            ZStack {
+                LinearGradient(colors: [DS.emeraldCardTop, DS.emeraldCardBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+                OpticalRingsPattern(color: DS.champagne, lineOpacity: 0.14, centerOffset: UnitPoint(x: 0.90, y: 0.20))
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
+                .strokeBorder(DS.champagne.opacity(0.24), lineWidth: 0.9)
+        )
+    }
+
+    private func cashbonRow(_ item: CashbonItem) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.jumlahFormatted)
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(DS.ink)
+                        .monospacedDigit()
+                    Text("\(item.cicil)x cicilan · \(item.cicilanPerBulanFormatted)/bln")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(DS.emerald)
+                }
                 Spacer()
                 WorkflowStatusBadge(status: item.status)
             }
-            Text("\(item.cicil)x cicilan (\(item.cicilanPerBulanFormatted)/bln) · \(item.tanggalID)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(item.keterangan)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+
+            if !item.keterangan.isEmpty {
+                Text(item.keterangan)
+                    .font(.system(size: 13))
+                    .foregroundStyle(DS.inkSecondary)
+            }
+
+            Text("Tanggal pengajuan: \(item.tanggalID)")
+                .font(.system(size: 11.5))
+                .foregroundStyle(DS.inkTertiary)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
+        .loewixCard(padding: 14)
     }
 
     private func loadCashbon() async {
         guard let token = authStore.token else { return }
-        isLoading = data == nil
-        errorMessage = nil
+        isLoading = true
+        defer { isLoading = false }
         do {
-            data = try await APIClient.shared.fetchCashbon(token: token)
+            cashbonData = try await APIClient.shared.fetchCashbon(token: token)
         } catch {
             authStore.handleUnauthorizedIfNeeded(error)
-            errorMessage = error.localizedDescription
+            noticeTone = .error
+            noticeText = error.localizedDescription
         }
-        isLoading = false
     }
 }
 
@@ -145,85 +162,74 @@ private struct CreateCashbonSheet: View {
     @EnvironmentObject private var authStore: AuthStore
     @Environment(\.dismiss) private var dismiss
 
-    let maxLimit: Int
-    let onSuccess: () -> Void
+    let maxLimit: Double
+    var onSuccess: (String) -> Void
 
-    @State private var jumlahText = "500000"
-    @State private var cicil = 3
+    @State private var amountText = ""
+    @State private var cicil = 1
     @State private var keterangan = ""
-    @State private var agreedSnK = false
     @State private var isSubmitting = false
     @State private var errorMessage: String?
 
-    private var parsedAmount: Int { Int(jumlahText.filter(\.isNumber)) ?? 0 }
-    private var monthlyInstallment: Double {
-        guard parsedAmount > 0, cicil > 0 else { return 0 }
-        return Double(parsedAmount) / Double(cicil)
+    private var parsedAmount: Int {
+        Int(amountText.filter(\.isNumber)) ?? 0
     }
-    private let quickAmounts = [500_000, 1_000_000, 2_000_000, 3_000_000]
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Nominal Pinjaman") {
-                    TextField("Contoh: 1000000", text: $jumlahText)
-                        .keyboardType(.numberPad)
-                        .font(.title3.weight(.semibold).monospacedDigit())
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(quickAmounts.filter { $0 <= max(maxLimit, 500_000) }, id: \.self) { amt in
-                                Button(RupiahFormatter.string(from: Double(amt))) {
-                                    Haptics.light()
-                                    jumlahText = String(amt)
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            }
-                        }
-                    }
-
-                    Picker("Rencana Cicilan", selection: $cicil) {
-                        ForEach(1...12, id: \.self) { m in Text("\(m) Bulan").tag(m) }
-                    }
-
-                    if parsedAmount >= 50_000 {
-                        HStack {
-                            Text("Potongan / Bulan")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(RupiahFormatter.string(from: monthlyInstallment))
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                        }
-                    }
-                }
-                Section("Alasan") {
-                    TextField("Jelaskan keperluan cashbon...", text: $keterangan, axis: .vertical)
-                        .lineLimit(3...6)
-                }
-                Section {
-                    Toggle("Saya menyetujui Syarat & Ketentuan Cashbon (potong gaji bulanan, 0% bunga)", isOn: $agreedSnK)
-                        .font(.footnote)
-                }
                 if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(DS.danger) }
+                    Section {
+                        InlineNotice(text: errorMessage, tone: .error)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+
+                Section("Nominal & Cicilan") {
+                    TextField("Jumlah (Rp)", text: $amountText)
+                        .keyboardType(.numberPad)
+
+                    Picker("Tenor Cicilan", selection: $cicil) {
+                        ForEach(1...6, id: \.self) { n in
+                            Text("\(n) Bulan").tag(n)
+                        }
+                    }
+
+                    if parsedAmount > 0 {
+                        HStack {
+                            Text("Estimasi Cicilan / Bln")
+                                .foregroundStyle(DS.inkSecondary)
+                            Spacer()
+                            Text(FormatHelper.rupiah(Double(parsedAmount) / Double(cicil)))
+                                .bold()
+                                .foregroundStyle(DS.emerald)
+                        }
+                    }
+                }
+
+                Section("Keperluan") {
+                    TextField("Tulis keperluan cashbon", text: $keterangan, axis: .vertical)
+                        .lineLimit(2...5)
                 }
             }
             .navigationTitle("Ajukan Cashbon")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Batal") { dismiss() }.disabled(isSubmitting)
+                    Button("Batal") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        Haptics.medium()
                         Task { await submit() }
                     } label: {
-                        if isSubmitting { ProgressView() } else { Text("Kirim").fontWeight(.semibold) }
+                        if isSubmitting {
+                            ProgressView()
+                        } else {
+                            Text("Kirim").bold()
+                        }
                     }
-                    .disabled(isSubmitting || parsedAmount < 50_000 || !agreedSnK || keterangan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(isSubmitting || parsedAmount <= 0 || keterangan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
@@ -231,21 +237,25 @@ private struct CreateCashbonSheet: View {
 
     private func submit() async {
         guard let token = authStore.token else { return }
+        if maxLimit > 0 && Double(parsedAmount) > maxLimit {
+            errorMessage = "Nominal melebihi batas maksimum (\(FormatHelper.rupiah(maxLimit)))."
+            return
+        }
         isSubmitting = true
-        errorMessage = nil
         defer { isSubmitting = false }
+        errorMessage = nil
         do {
-            _ = try await APIClient.shared.createCashbon(
+            let msg = try await APIClient.shared.createCashbon(
                 token: token,
                 jumlah: parsedAmount,
                 cicil: cicil,
                 keterangan: keterangan.trimmingCharacters(in: .whitespacesAndNewlines)
             )
             Haptics.success()
-            onSuccess()
+            onSuccess(msg)
             dismiss()
         } catch {
-            Haptics.warning()
+            Haptics.error()
             authStore.handleUnauthorizedIfNeeded(error)
             errorMessage = error.localizedDescription
         }

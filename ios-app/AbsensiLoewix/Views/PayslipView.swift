@@ -3,284 +3,281 @@ import SwiftUI
 struct PayslipView: View {
     @EnvironmentObject private var authStore: AuthStore
 
-    @State private var selectedMonth: Int = Calendar.current.component(.month, from: Date())
-    @State private var selectedYear: Int = Calendar.current.component(.year, from: Date())
+    @State private var selectedMonth: Int
+    @State private var selectedYear: Int
     @State private var slip: PayslipData?
     @State private var isLoading = false
     @State private var errorMessage: String?
 
-    private let monthNames = [
-        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-        "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-    ]
-
-    private var currentYear: Int { Calendar.current.component(.year, from: Date()) }
-    private var currentMonth: Int { Calendar.current.component(.month, from: Date()) }
-    private var availableYears: [Int] { Array((currentYear - 4)...currentYear).reversed() }
-    private var canStepForward: Bool {
-        selectedYear < currentYear || (selectedYear == currentYear && selectedMonth < currentMonth)
+    init() {
+        let cal = Calendar.current
+        let now = Date()
+        _selectedMonth = State(initialValue: cal.component(.month, from: now))
+        _selectedYear = State(initialValue: cal.component(.year, from: now))
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 monthStepper
 
+                if let errorMessage {
+                    InlineNotice(text: errorMessage, tone: .error)
+                }
+
                 if let slip {
-                    statementHeaderCard(slip)
-                    ledgerSection(
+                    emeraldHeroCard(slip)
+                    breakdownCard(
                         title: "Pendapatan",
+                        dotColor: DS.emerald,
                         items: slip.pendapatan,
-                        subtotalLabel: "Total Pendapatan",
-                        subtotalValue: slip.subtotalPendapatanFormatted,
-                        isDeduction: false
+                        totalLabel: "Total Pendapatan",
+                        totalValue: slip.subtotalPendapatanFormatted,
+                        valueColor: DS.emerald
                     )
-                    ledgerSection(
+                    breakdownCard(
                         title: "Potongan",
+                        dotColor: DS.danger,
                         items: slip.potongan,
-                        subtotalLabel: "Total Potongan",
-                        subtotalValue: slip.subtotalPotonganFormatted,
-                        isDeduction: true
+                        totalLabel: "Total Potongan",
+                        totalValue: slip.subtotalPotonganFormatted,
+                        valueColor: DS.danger,
+                        emptyText: "Tidak ada potongan bulan ini."
                     )
-
-                    if slip.infoCuti.hariKenaDenda > 0 {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Rincian Denda Cuti")
-                                .font(.footnote.weight(.semibold))
-                            Text("Jatah tahunan \(slip.infoCuti.jatah) hari, terpakai YTD \(slip.infoCuti.terpakaiYTD) hari (\(slip.infoCuti.hariKenaDenda) hari melebihi jatah). Rumus: (Gaji Pokok + Tunjangan) ÷ 26 × \(slip.infoCuti.hariKenaDenda) hari.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .cleanCard(padding: 15)
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        CleanSectionHeader(title: "Rekening Transfer")
-                        HStack {
-                            Text(slip.namaBank.isEmpty ? "-" : slip.namaBank)
-                                .font(.subheadline.weight(.medium))
-                            Spacer()
-                            Text(slip.nomorRekening.isEmpty ? "-" : slip.nomorRekening)
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        .cleanCard(padding: 15)
-                    }
+                    leaveQuotaCard(slip.infoCuti)
+                    bankCard(slip)
                 } else if isLoading {
-                    ProgressView().controlSize(.large).padding(.top, 96)
-                } else if let errorMessage {
-                    Text(errorMessage)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 48)
+                    VStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: DS.radiusXL).fill(DS.surfaceMuted).frame(height: 150)
+                        RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 180)
+                    }
+                    .redacted(reason: .placeholder)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
+            .padding(.horizontal, DS.pagePadding)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
         }
         .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Slip Gaji")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let slip {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: buildShareSummary(slip)) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                }
-            }
-        }
-        .refreshable {
-            Haptics.light()
-            await loadSlip()
-        }
-        .task {
-            if slip == nil { await loadSlip() }
-        }
-        .onChange(of: selectedMonth) { _ in Task { await loadSlip() } }
-        .onChange(of: selectedYear) { _ in Task { await loadSlip() } }
+        .refreshable { await loadSlip() }
+        .task(id: "\(selectedYear)-\(selectedMonth)") { await loadSlip() }
     }
 
     private var monthStepper: some View {
         HStack {
             Button {
                 Haptics.light()
-                stepMonth(by: -1)
+                stepMonth(-1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(DS.emerald)
                     .frame(width: 36, height: 36)
+                    .background(Circle().fill(DS.emeraldTint))
             }
+            .buttonStyle(.plain)
 
             Spacer()
 
-            Menu {
-                Section("Bulan") {
-                    ForEach(1...12, id: \.self) { m in
-                        Button(monthNames[m - 1]) { selectedMonth = m }
-                    }
-                }
-                Section("Tahun") {
-                    ForEach(availableYears, id: \.self) { y in
-                        Button(String(y)) { selectedYear = y }
-                    }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Text("\(monthNames[selectedMonth - 1]) \(String(selectedYear))")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
+            Text("\(FormatHelper.monthName(selectedMonth)) \(String(selectedYear))")
+                .font(.system(size: 15.5, weight: .bold))
+                .foregroundStyle(DS.ink)
 
             Spacer()
 
             Button {
                 Haptics.light()
-                stepMonth(by: 1)
+                stepMonth(1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(canStepForward ? .primary : .quaternary)
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(DS.emerald)
                     .frame(width: 36, height: 36)
+                    .background(Circle().fill(DS.emeraldTint))
             }
-            .disabled(!canStepForward)
+            .buttonStyle(.plain)
         }
-        .cleanCard(padding: 4, radius: 14)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .loewixCard(padding: 6, radius: DS.radiusXL)
     }
 
-    private func statementHeaderCard(_ slip: PayslipData) -> some View {
+    private func emeraldHeroCard(_ slip: PayslipData) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Total Gaji Bersih")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.secondary)
+                Text("TAKE HOME PAY")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(1.1)
+                    .foregroundStyle(DS.champagne)
                 Spacer()
-                Text("NIK \(slip.nik)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                Text(slip.periodeLabel)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.76))
             }
 
             Text(slip.gajiBersihFormatted)
-                .font(.system(size: 34, weight: .bold).monospacedDigit())
-                .tracking(-0.8)
+                .font(.system(size: 33, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
 
-            Divider().overlay(DS.hairline)
+            Rectangle().fill(DS.champagne.opacity(0.24)).frame(height: 0.75)
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Karyawan")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     Text(slip.nama)
-                        .font(.subheadline.weight(.medium))
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("\(slip.jabatan) · NIK \(slip.nik)")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Color.white.opacity(0.68))
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("Tanggal Bayar")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color.white.opacity(0.62))
                     Text(slip.tanggalBayar)
-                        .font(.subheadline.weight(.medium))
+                        .font(.system(size: 12.5, weight: .bold))
+                        .foregroundStyle(DS.champagne)
                 }
             }
         }
-        .cleanCard(padding: 18)
+        .padding(19)
+        .background(
+            ZStack {
+                LinearGradient(colors: [DS.emeraldCardTop, DS.emeraldCardBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+                OpticalRingsPattern(color: DS.champagne, lineOpacity: 0.14, centerOffset: UnitPoint(x: 0.90, y: 0.18))
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
+                .strokeBorder(DS.champagne.opacity(0.24), lineWidth: 0.9)
+        )
     }
 
-    private func ledgerSection(
+    private func breakdownCard(
         title: String,
+        dotColor: Color,
         items: [PayslipLineItem],
-        subtotalLabel: String,
-        subtotalValue: String,
-        isDeduction: Bool
+        totalLabel: String,
+        totalValue: String,
+        valueColor: Color,
+        emptyText: String = "Tidak ada data."
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CleanSectionHeader(title: title)
+        VStack(alignment: .leading, spacing: 10) {
+            LoewixSectionHeader(title: title, dotColor: dotColor)
 
-            VStack(spacing: 0) {
+            VStack(spacing: 10) {
                 if items.isEmpty {
-                    Text(isDeduction ? "Tidak ada potongan" : "Belum ada rincian")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    Text(emptyText)
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(DS.inkSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(15)
                 } else {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
-                        HStack {
+                    ForEach(items) { item in
+                        HStack(alignment: .top, spacing: 12) {
                             Text(item.deskripsi)
-                                .font(.subheadline)
+                                .font(.system(size: 13.5))
+                                .foregroundStyle(DS.ink)
                             Spacer()
-                            Text((isDeduction ? "- " : "") + item.jumlahFormatted)
-                                .font(.subheadline.weight(.medium).monospacedDigit())
-                                .foregroundStyle(isDeduction ? DS.danger : .primary)
-                        }
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 12)
-
-                        if idx < items.count - 1 {
-                            Divider().overlay(DS.hairline).padding(.leading, 15)
+                            Text(item.jumlahFormatted)
+                                .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                                .foregroundStyle(DS.ink)
+                                .monospacedDigit()
                         }
                     }
                 }
 
-                Divider().overlay(DS.hairlineStrong)
+                Divider().overlay(DS.border)
 
                 HStack {
-                    Text(subtotalLabel)
-                        .font(.subheadline.weight(.semibold))
+                    Text(totalLabel)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(DS.ink)
                     Spacer()
-                    Text(subtotalValue)
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                        .foregroundStyle(isDeduction ? DS.danger : DS.positive)
+                    Text(totalValue)
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(valueColor)
+                        .monospacedDigit()
                 }
-                .padding(.horizontal, 15)
-                .padding(.vertical, 13)
             }
-            .cleanCard(padding: 0)
+            .loewixCard(padding: 16)
         }
     }
 
-    private func stepMonth(by delta: Int) {
+    private func leaveQuotaCard(_ meta: PayslipLeaveMeta) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LoewixSectionHeader(title: "Catatan Cuti Periode Ini", dotColor: DS.warning)
+            HStack(spacing: 0) {
+                statCol(value: "\(meta.jatah)", label: "Jatah / Thn", accent: DS.ink)
+                Rectangle().fill(DS.border).frame(width: 0.75, height: 30)
+                statCol(value: "\(meta.terpakaiYTD)", label: "Terpakai YTD", accent: DS.cerulean)
+                Rectangle().fill(DS.border).frame(width: 0.75, height: 30)
+                statCol(
+                    value: "\(meta.hariKenaDenda)",
+                    label: "Kena Potong",
+                    accent: meta.hariKenaDenda > 0 ? DS.danger : DS.emerald
+                )
+            }
+            .loewixCard(padding: 14)
+        }
+    }
+
+    private func statCol(value: String, label: String, accent: Color) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundStyle(accent)
+                .monospacedDigit()
+            Text(label)
+                .font(.system(size: 11.5))
+                .foregroundStyle(DS.inkSecondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func bankCard(_ slip: PayslipData) -> some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(DS.emeraldTint)
+                    .frame(width: 40, height: 40)
+                Image(systemName: "building.columns.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(DS.emerald)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Rekening Tujuan Transfer")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(DS.inkSecondary)
+                Text(slip.namaBank.isEmpty ? "Belum terdaftar" : "\(slip.namaBank) · \(slip.nomorRekening)")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(DS.ink)
+                    .monospacedDigit()
+            }
+            Spacer()
+        }
+        .loewixCard(padding: 14)
+    }
+
+    private func stepMonth(_ delta: Int) {
         var m = selectedMonth + delta
         var y = selectedYear
         if m < 1 { m = 12; y -= 1 }
-        else if m > 12 { m = 1; y += 1 }
-        if y < currentYear - 4 { return }
-        if y > currentYear || (y == currentYear && m > currentMonth) { return }
+        if m > 12 { m = 1; y += 1 }
         selectedMonth = m
         selectedYear = y
-    }
-
-    private func buildShareSummary(_ slip: PayslipData) -> String {
-        var lines = [
-            "Slip Gaji Gravitti Technology — \(slip.periodeLabel)",
-            "Nama: \(slip.nama) (NIK \(slip.nik))",
-            "",
-            "PENDAPATAN:"
-        ]
-        for p in slip.pendapatan { lines.append("- \(p.deskripsi): \(p.jumlahFormatted)") }
-        lines.append("Subtotal Pendapatan: \(slip.subtotalPendapatanFormatted)")
-        lines.append("")
-        lines.append("POTONGAN:")
-        if slip.potongan.isEmpty { lines.append("- Tidak ada potongan") }
-        else { for pt in slip.potongan { lines.append("- \(pt.deskripsi): \(pt.jumlahFormatted)") } }
-        lines.append("Subtotal Potongan: \(slip.subtotalPotonganFormatted)")
-        lines.append("")
-        lines.append("TOTAL GAJI BERSIH: \(slip.gajiBersihFormatted)")
-        lines.append("Tanggal Bayar: \(slip.tanggalBayar)")
-        return lines.joined(separator: "\n")
     }
 
     private func loadSlip() async {
         guard let token = authStore.token else { return }
         isLoading = true
+        defer { isLoading = false }
         errorMessage = nil
         do {
             slip = try await APIClient.shared.fetchPayslip(token: token, month: selectedMonth, year: selectedYear)
@@ -288,6 +285,5 @@ struct PayslipView: View {
             authStore.handleUnauthorizedIfNeeded(error)
             errorMessage = error.localizedDescription
         }
-        isLoading = false
     }
 }

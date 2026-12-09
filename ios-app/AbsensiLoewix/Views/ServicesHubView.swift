@@ -4,79 +4,64 @@ struct ServicesHubView: View {
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 22) {
-                    // Keuangan
-                    VStack(alignment: .leading, spacing: 8) {
-                        CleanSectionHeader(title: "Keuangan")
+                VStack(spacing: 20) {
+                    featuredPair
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        LoewixSectionHeader(title: "Pengajuan & Keuangan", dotColor: DS.emerald)
                         VStack(spacing: 0) {
                             serviceRow(
-                                icon: "doc.text",
-                                title: "Slip Gaji",
-                                subtitle: "Rincian pendapatan, tunjangan & potongan bulanan"
+                                icon: "calendar.badge.plus",
+                                tint: DS.warning,
+                                bg: DS.warningTint,
+                                title: "Cuti & Izin",
+                                subtitle: "Pantau kuota tahunan dan ajukan izin"
                             ) {
-                                PayslipView()
+                                LeaveView()
                             }
-                            Divider().overlay(DS.hairline).padding(.leading, 56)
+                            rowDivider
                             serviceRow(
-                                icon: "banknote",
+                                icon: "banknote.fill",
+                                tint: DS.emerald,
+                                bg: DS.emeraldTint,
                                 title: "Cashbon",
-                                subtitle: "Plafon pinjaman 0% bunga & status cicilan"
+                                subtitle: "Pengajuan pinjaman karyawan & cicilan"
                             ) {
                                 CashbonView()
                             }
                         }
-                        .cleanCard(padding: 0)
+                        .loewixCard(padding: 0)
                     }
 
-                    // Kehadiran & Kinerja
-                    VStack(alignment: .leading, spacing: 8) {
-                        CleanSectionHeader(title: "Kehadiran & Kinerja")
+                    VStack(alignment: .leading, spacing: 10) {
+                        LoewixSectionHeader(title: "Jadwal & Informasi", dotColor: DS.cerulean)
                         VStack(spacing: 0) {
                             serviceRow(
-                                icon: "calendar.badge.plus",
-                                title: "Cuti & Izin",
-                                subtitle: "Kuota cuti tahunan, riwayat & pengajuan baru"
-                            ) {
-                                LeaveView()
-                            }
-                            Divider().overlay(DS.hairline).padding(.leading, 56)
-                            serviceRow(
                                 icon: "calendar",
+                                tint: DS.cerulean,
+                                bg: DS.ceruleanTint,
                                 title: "Kalender Kerja",
                                 subtitle: "Hari libur nasional, acara kantor & ulang tahun"
                             ) {
                                 CalendarWorkView()
                             }
-                            Divider().overlay(DS.hairline).padding(.leading, 56)
+                            rowDivider
                             serviceRow(
-                                icon: "chart.bar",
-                                title: "Kinerja Saya",
-                                subtitle: "Skor kinerja, jam kerja, lembur & peringkat tim"
-                            ) {
-                                PerformanceView()
-                            }
-                        }
-                        .cleanCard(padding: 0)
-                    }
-
-                    // Informasi
-                    VStack(alignment: .leading, spacing: 8) {
-                        CleanSectionHeader(title: "Informasi")
-                        VStack(spacing: 0) {
-                            serviceRow(
-                                icon: "megaphone",
+                                icon: "megaphone.fill",
+                                tint: DS.danger,
+                                bg: DS.dangerTint,
                                 title: "Pengumuman",
-                                subtitle: "Informasi resmi & pembaruan dari perusahaan"
+                                subtitle: "Info penting dan pembaruan internal perusahaan"
                             ) {
                                 AnnouncementsView()
                             }
                         }
-                        .cleanCard(padding: 0)
+                        .loewixCard(padding: 0)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
+                .padding(.horizontal, DS.pagePadding)
+                .padding(.top, 10)
+                .padding(.bottom, 28)
             }
             .background(DS.canvas.ignoresSafeArea())
             .navigationTitle("Layanan")
@@ -84,37 +69,132 @@ struct ServicesHubView: View {
         }
     }
 
-    private func serviceRow<Destination: View>(
-        icon: String,
+    private var featuredPair: some View {
+        HStack(spacing: 12) {
+            NavigationLink {
+                PayslipView()
+            } label: {
+                featuredCard(
+                    eyebrow: "KEUANGAN",
+                    title: "Slip Gaji",
+                    subtitle: "Rincian & potongan",
+                    icon: "doc.text.fill",
+                    topColor: DS.emeraldCardTop,
+                    bottomColor: DS.emeraldCardBottom,
+                    accentColor: DS.champagne
+                )
+            }
+            .buttonStyle(.plain)
+
+            NavigationLink {
+                PerformanceView()
+            } label: {
+                featuredCard(
+                    eyebrow: "EVALUASI",
+                    title: "Kinerja Saya",
+                    subtitle: "Skor & peringkat tim",
+                    icon: "chart.bar.xaxis",
+                    topColor: Color(hex: 0x1B6DC1),
+                    bottomColor: Color(hex: 0x0E3D73),
+                    accentColor: Color(hex: 0xB8DCFF)
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func featuredCard(
+        eyebrow: String,
         title: String,
         subtitle: String,
-        @ViewBuilder destination: () -> Destination
+        icon: String,
+        topColor: Color,
+        bottomColor: Color,
+        accentColor: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(accentColor)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color.white.opacity(0.12)))
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.7))
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(eyebrow)
+                    .font(.system(size: 9.5, weight: .bold))
+                    .tracking(1)
+                    .foregroundStyle(accentColor)
+                Text(title)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.white.opacity(0.72))
+                    .lineLimit(1)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            ZStack {
+                LinearGradient(colors: [topColor, bottomColor], startPoint: .topLeading, endPoint: .bottomTrailing)
+                OpticalRingsPattern(color: accentColor, lineOpacity: 0.14, centerOffset: UnitPoint(x: 0.92, y: 0.15))
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                .strokeBorder(accentColor.opacity(0.22), lineWidth: 0.8)
+        )
+    }
+
+    private var rowDivider: some View {
+        Divider().overlay(DS.border).padding(.leading, 68)
+    }
+
+    private func serviceRow<Dest: View>(
+        icon: String,
+        tint: Color,
+        bg: Color,
+        title: String,
+        subtitle: String,
+        @ViewBuilder destination: () -> Dest
     ) -> some View {
         NavigationLink(destination: destination) {
             HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .frame(width: 28)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(bg)
+                        .frame(width: 40, height: 40)
+                    Image(systemName: icon)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(tint)
+                }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.primary)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(DS.ink)
                     Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(DS.inkSecondary)
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 4)
 
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(DS.inkTertiary)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

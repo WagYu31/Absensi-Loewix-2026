@@ -4,79 +4,145 @@ struct AnnouncementsView: View {
     @EnvironmentObject private var authStore: AuthStore
 
     @State private var items: [AnnouncementItem] = []
-    @State private var selectedFilter = "semua"
+    @State private var selectedFilter = "all"
+    @State private var selectedItem: AnnouncementItem?
     @State private var isLoading = false
     @State private var errorMessage: String?
-    @State private var selectedItem: AnnouncementItem?
 
-    private let filters: [(id: String, label: String)] = [
-        ("semua", "Semua"),
-        ("penting", "Penting"),
-        ("acara", "Acara"),
-        ("info", "Informasi")
-    ]
-
-    private var filteredItems: [AnnouncementItem] {
-        if selectedFilter == "semua" { return items }
-        return items.filter { $0.jenis.lowercased() == selectedFilter }
+    private var filtered: [AnnouncementItem] {
+        switch selectedFilter {
+        case "urgent": return items.filter { $0.jenis.lowercased() == "urgent" }
+        case "info": return items.filter { $0.jenis.lowercased() != "urgent" }
+        default: return items
+        }
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 16) {
-                Picker("Kategori", selection: $selectedFilter) {
-                    ForEach(filters, id: \.id) { f in
-                        Text(f.label).tag(f.id)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: selectedFilter) { _ in Haptics.light() }
+            VStack(spacing: 14) {
+                filterRow
 
-                if !filteredItems.isEmpty {
-                    LazyVStack(spacing: 12) {
-                        ForEach(filteredItems) { item in
+                if let errorMessage {
+                    InlineNotice(text: errorMessage, tone: .error)
+                }
+
+                if isLoading && items.isEmpty {
+                    ForEach(0..<3, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 118)
+                    }
+                    .redacted(reason: .placeholder)
+                } else if filtered.isEmpty {
+                    EmptyStateView(
+                        icon: "megaphone",
+                        title: "Belum Ada Pengumuman",
+                        message: "Semua pengumuman terbaru dari perusahaan akan muncul di sini."
+                    )
+                } else {
+                    VStack(spacing: 12) {
+                        ForEach(filtered) { item in
                             Button {
                                 Haptics.light()
                                 selectedItem = item
                             } label: {
-                                AnnouncementFeedCard(item: item)
+                                announcementCard(item)
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                } else if isLoading {
-                    ProgressView().controlSize(.large).padding(.top, 96)
-                } else if let errorMessage {
-                    Text(errorMessage).font(.subheadline).foregroundStyle(.secondary).padding(.top, 48)
-                } else {
-                    Text("Belum ada pengumuman pada kategori ini.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 56)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
+            .padding(.horizontal, DS.pagePadding)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
         }
         .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Pengumuman")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
-            Haptics.light()
-            await loadAnnouncements()
-        }
-        .task {
-            if items.isEmpty { await loadAnnouncements() }
-        }
+        .refreshable { await loadAnnouncements() }
+        .task { await loadAnnouncements() }
         .sheet(item: $selectedItem) { item in
             AnnouncementDetailSheet(item: item)
         }
     }
 
+    private var filterRow: some View {
+        HStack(spacing: 8) {
+            filterPill(id: "all", title: "Semua")
+            filterPill(id: "urgent", title: "Penting")
+            filterPill(id: "info", title: "Informasi")
+            Spacer()
+        }
+    }
+
+    private func filterPill(id: String, title: String) -> some View {
+        let active = selectedFilter == id
+        return Button {
+            Haptics.light()
+            selectedFilter = id
+        } label: {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(active ? .white : DS.inkSecondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(active ? DS.cerulean : DS.surface))
+                .overlay(Capsule().strokeBorder(active ? Color.clear : DS.border, lineWidth: 0.75))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func announcementCard(_ item: AnnouncementItem) -> some View {
+        let isUrgent = item.jenis.lowercased() == "urgent"
+        let accent = isUrgent ? DS.danger : DS.cerulean
+        let tintBg = isUrgent ? DS.dangerTint : DS.ceruleanTint
+
+        return HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(accent)
+                .frame(width: 3.5)
+                .padding(.vertical, 2)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 7) {
+                    Text(item.jenisLabel.uppercased())
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(0.6)
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(tintBg))
+                    Text(item.createdAtLabel)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DS.inkTertiary)
+                }
+
+                Text(item.judul)
+                    .font(.system(size: 15.5, weight: .bold))
+                    .foregroundStyle(DS.ink)
+                    .multilineTextAlignment(.leading)
+
+                if !item.snippet.isEmpty {
+                    Text(item.snippet)
+                        .font(.system(size: 13))
+                        .foregroundStyle(DS.inkSecondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if let img = item.gambarURL, !img.isEmpty {
+                FaceThumbnail(urlString: img, size: 64, cornerRadius: 12, fallbackIcon: "megaphone")
+            }
+        }
+        .loewixCard(padding: 14)
+    }
+
     private func loadAnnouncements() async {
         guard let token = authStore.token else { return }
-        isLoading = items.isEmpty
+        isLoading = true
+        defer { isLoading = false }
         errorMessage = nil
         do {
             items = try await APIClient.shared.fetchAnnouncements(token: token)
@@ -84,171 +150,95 @@ struct AnnouncementsView: View {
             authStore.handleUnauthorizedIfNeeded(error)
             errorMessage = error.localizedDescription
         }
-        isLoading = false
     }
 }
 
-struct AnnouncementCategoryTag: View {
-    let jenis: String
-    let label: String
-
-    private var color: Color {
-        switch jenis.lowercased() {
-        case "penting": return DS.danger
-        case "acara": return DS.warning
-        default: return DS.accent
-        }
-    }
-
-    var body: some View {
-        Text(label.uppercased())
-            .font(.system(size: 10.5, weight: .bold))
-            .tracking(0.6)
-            .foregroundStyle(color)
-    }
-}
-
-struct AnnouncementFeedCard: View {
-    let item: AnnouncementItem
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    AnnouncementCategoryTag(jenis: item.jenis, label: item.jenisLabel)
-                    Text("·")
-                        .foregroundStyle(.tertiary)
-                    Text(item.createdAtLabel)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                Text(item.judul)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-
-                if !item.snippet.isEmpty {
-                    Text(item.snippet)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-
-            Spacer(minLength: 0)
-
-            if let imgStr = item.gambarURL, let url = URL(string: imgStr), !imgStr.isEmpty {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image.resizable().scaledToFill()
-                    default:
-                        DS.surfaceMuted
-                    }
-                }
-                .frame(width: 68, height: 68)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-        }
-        .cleanCard(padding: 15)
-    }
-}
-
-struct AnnouncementDetailSheet: View {
+private struct AnnouncementDetailSheet: View {
     let item: AnnouncementItem
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let isUrgent = item.jenis.lowercased() == "urgent"
+        let accent = isUrgent ? DS.danger : DS.cerulean
+
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
-                            AnnouncementCategoryTag(jenis: item.jenis, label: item.jenisLabel)
-                            Text("·").foregroundStyle(.tertiary)
-                            Text(item.createdAtLabel)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(item.judul)
-                            .font(.title3.weight(.bold))
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 8) {
+                        Text(item.jenisLabel.uppercased())
+                            .font(.system(size: 10.5, weight: .heavy))
+                            .tracking(0.8)
+                            .foregroundStyle(accent)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(isUrgent ? DS.dangerTint : DS.ceruleanTint))
+
+                        Text(item.createdAtLabel)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(DS.inkSecondary)
                     }
 
-                    if let imgStr = item.gambarURL, let url = URL(string: imgStr), !imgStr.isEmpty {
+                    Text(item.judul)
+                        .font(.system(size: 21, weight: .bold))
+                        .foregroundStyle(DS.ink)
+
+                    if let raw = item.gambarURL, !raw.isEmpty, let url = URL(string: raw) {
                         AsyncImage(url: url) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image
-                                    .resizable()
+                            if case .success(let img) = phase {
+                                img.resizable()
                                     .scaledToFit()
                                     .frame(maxWidth: .infinity)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            case .failure:
-                                EmptyView()
-                            default:
-                                ProgressView().frame(maxWidth: .infinity, minHeight: 140)
+                                    .clipShape(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
                             }
                         }
                     }
 
                     Text(item.isiPlain)
-                        .font(.body)
+                        .font(.system(size: 15))
+                        .foregroundStyle(DS.ink)
                         .lineSpacing(5)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .cleanCard(padding: 16)
 
                     if !item.links.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            CleanSectionHeader(title: "Tautan")
-                            VStack(spacing: 0) {
-                                ForEach(Array(item.links.enumerated()), id: \.element.id) { idx, link in
-                                    if let url = URL(string: link.url) {
-                                        Link(destination: url) {
-                                            HStack(spacing: 12) {
-                                                Image(systemName: "arrow.up.right.square")
-                                                    .font(.body)
-                                                    .foregroundStyle(DS.accent)
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(link.title)
-                                                        .font(.subheadline.weight(.medium))
-                                                        .foregroundStyle(.primary)
+                            LoewixSectionHeader(title: "Tautan Terkait", dotColor: DS.cerulean)
+                            ForEach(item.links) { link in
+                                if let url = URL(string: link.url) {
+                                    Link(destination: url) {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: "arrow.up.right.square.fill")
+                                                .font(.system(size: 18))
+                                                .foregroundStyle(DS.cerulean)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(link.title)
+                                                    .font(.system(size: 14, weight: .semibold))
+                                                    .foregroundStyle(DS.ink)
+                                                if !link.subtitle.isEmpty {
                                                     Text(link.subtitle)
-                                                        .font(.caption2)
-                                                        .foregroundStyle(.secondary)
+                                                        .font(.system(size: 12))
+                                                        .foregroundStyle(DS.inkSecondary)
                                                         .lineLimit(1)
                                                 }
-                                                Spacer()
-                                                Image(systemName: "chevron.right")
-                                                    .font(.caption2.weight(.semibold))
-                                                    .foregroundStyle(.tertiary)
                                             }
-                                            .padding(.horizontal, 15)
-                                            .padding(.vertical, 12)
+                                            Spacer()
+                                            Image(systemName: "chevron.right")
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(DS.inkTertiary)
                                         }
-                                        if idx < item.links.count - 1 {
-                                            Divider().overlay(DS.hairline).padding(.leading, 44)
-                                        }
+                                        .loewixCard(padding: 13)
                                     }
                                 }
                             }
-                            .cleanCard(padding: 0)
                         }
                     }
                 }
-                .padding(16)
+                .padding(DS.pagePadding)
             }
             .background(DS.canvas.ignoresSafeArea())
-            .navigationTitle("Pengumuman")
+            .navigationTitle("Detail Pengumuman")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Selesai") { dismiss() }
-                        .fontWeight(.semibold)
+                    Button("Tutup") { dismiss() }
                 }
             }
         }

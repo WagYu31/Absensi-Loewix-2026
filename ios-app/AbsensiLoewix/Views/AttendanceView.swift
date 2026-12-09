@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 import UIKit
 
@@ -6,346 +7,402 @@ struct AttendanceView: View {
     @StateObject private var locationManager = LocationManager()
 
     @State private var statusData: TodayStatusData?
+    @State private var now = Date()
     @State private var isLoading = false
     @State private var isSubmitting = false
-    @State private var errorMessage: String?
-
-    @State private var pendingPunchType: String = "masuk"
-    @State private var showCamera = false
+    @State private var pendingPunchType: String?
     @State private var capturedImage: UIImage?
+    @State private var showCamera = false
     @State private var showConfirmSheet = false
-    @State private var previewPhotoURL: URL?
+    @State private var noticeText: String?
+    @State private var noticeTone: InlineNotice.Tone = .info
 
-    @State private var alertTitle = ""
-    @State private var alertMessage = ""
-    @State private var showAlert = false
+    private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private static let hourMinFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.timeZone = TimeZone(identifier: "Asia/Jakarta")
-        df.dateFormat = "HH:mm"
-        return df
-    }()
-
-    private static let secFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.timeZone = TimeZone(identifier: "Asia/Jakarta")
-        df.dateFormat = ":ss"
-        return df
+    private static let clockFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        f.timeZone = TimeZone(identifier: "Asia/Jakarta")
+        return f
     }()
 
     private static let dateFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.timeZone = TimeZone(identifier: "Asia/Jakarta")
-        df.locale = Locale(identifier: "id_ID")
-        df.dateFormat = "EEEE, d MMMM yyyy"
-        return df
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "id_ID")
+        f.dateFormat = "EEEE, dd MMMM yyyy"
+        f.timeZone = TimeZone(identifier: "Asia/Jakarta")
+        return f
     }()
+
+    private var hasMasuk: Bool { statusData?.today.masuk != nil }
+    private var hasPulang: Bool { statusData?.today.pulang != nil }
+    private var radiusMeters: Double { statusData?.geofence.radiusMeters ?? 150 }
+
+    private var isInRadius: Bool? {
+        guard let d = locationManager.distanceToOfficeMeters else { return nil }
+        return d <= radiusMeters
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 24) {
-                    // 1. Minimalist Location Status Strip (directly on canvas)
-                    locationStatusHeader
+                VStack(spacing: 18) {
+                    clockTelemetryCard
+                    gpsStatusCard
 
-                    // 2. Swiss / Apple Editorial Clock (directly on canvas — zero navy hero box)
-                    editorialClockSection
-
-                    // 3. Single Focused Tactile Primary CTA (zero card wrapper, zero dead duplicate button)
-                    primaryActionArea
-
-                    // 4. Today's Clean Ledger Card
-                    if let today = statusData?.today {
-                        todayLedgerCard(today)
+                    if let noticeText {
+                        InlineNotice(text: noticeText, tone: noticeTone)
                     }
+
+                    primaryActionBlock
+                    todayTimelineLogCard
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
+                .padding(.horizontal, DS.pagePadding)
+                .padding(.top, 10)
+                .padding(.bottom, 28)
             }
             .background(DS.canvas.ignoresSafeArea())
             .navigationTitle("Presensi")
             .navigationBarTitleDisplayMode(.large)
             .refreshable {
-                Haptics.light()
-                await loadStatus()
                 locationManager.refreshOnce()
+                await loadStatus()
             }
+            .onReceive(ticker) { now = $0 }
             .task {
                 locationManager.requestAndStart()
                 await loadStatus()
             }
-            .onDisappear {
-                locationManager.stop()
-            }
-            .sheet(isPresented: $showCamera) {
+            .onDisappear { locationManager.stop() }
+            .fullScreenCover(isPresented: $showCamera) {
                 CameraPicker(selectedImage: $capturedImage)
                     .ignoresSafeArea()
             }
             .onChange(of: capturedImage) { newImage in
-                if newImage != nil {
-                    showConfirmSheet = true
-                }
+                if newImage != nil { showConfirmSheet = true }
             }
             .sheet(isPresented: $showConfirmSheet, onDismiss: {
-                if !isSubmitting {
-                    capturedImage = nil
-                }
+                if !isSubmitting { capturedImage = nil }
             }) {
                 confirmSelfieSheet
-            }
-            .sheet(isPresented: Binding(
-                get: { previewPhotoURL != nil },
-                set: { if !$0 { previewPhotoURL = nil } }
-            )) {
-                if let url = previewPhotoURL {
-                    photoLightbox(url: url)
-                }
-            }
-            .alert(alertTitle, isPresented: $showAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(alertMessage)
             }
         }
     }
 
-    // MARK: - Location Strip
+    // MARK: - Signature Optical Clock Card
 
-    private var locationStatusHeader: some View {
-        let radius = statusData?.geofence.radiusMeters ?? 150
-        let dist = locationManager.distanceToOfficeMeters
-        let inRange = (dist ?? .greatestFiniteMagnitude) <= radius
-        let dotColor: Color = locationManager.errorMessage != nil ? DS.danger : (dist == nil ? .secondary : (inRange ? DS.positive : DS.warning))
-
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(dotColor)
-                    .frame(width: 8, height: 8)
-
-                if locationManager.errorMessage != nil {
-                    Text("GPS tidak aktif")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(DS.danger)
-                } else if let dist {
-                    Text(inRange ? "Dalam radius kantor" : "Di luar radius kantor")
-                        .font(.subheadline.weight(.semibold))
-                    Text("· \(Int(dist.rounded())) m")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Mencari lokasi GPS...")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
+    private var clockTelemetryCard: some View {
+        VStack(spacing: 14) {
+            HStack {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(DS.emerald)
+                        .frame(width: 7, height: 7)
+                    Text("WAKTU SERVER WIB")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .tracking(1.0)
+                        .foregroundStyle(DS.inkSecondary)
                 }
 
                 Spacer()
 
-                Button {
-                    Haptics.light()
-                    locationManager.refreshOnce()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
+                if let shift = statusData?.shift {
+                    Text(shift.name)
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(DS.cerulean)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(DS.ceruleanTint))
                 }
-                .accessibilityLabel("Perbarui Lokasi")
             }
 
-            if let err = locationManager.errorMessage {
-                Text(err)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(locationManager.addressText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                Text(Self.clockFormatter.string(from: now))
+                    .font(.system(size: 54, weight: .bold, design: .rounded))
+                    .tracking(-1.5)
+                    .monospacedDigit()
+                    .foregroundStyle(DS.ink)
+
+                Text(Self.dateFormatter.string(from: now))
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(DS.inkSecondary)
+            }
+            .padding(.vertical, 4)
+
+            if let shift = statusData?.shift {
+                ShiftTimelineBar(
+                    schedule: shift.schedule,
+                    hasMasuk: hasMasuk,
+                    hasPulang: hasPulang,
+                    masukJam: statusData?.today.masuk?.jam,
+                    pulangJam: statusData?.today.pulang?.jam
+                )
+            }
+        }
+        .padding(18)
+        .background(
+            ZStack {
+                DS.surface
+                OpticalRingsPattern(
+                    color: DS.cerulean,
+                    lineOpacity: 0.065,
+                    centerOffset: UnitPoint(x: 0.92, y: 0.14)
+                )
+            }
+        )
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(hasMasuk && hasPulang ? DS.emerald : DS.cerulean)
+                .frame(height: 3.5)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
+                .strokeBorder(DS.border, lineWidth: 0.75)
+        )
+    }
+
+    // MARK: - Precision GPS Location Card
+
+    private var gpsStatusCard: some View {
+        let dotColor: Color = {
+            if locationManager.errorMessage != nil { return DS.danger }
+            if let inside = isInRadius { return inside ? DS.emerald : DS.warning }
+            return DS.cerulean
+        }()
+        let tintBg: Color = {
+            if locationManager.errorMessage != nil { return DS.dangerTint }
+            if let inside = isInRadius { return inside ? DS.emeraldTint : DS.warningTint }
+            return DS.ceruleanTint
+        }()
+        let title: String = {
+            if locationManager.errorMessage != nil { return "Lokasi Tidak Terdeteksi" }
+            if let inside = isInRadius { return inside ? "Dalam Radius Kantor" : "Di Luar Radius Kantor" }
+            return "Mendeteksi Lokasi GPS..."
+        }()
+
+        return HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(tintBg)
+                    .frame(width: 42, height: 42)
+                Image(systemName: locationManager.errorMessage != nil ? "location.slash.fill" : "location.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(dotColor)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(DS.ink)
+
+                    if let dist = locationManager.distanceToOfficeMeters {
+                        Text("\(Int(dist.rounded())) m")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(dotColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(tintBg))
+                    }
+                }
+
+                Text(locationManager.errorMessage ?? locationManager.addressText)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(DS.inkSecondary)
                     .lineLimit(2)
             }
 
-            if let dist, dist > radius, locationManager.errorMessage == nil {
-                Text("Presensi di luar \(Int(radius)) m akan masuk sebagai Pending Verifikasi Admin.")
-                    .font(.caption)
-                    .foregroundStyle(DS.warning)
-                    .padding(.top, 2)
+            Spacer(minLength: 4)
+
+            Button {
+                Haptics.light()
+                locationManager.refreshOnce()
+            } label: {
+                Group {
+                    if locationManager.isLocating {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(DS.cerulean)
+                    }
+                }
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(DS.surfaceMuted))
             }
+            .buttonStyle(.plain)
         }
-        .cleanCard(padding: 15)
+        .loewixCard(padding: 14)
     }
 
-    // MARK: - Editorial Swiss Clock (Directly on Canvas)
+    // MARK: - Single Focused Action CTA
 
-    private var editorialClockSection: some View {
-        VStack(spacing: 8) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                VStack(spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 1) {
-                        Text(Self.hourMinFormatter.string(from: context.date))
-                            .font(.system(size: 62, weight: .bold, design: .default).monospacedDigit())
-                            .tracking(-2.0)
-                        Text(Self.secFormatter.string(from: context.date))
-                            .font(.system(size: 26, weight: .medium, design: .default).monospacedDigit())
-                            .foregroundStyle(.tertiary)
-                    }
-
-                    Text(Self.dateFormatter.string(from: context.date))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+    @ViewBuilder
+    private var primaryActionBlock: some View {
+        if hasMasuk && hasPulang {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(DS.emerald)
+                        .frame(width: 34, height: 34)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
                 }
-            }
-
-            if let shift = statusData?.shift {
-                Text("Shift \(shift.name) · \(shift.schedule) WIB")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(DS.surface, in: Capsule())
-                    .overlay(Capsule().strokeBorder(DS.hairline, lineWidth: 0.6))
-                    .padding(.top, 2)
-            } else if isLoading {
-                ProgressView().padding(.top, 4)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-    }
-
-    // MARK: - Single Focused Primary Action
-
-    private var primaryActionArea: some View {
-        let shift = statusData?.shift
-        let hasCheckIn = statusData?.today.masuk != nil
-        let hasCheckOut = statusData?.today.pulang != nil
-        let isBypass = shift?.isBypass ?? false
-
-        return VStack(spacing: 10) {
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(DS.danger)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            if isBypass {
-                // Mode Testing: tampilkan kedua tombol bersih tanpa wrapper card
-                HStack(spacing: 10) {
-                    Button {
-                        Haptics.medium()
-                        pendingPunchType = "masuk"
-                        showCamera = true
-                    } label: {
-                        Label("Masuk", systemImage: "camera")
-                    }
-                    .buttonStyle(SolidPrimaryButtonStyle(disabled: isSubmitting))
-
-                    Button {
-                        Haptics.medium()
-                        pendingPunchType = "pulang"
-                        showCamera = true
-                    } label: {
-                        Label("Pulang", systemImage: "arrow.up.right")
-                    }
-                    .buttonStyle(SecondaryOutlineButtonStyle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Presensi Hari Ini Lengkap")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(DS.ink)
+                    Text("Absen masuk dan pulang sudah tercatat di sistem.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(DS.inkSecondary)
                 }
-                .disabled(isSubmitting || statusData == nil)
-            } else if !hasCheckIn {
-                let locked = shift?.isPastCheckInLock ?? false
+                Spacer()
+            }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                    .fill(DS.emeraldTint)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                    .strokeBorder(DS.emerald.opacity(0.28), lineWidth: 0.9)
+            )
+        } else if !hasMasuk {
+            let locked = statusData?.shift.isPastCheckInLock ?? false
+            VStack(spacing: 8) {
                 Button {
                     Haptics.medium()
-                    pendingPunchType = "masuk"
-                    showCamera = true
+                    startPunchFlow(type: "masuk")
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: locked ? "lock" : "camera")
-                        Text(locked ? "Presensi Masuk Terkunci (> \(shift?.checkInLimit ?? "") WIB)" : "Absen Masuk")
-                    }
+                    Label(
+                        locked ? "Batas Absen Masuk Terlewat" : "Absen Masuk (Check-In)",
+                        systemImage: "camera.viewfinder"
+                    )
                 }
-                .buttonStyle(SolidPrimaryButtonStyle(disabled: locked || isSubmitting || statusData == nil))
-                .disabled(locked || isSubmitting || statusData == nil)
-            } else if !hasCheckOut {
-                let locked = shift?.isBeforeCheckOut ?? false
+                .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
+                .disabled(locked || isSubmitting)
+
+                if locked, let limit = statusData?.shift.checkInLimit {
+                    Text("Batas absen masuk shift Anda adalah pukul \(limit) WIB.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.warning)
+                }
+            }
+        } else {
+            let locked = statusData?.shift.isBeforeCheckOut ?? false
+            VStack(spacing: 8) {
                 Button {
                     Haptics.medium()
-                    pendingPunchType = "pulang"
-                    showCamera = true
+                    startPunchFlow(type: "pulang")
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: locked ? "clock" : "camera")
-                        Text(locked ? "Absen Pulang Dibuka \(shift?.minCheckOutTime ?? "15:00") WIB" : "Absen Pulang")
-                    }
+                    Label(
+                        locked ? "Belum Jam Absen Pulang" : "Absen Pulang (Check-Out)",
+                        systemImage: "rectangle.portrait.and.arrow.right"
+                    )
                 }
-                .buttonStyle(SolidPrimaryButtonStyle(disabled: locked || isSubmitting || statusData == nil))
-                .disabled(locked || isSubmitting || statusData == nil)
-            } else {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(DS.positive)
-                    Text("Presensi hari ini telah lengkap")
-                        .font(.subheadline.weight(.semibold))
+                .buttonStyle(LoewixPrimaryButtonStyle(tone: .emerald))
+                .disabled(locked || isSubmitting)
+
+                if locked, let minOut = statusData?.shift.minCheckOutTime {
+                    Text("Absen pulang dibuka mulai pukul \(minOut) WIB.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.inkSecondary)
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .background(DS.surface, in: RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.7))
             }
         }
     }
 
-    // MARK: - Today Ledger Card
+    // MARK: - Vertical Connected Timeline Log
 
-    private func todayLedgerCard(_ today: TodayAttendance) -> some View {
+    private var todayTimelineLogCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CleanSectionHeader(title: "Catatan Hari Ini")
+            LoewixSectionHeader(title: "Catatan Hari Ini", dotColor: DS.cerulean)
 
             VStack(spacing: 0) {
-                ledgerRow(title: "Masuk", punch: today.masuk)
-                Divider()
-                    .overlay(DS.hairline)
-                    .padding(.leading, 62)
-                ledgerRow(title: "Pulang", punch: today.pulang)
+                timelineRow(
+                    title: "Absen Masuk",
+                    punch: statusData?.today.masuk,
+                    accent: DS.cerulean,
+                    showBottomLine: true
+                )
+                timelineRow(
+                    title: "Absen Pulang",
+                    punch: statusData?.today.pulang,
+                    accent: DS.emerald,
+                    showBottomLine: false
+                )
             }
-            .cleanCard(padding: 0)
+            .loewixCard(padding: 16)
         }
     }
 
-    private func ledgerRow(title: String, punch: AttendancePunch?) -> some View {
-        HStack(spacing: 13) {
+    private func timelineRow(
+        title: String,
+        punch: AttendancePunch?,
+        accent: Color,
+        showBottomLine: Bool
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            // Timeline node & connector
+            VStack(spacing: 0) {
+                Circle()
+                    .fill(punch != nil ? accent : DS.surfaceMuted)
+                    .frame(width: 11, height: 11)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(punch != nil ? accent.opacity(0.28) : DS.border, lineWidth: 3)
+                            .frame(width: 17, height: 17)
+                    )
+                    .padding(.top, 18)
+
+                if showBottomLine {
+                    Rectangle()
+                        .fill(DS.border)
+                        .frame(width: 1.5)
+                        .frame(minHeight: 46)
+                        .padding(.top, 6)
+                }
+            }
+            .frame(width: 18)
+
             FaceThumbnail(
                 urlString: punch?.photoURL,
-                size: 46,
-                cornerRadius: 11,
-                fallbackIcon: punch == nil ? "clock" : "checkmark",
-                onTap: { previewPhotoURL = $0 }
+                size: 50,
+                cornerRadius: 12,
+                fallbackIcon: punch == nil ? "clock" : "person.crop.square"
             )
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .center) {
                     Text(title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.system(size: 14.5, weight: .bold))
+                        .foregroundStyle(DS.ink)
                     Spacer()
                     if let punch {
                         VerifBadge(status: punch.verif)
                     }
                 }
+
                 if let punch {
                     Text("\(punch.jam) WIB")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                    Text(punch.lokasiAbsen)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(accent)
+                        .monospacedDigit()
+                    Text(punch.lokasiAbsen.isEmpty ? "Lokasi tidak tercatat" : punch.lokasiAbsen)
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.inkSecondary)
+                        .lineLimit(2)
                 } else {
-                    Text("Belum tercatat")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                    Text("Belum melakukan presensi")
+                        .font(.system(size: 13))
+                        .foregroundStyle(DS.inkTertiary)
                 }
             }
+            .padding(.bottom, showBottomLine ? 16 : 2)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
     }
 
     // MARK: - Confirm Selfie Sheet
@@ -353,154 +410,147 @@ struct AttendanceView: View {
     private var confirmSelfieSheet: some View {
         NavigationStack {
             VStack(spacing: 18) {
-                if let capturedImage {
-                    Image(uiImage: capturedImage)
+                if let image = capturedImage {
+                    Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
                         .frame(maxWidth: .infinity)
-                        .frame(height: 380)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .padding(.horizontal, 16)
+                        .frame(height: 310, alignment: .top)
+                        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
+                                .strokeBorder(DS.border, lineWidth: 0.75)
+                        )
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Absen \(pendingPunchType.capitalized)")
-                            .font(.subheadline.weight(.semibold))
+                        Text("Jenis Presensi")
+                            .font(.system(size: 13))
+                            .foregroundStyle(DS.inkSecondary)
                         Spacer()
-                        if let dist = locationManager.distanceToOfficeMeters {
-                            let inRange = dist <= (statusData?.geofence.radiusMeters ?? 150)
-                            Text("\(Int(dist.rounded())) m")
-                                .font(.caption.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(inRange ? DS.positive : DS.warning)
+                        Text(pendingPunchType == "pulang" ? "Absen Pulang" : "Absen Masuk")
+                            .font(.system(size: 13.5, weight: .bold))
+                            .foregroundStyle(pendingPunchType == "pulang" ? DS.emerald : DS.cerulean)
+                    }
+                    Divider().overlay(DS.border)
+                    HStack(alignment: .top) {
+                        Text("Lokasi")
+                            .font(.system(size: 13))
+                            .foregroundStyle(DS.inkSecondary)
+                        Spacer(minLength: 16)
+                        Text(locationManager.addressText)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(DS.ink)
+                            .multilineTextAlignment(.trailing)
+                            .lineLimit(2)
+                    }
+                    if let dist = locationManager.distanceToOfficeMeters {
+                        Divider().overlay(DS.border)
+                        HStack {
+                            Text("Status Radius")
+                                .font(.system(size: 13))
+                                .foregroundStyle(DS.inkSecondary)
+                            Spacer()
+                            Text(dist <= radiusMeters ? "Otomatis Terverifikasi (\(Int(dist.rounded())) m)" : "Perlu Verifikasi Admin (\(Int(dist.rounded())) m)")
+                                .font(.system(size: 12.5, weight: .bold))
+                                .foregroundStyle(dist <= radiusMeters ? DS.emerald : DS.warning)
                         }
                     }
-                    Text(locationManager.addressText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
                 }
-                .cleanCard(padding: 14)
-                .padding(.horizontal, 16)
+                .loewixCard(padding: 14)
 
                 Spacer()
 
-                HStack(spacing: 10) {
-                    Button("Foto Ulang") {
-                        Haptics.light()
-                        showConfirmSheet = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            showCamera = true
-                        }
+                Button {
+                    Task { await submitPunch() }
+                } label: {
+                    if isSubmitting {
+                        ProgressView().tint(.white)
+                    } else {
+                        Text("Kirim Presensi")
                     }
-                    .buttonStyle(SecondaryOutlineButtonStyle())
-                    .disabled(isSubmitting)
-
-                    Button {
-                        Haptics.medium()
-                        Task { await submitCurrentSelfie() }
-                    } label: {
-                        if isSubmitting {
-                            ProgressView().tint(DS.inkInverse)
-                        } else {
-                            Text("Kirim Presensi")
-                        }
-                    }
-                    .buttonStyle(SolidPrimaryButtonStyle(disabled: isSubmitting))
-                    .disabled(isSubmitting)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                .buttonStyle(LoewixPrimaryButtonStyle(tone: pendingPunchType == "pulang" ? .emerald : .cerulean))
+                .disabled(isSubmitting)
             }
-            .padding(.top, 12)
+            .padding(DS.pagePadding)
             .background(DS.canvas.ignoresSafeArea())
-            .navigationTitle("Konfirmasi Foto")
+            .navigationTitle("Konfirmasi Selfie")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Batal") { showConfirmSheet = false }
-                        .disabled(isSubmitting)
+                    Button("Ulang") {
+                        showConfirmSheet = false
+                        capturedImage = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            showCamera = true
+                        }
+                    }
+                    .disabled(isSubmitting)
                 }
             }
         }
     }
 
-    private func photoLightbox(url: URL) -> some View {
-        NavigationStack {
-            ZStack {
-                Color.black.ignoresSafeArea()
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image.resizable().scaledToFit()
-                    case .failure:
-                        Label("Foto tidak tersedia", systemImage: "photo")
-                            .foregroundStyle(.white)
-                    default:
-                        ProgressView().tint(.white)
-                    }
-                }
-            }
-            .navigationTitle("Foto Presensi")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Tutup") { previewPhotoURL = nil }
-                }
-            }
-        }
+    // MARK: - Actions
+
+    private func startPunchFlow(type: String) {
+        noticeText = nil
+        pendingPunchType = type
+        capturedImage = nil
+        showCamera = true
     }
 
     private func loadStatus() async {
         guard let token = authStore.token else { return }
-        isLoading = statusData == nil
-        errorMessage = nil
+        isLoading = true
+        defer { isLoading = false }
         do {
-            let res = try await APIClient.shared.fetchTodayAttendance(token: token)
-            self.statusData = res
-            locationManager.updateOfficeGeofence(lat: res.geofence.officeLat, lon: res.geofence.officeLon)
+            let data = try await APIClient.shared.fetchTodayAttendance(token: token)
+            statusData = data
+            locationManager.updateOfficeGeofence(
+                lat: data.geofence.officeLat,
+                lon: data.geofence.officeLon
+            )
         } catch {
             authStore.handleUnauthorizedIfNeeded(error)
-            errorMessage = error.localizedDescription
+            noticeTone = .error
+            noticeText = error.localizedDescription
         }
-        isLoading = false
     }
 
-    private func submitCurrentSelfie() async {
+    private func submitPunch() async {
         guard let token = authStore.token,
+              let type = pendingPunchType,
               let image = capturedImage,
-              let jpegData = image.jpegData(compressionQuality: 0.78) else {
-            return
-        }
+              let jpeg = image.jpegData(compressionQuality: 0.78) else { return }
 
         isSubmitting = true
         defer { isSubmitting = false }
 
-        let deviceName = "\(UIDevice.current.model) (iOS \(UIDevice.current.systemVersion))"
         do {
-            let result = try await APIClient.shared.submitAttendance(
+            let res = try await APIClient.shared.submitAttendance(
                 token: token,
-                type: pendingPunchType,
-                imageData: jpegData,
+                type: type,
+                imageData: jpeg,
                 latitude: locationManager.coordinate?.latitude,
                 longitude: locationManager.coordinate?.longitude,
                 locationAddress: locationManager.addressText,
-                deviceName: deviceName
+                deviceName: UIDevice.current.name
             )
             Haptics.success()
             showConfirmSheet = false
             capturedImage = nil
-            alertTitle = result.data.verif == "Yes" ? "Presensi Berhasil" : "Tercatat (Pending)"
-            alertMessage = result.message
-            showAlert = true
+            noticeTone = res.data.verif.lowercased() == "diterima" ? .success : .warning
+            noticeText = res.message.isEmpty ? "Presensi berhasil dicatat." : res.message
             await loadStatus()
         } catch {
-            Haptics.warning()
+            Haptics.error()
             authStore.handleUnauthorizedIfNeeded(error)
             showConfirmSheet = false
-            alertTitle = "Presensi Gagal"
-            alertMessage = error.localizedDescription
-            showAlert = true
+            noticeTone = .error
+            noticeText = error.localizedDescription
         }
     }
 }

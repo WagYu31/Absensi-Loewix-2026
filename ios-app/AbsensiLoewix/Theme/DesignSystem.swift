@@ -1,8 +1,6 @@
 import SwiftUI
 import UIKit
 
-// MARK: - App Theme Mode (Default: Terang / Light Mode)
-
 enum AppThemeMode: String, CaseIterable, Identifiable {
     case light
     case dark
@@ -12,15 +10,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var label: String {
-        switch self {
-        case .light: return "Terang"
-        case .dark: return "Gelap"
-        case .system: return "Ikuti iPhone"
-        }
-    }
-
-    var shortLabel: String {
+    var title: String {
         switch self {
         case .light: return "Terang"
         case .dark: return "Gelap"
@@ -28,10 +18,10 @@ enum AppThemeMode: String, CaseIterable, Identifiable {
         }
     }
 
-    var iconName: String {
+    var icon: String {
         switch self {
-        case .light: return "sun.max"
-        case .dark: return "moon"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.fill"
         case .system: return "circle.lefthalf.filled"
         }
     }
@@ -45,248 +35,557 @@ enum AppThemeMode: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Color Helpers
+/// Loewix Signature Design Tokens — Cerulean brand blue, Emerald finance card, Warm Sand canvas.
+enum DS {
+    // MARK: Surfaces
+    static let canvas = adaptive(light: 0xF6F5F1, dark: 0x0D1117)
+    static let surface = adaptive(light: 0xFFFFFF, dark: 0x161C24)
+    static let surfaceMuted = adaptive(light: 0xEFECE4, dark: 0x1F2733)
+    static let border = adaptive(light: 0xE5E0D6, dark: 0x293342)
 
-extension Color {
-    static func adaptive(light: UIColor, dark: UIColor) -> Color {
+    // MARK: Ink Hierarchy
+    static let ink = adaptive(light: 0x0E1B2A, dark: 0xF3F6FA)
+    static let inkSecondary = adaptive(light: 0x556475, dark: 0x9AA8BA)
+    static let inkTertiary = adaptive(light: 0x8A96A5, dark: 0x627082)
+
+    // MARK: Loewix Brand Cerulean (derived directly from the Loewix wordmark)
+    static let cerulean = adaptive(light: 0x1D74CC, dark: 0x56A6F2)
+    static let ceruleanDeep = Color(hex: 0x114E8E)
+    static let ceruleanTint = adaptive(light: 0xEBF4FD, dark: 0x15283C)
+    static let accent = cerulean
+
+    // MARK: Finance Emerald & Champagne Gold
+    static let emerald = adaptive(light: 0x0C5D49, dark: 0x2DC496)
+    static let emeraldCardTop = Color(hex: 0x0D5947)
+    static let emeraldCardBottom = Color(hex: 0x062D24)
+    static let emeraldTint = adaptive(light: 0xE7F4EF, dark: 0x112B24)
+    static let champagne = Color(hex: 0xD9C08F)
+
+    // MARK: Semantic Accents
+    static let positive = emerald
+    static let warning = adaptive(light: 0xC67A0D, dark: 0xF2B44B)
+    static let warningTint = adaptive(light: 0xFDF4E4, dark: 0x2E2414)
+    static let danger = adaptive(light: 0xC83B35, dark: 0xF06A63)
+    static let dangerTint = adaptive(light: 0xFCECEB, dark: 0x2F191A)
+
+    // MARK: Radii & Spacing
+    static let radiusXL: CGFloat = 22
+    static let radiusCard: CGFloat = 18
+    static let radiusControl: CGFloat = 14
+    static let radiusPill: CGFloat = 10
+    static let pagePadding: CGFloat = 18
+
+    static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(UIColor { traits in
-            traits.userInterfaceStyle == .dark ? dark : light
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat((hex >> 16) & 0xFF) / 255.0,
+                green: CGFloat((hex >> 8) & 0xFF) / 255.0,
+                blue: CGFloat(hex & 0xFF) / 255.0,
+                alpha: 1.0
+            )
         })
-    }
-
-    init(hex: UInt32, alpha: Double = 1.0) {
-        let r = Double((hex >> 16) & 0xFF) / 255.0
-        let g = Double((hex >> 8) & 0xFF) / 255.0
-        let b = Double(hex & 0xFF) / 255.0
-        self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
     }
 }
 
-// MARK: - Restrained Apple / Swiss Product Design System
-// Zero glow orbs, zero rainbow squircles, zero gradient bloat.
-
-enum DS {
-    // Neutral Apple Stone / OLED Surfaces
-    static let canvas = Color.adaptive(
-        light: UIColor(red: 0.961, green: 0.961, blue: 0.969, alpha: 1.0), // #F5F5F7 Apple Stone
-        dark: UIColor(red: 0.000, green: 0.000, blue: 0.000, alpha: 1.0)   // #000000 Pure OLED
-    )
-
-    static let surface = Color.adaptive(
-        light: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0), // #FFFFFF
-        dark: UIColor(red: 0.098, green: 0.098, blue: 0.106, alpha: 1.0)   // #19191B
-    )
-
-    static let surfaceMuted = Color.adaptive(
-        light: UIColor(red: 0.945, green: 0.945, blue: 0.953, alpha: 1.0), // #F1F1F3
-        dark: UIColor(red: 0.145, green: 0.145, blue: 0.157, alpha: 1.0)   // #252528
-    )
-
-    // Primary Ink CTA (Matte Black in Light, Crisp White in Dark — Revolut / Apple Store style)
-    static let ink = Color.adaptive(
-        light: UIColor(red: 0.067, green: 0.067, blue: 0.075, alpha: 1.0), // #111113
-        dark: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0)
-    )
-
-    static let inkInverse = Color.adaptive(
-        light: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0),
-        dark: UIColor(red: 0.067, green: 0.067, blue: 0.075, alpha: 1.0)
-    )
-
-    // Hairlines
-    static let hairline = Color.adaptive(
-        light: UIColor(white: 0.0, alpha: 0.075),
-        dark: UIColor(white: 1.0, alpha: 0.10)
-    )
-
-    static let hairlineStrong = Color.adaptive(
-        light: UIColor(white: 0.0, alpha: 0.14),
-        dark: UIColor(white: 1.0, alpha: 0.18)
-    )
-
-    // Single Calibrated Brand Accent + Functional Semantics ONLY
-    static let accent = Color.adaptive(
-        light: UIColor(red: 0.000, green: 0.443, blue: 0.890, alpha: 1.0), // #0071E3 Apple Blue
-        dark: UIColor(red: 0.161, green: 0.592, blue: 1.000, alpha: 1.0)
-    )
-
-    static let positive = Color.adaptive(
-        light: UIColor(red: 0.086, green: 0.553, blue: 0.298, alpha: 1.0), // #168D4C
-        dark: UIColor(red: 0.188, green: 0.820, blue: 0.345, alpha: 1.0)
-    )
-
-    static let warning = Color.adaptive(
-        light: UIColor(red: 0.784, green: 0.435, blue: 0.016, alpha: 1.0), // #C86F04
-        dark: UIColor(red: 1.000, green: 0.624, blue: 0.039, alpha: 1.0)
-    )
-
-    static let danger = Color.adaptive(
-        light: UIColor(red: 0.835, green: 0.169, blue: 0.149, alpha: 1.0), // #D52B26
-        dark: UIColor(red: 1.000, green: 0.271, blue: 0.227, alpha: 1.0)
-    )
-
-    // Matte Titanium Dark Surface (used ONLY for the single Payroll card)
-    static let titaniumCard = Color.adaptive(
-        light: UIColor(red: 0.086, green: 0.090, blue: 0.102, alpha: 1.0), // #16171A Matte Titanium
-        dark: UIColor(red: 0.118, green: 0.122, blue: 0.137, alpha: 1.0)   // #1E1F23
-    )
-
-    // Consistent Radii
-    static let radiusCard: CGFloat = 18
-    static let radiusControl: CGFloat = 13
-    static let radiusSmall: CGFloat = 10
+extension Color {
+    init(hex: UInt32, opacity: Double = 1.0) {
+        self.init(
+            red: Double((hex >> 16) & 0xFF) / 255.0,
+            green: Double((hex >> 8) & 0xFF) / 255.0,
+            blue: Double(hex & 0xFF) / 255.0,
+            opacity: opacity
+        )
+    }
 }
 
 // MARK: - Haptics
 
 enum Haptics {
-    static func light() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    }
-    static func medium() {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-    }
-    static func success() {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-    }
-    static func warning() {
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+    static func light() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func medium() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+    static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+}
+
+// MARK: - Brand Wordmark & Signature Optical Lens Pattern
+
+struct LoewixWordmark: View {
+    var height: CGFloat = 24
+
+    var body: some View {
+        Image("LoewixWordmark")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityLabel("Loewix")
     }
 }
 
-// MARK: - Clean Surface Modifier (No heavy shadows, no glow)
+/// Crisp geometric concentric optical rings inspired by Loewix smart camera optics (zero blurred glow blobs).
+struct OpticalRingsPattern: View {
+    var color: Color = .white
+    var lineOpacity: Double = 0.11
+    var centerOffset: UnitPoint = UnitPoint(x: 0.92, y: 0.15)
 
-struct CleanCardModifier: ViewModifier {
+    var body: some View {
+        GeometryReader { geo in
+            let cx = geo.size.width * centerOffset.x
+            let cy = geo.size.height * centerOffset.y
+            ZStack {
+                ForEach([76.0, 124.0, 176.0, 232.0], id: \.self) { diameter in
+                    Circle()
+                        .stroke(
+                            color.opacity(lineOpacity),
+                            style: StrokeStyle(lineWidth: diameter == 124 ? 1.1 : 0.75)
+                        )
+                        .frame(width: diameter, height: diameter)
+                        .position(x: cx, y: cy)
+                }
+                // Subtle optical reticle ticks
+                Path { path in
+                    path.move(to: CGPoint(x: cx - 10, y: cy))
+                    path.addLine(to: CGPoint(x: cx + 10, y: cy))
+                    path.move(to: CGPoint(x: cx, y: cy - 10))
+                    path.addLine(to: CGPoint(x: cx, y: cy + 10))
+                }
+                .stroke(color.opacity(lineOpacity * 1.4), lineWidth: 0.8)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Card Surface Modifier
+
+struct LoewixCardModifier: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
     var padding: CGFloat = 16
     var radius: CGFloat = DS.radiusCard
+    var background: Color = DS.surface
 
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(DS.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(background)
+                    .shadow(
+                        color: scheme == .light ? Color(hex: 0x0E1B2A, opacity: 0.045) : .clear,
+                        radius: 10, x: 0, y: 4
+                    )
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(DS.hairline, lineWidth: 0.6)
+                    .strokeBorder(DS.border, lineWidth: 0.75)
             )
     }
 }
 
 extension View {
-    func cleanCard(padding: CGFloat = 16, radius: CGFloat = DS.radiusCard) -> some View {
-        modifier(CleanCardModifier(padding: padding, radius: radius))
+    func loewixCard(padding: CGFloat = 16, radius: CGFloat = DS.radiusCard, background: Color = DS.surface) -> some View {
+        modifier(LoewixCardModifier(padding: padding, radius: radius, background: background))
+    }
+
+    /// Backwards-compatible alias
+    func hairlineCard(padding: CGFloat = 16, radius: CGFloat = DS.radiusCard) -> some View {
+        modifier(LoewixCardModifier(padding: padding, radius: radius, background: DS.surface))
     }
 }
 
-// MARK: - Tactile Monochrome Primary Button (Apple / Revolut / Wise)
+// MARK: - Signature Primary Button Style
 
-struct SolidPrimaryButtonStyle: ButtonStyle {
-    var disabled: Bool = false
+enum LoewixButtonTone {
+    case cerulean
+    case emerald
+    case ink
+}
+
+struct LoewixPrimaryButtonStyle: ButtonStyle {
+    var tone: LoewixButtonTone = .cerulean
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let bg: Color = {
+            if !isEnabled { return DS.surfaceMuted }
+            switch tone {
+            case .cerulean: return DS.cerulean
+            case .emerald: return DS.emerald
+            case .ink: return DS.ink
+            }
+        }()
+
+        let fg: Color = {
+            if !isEnabled { return DS.inkTertiary }
+            switch tone {
+            case .cerulean, .emerald: return .white
+            case .ink: return DS.surface
+            }
+        }()
+
         configuration.label
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(disabled ? Color.secondary : DS.inkInverse)
+            .foregroundStyle(fg)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .background(
                 RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
-                    .fill(disabled ? DS.surfaceMuted : DS.ink)
-            )
-            .opacity(configuration.isPressed && !disabled ? 0.86 : 1.0)
-            .scaleEffect(configuration.isPressed && !disabled ? 0.99 : 1.0)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
-    }
-}
-
-struct SecondaryOutlineButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.primary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background(
-                RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
-                    .fill(DS.surface)
+                    .fill(bg)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
-                    .strokeBorder(DS.hairlineStrong, lineWidth: 0.8)
+                    .strokeBorder(Color.white.opacity(isEnabled ? 0.16 : 0), lineWidth: 0.8)
             )
-            .opacity(configuration.isPressed ? 0.78 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .opacity(configuration.isPressed ? 0.9 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
-// MARK: - Section Heading (Apple HIG Clean)
+// MARK: - Section Header
 
-struct CleanSectionHeader: View {
+struct LoewixSectionHeader: View {
     let title: String
-    var trailing: String? = nil
+    var dotColor: Color = DS.cerulean
+    var trailingText: String? = nil
+    var trailingAction: (() -> Void)? = nil
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .textCase(.uppercase)
-                .tracking(0.5)
+        HStack(alignment: .center, spacing: 7) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 6, height: 6)
+
+            Text(title.uppercased())
+                .font(.system(size: 11.5, weight: .bold))
+                .tracking(0.8)
+                .foregroundStyle(DS.inkSecondary)
+
             Spacer()
-            if let trailing {
-                Text(trailing)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+
+            if let trailingText {
+                if let trailingAction {
+                    Button(action: trailingAction) {
+                        HStack(spacing: 3) {
+                            Text(trailingText)
+                                .font(.system(size: 13, weight: .semibold))
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10.5, weight: .bold))
+                        }
+                        .foregroundStyle(DS.cerulean)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text(trailingText)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(DS.inkTertiary)
+                }
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 2)
     }
 }
 
-// MARK: - Face-Centered Square Thumbnail
+// MARK: - Circular Progress Ring Gauge
+
+struct LoewixProgressRing: View {
+    let progress: Double
+    let color: Color
+    var lineWidth: CGFloat = 9
+    var size: CGFloat = 86
+    var trackColor: Color = DS.surfaceMuted
+
+    var body: some View {
+        let clamped = min(max(progress, 0), 1)
+        ZStack {
+            Circle()
+                .stroke(trackColor, lineWidth: lineWidth)
+
+            Circle()
+                .trim(from: 0, to: clamped)
+                .stroke(
+                    color,
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .animation(.spring(response: 0.55, dampingFraction: 0.85), value: clamped)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+// MARK: - Workday Shift Timeline Bar
+
+struct ShiftTimelineBar: View {
+    let schedule: String
+    let hasMasuk: Bool
+    let hasPulang: Bool
+    let masukJam: String?
+    let pulangJam: String?
+
+    private var endpoints: (startLabel: String, endLabel: String, startMin: Int, endMin: Int) {
+        let normalized = schedule.replacingOccurrences(of: ".", with: ":")
+        let parts = normalized.components(separatedBy: "-")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        if parts.count >= 2,
+           let s = Self.parseMinutes(parts[0]),
+           let e = Self.parseMinutes(parts[1]),
+           e > s {
+            return (parts[0], parts[1], s, e)
+        }
+        return ("09:00", "18:00", 9 * 60, 18 * 60)
+    }
+
+    private var fillFraction: Double {
+        if hasMasuk && hasPulang { return 1.0 }
+        guard hasMasuk else { return 0.0 }
+        let cal = Calendar.current
+        let now = Date()
+        let curMin = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
+        let span = max(Double(endpoints.endMin - endpoints.startMin), 60)
+        let raw = Double(curMin - endpoints.startMin) / span
+        return min(max(raw, 0.14), 0.94)
+    }
+
+    private static func parseMinutes(_ hhmm: String) -> Int? {
+        let comps = hhmm.split(separator: ":")
+        guard comps.count >= 2, let h = Int(comps[0]), let m = Int(comps[1]) else { return nil }
+        return h * 60 + m
+    }
+
+    var body: some View {
+        let activeColor = (hasMasuk && hasPulang) ? DS.emerald : DS.cerulean
+        VStack(spacing: 8) {
+            GeometryReader { geo in
+                let w = geo.size.width
+                let fillW = max(0, w * fillFraction)
+                ZStack(alignment: .leading) {
+                    // Track
+                    Capsule()
+                        .fill(DS.surfaceMuted)
+                        .frame(height: 6)
+
+                    // Active fill
+                    if fillW > 0 {
+                        Capsule()
+                            .fill(activeColor)
+                            .frame(width: fillW, height: 6)
+                            .animation(.easeOut(duration: 0.35), value: fillFraction)
+                    }
+
+                    // Start Pin (Masuk)
+                    Circle()
+                        .fill(hasMasuk ? activeColor : DS.surface)
+                        .frame(width: 12, height: 12)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(hasMasuk ? DS.surface : DS.border, lineWidth: 2)
+                        )
+                        .offset(x: 0)
+
+                    // End Pin (Pulang)
+                    Circle()
+                        .fill(hasPulang ? DS.emerald : DS.surface)
+                        .frame(width: 12, height: 12)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(hasPulang ? DS.surface : DS.border, lineWidth: 2)
+                        )
+                        .offset(x: max(0, w - 12))
+                }
+            }
+            .frame(height: 12)
+
+            HStack {
+                Text(masukJam.map { "Masuk \(FormatHelper.shortTime($0))" } ?? "Jadwal \(endpoints.startLabel)")
+                    .font(.system(size: 11.5, weight: hasMasuk ? .semibold : .regular))
+                    .foregroundStyle(hasMasuk ? DS.ink : DS.inkTertiary)
+                    .monospacedDigit()
+                Spacer()
+                Text(pulangJam.map { "Pulang \(FormatHelper.shortTime($0))" } ?? "Target \(endpoints.endLabel)")
+                    .font(.system(size: 11.5, weight: hasPulang ? .semibold : .regular))
+                    .foregroundStyle(hasPulang ? DS.ink : DS.inkTertiary)
+                    .monospacedDigit()
+            }
+        }
+    }
+}
+
+// MARK: - Face-Preserving Thumbnail
 
 struct FaceThumbnail: View {
     let urlString: String?
     var size: CGFloat = 46
-    var cornerRadius: CGFloat = 10
-    var fallbackIcon: String = "clock"
-    var onTap: ((URL) -> Void)? = nil
+    var cornerRadius: CGFloat = 12
+    var fallbackIcon: String = "person.crop.square"
 
     var body: some View {
-        if let urlString, let url = URL(string: urlString), !urlString.isEmpty {
-            Button {
-                Haptics.light()
-                onTap?(url)
-            } label: {
+        Group {
+            if let raw = urlString, !raw.isEmpty, let url = URL(string: raw) {
                 AsyncImage(url: url) { phase in
                     switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
+                    case .success(let img):
+                        img.resizable()
                             .scaledToFill()
                             .frame(width: size, height: size, alignment: .top)
                             .clipped()
+                    case .failure:
+                        placeholder
                     default:
-                        DS.surfaceMuted
-                            .overlay(Image(systemName: "person.fill").font(.caption).foregroundStyle(.tertiary))
+                        ZStack {
+                            DS.surfaceMuted
+                            ProgressView().controlSize(.mini)
+                        }
                     }
                 }
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(DS.hairline, lineWidth: 0.6)
-                )
+            } else {
+                placeholder
             }
-            .buttonStyle(.plain)
-            .disabled(onTap == nil)
-        } else {
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(DS.border, lineWidth: 0.75)
+        )
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            DS.surfaceMuted
+            Image(systemName: fallbackIcon)
+                .font(.system(size: size * 0.36, weight: .medium))
+                .foregroundStyle(DS.inkTertiary)
+        }
+    }
+}
+
+// MARK: - Clean Inline Notice & Empty State
+
+struct InlineNotice: View {
+    enum Tone { case info, success, warning, error }
+    let text: String
+    var tone: Tone = .info
+
+    private var accentColor: Color {
+        switch tone {
+        case .info: return DS.cerulean
+        case .success: return DS.emerald
+        case .warning: return DS.warning
+        case .error: return DS.danger
+        }
+    }
+
+    private var tintBg: Color {
+        switch tone {
+        case .info: return DS.ceruleanTint
+        case .success: return DS.emeraldTint
+        case .warning: return DS.warningTint
+        case .error: return DS.dangerTint
+        }
+    }
+
+    private var iconName: String {
+        switch tone {
+        case .info: return "info.circle.fill"
+        case .success: return "checkmark.circle.fill"
+        case .warning: return "exclamationmark.triangle.fill"
+        case .error: return "xmark.octagon.fill"
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: iconName)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(accentColor)
+                .padding(.top, 1)
+            Text(text)
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(DS.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                .fill(tintBg)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                .strokeBorder(accentColor.opacity(0.22), lineWidth: 0.75)
+        )
+    }
+}
+
+struct EmptyStateView: View {
+    let icon: String
+    let title: String
+    let message: String
+    var tint: Color = DS.cerulean
+
+    var body: some View {
+        VStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(DS.surfaceMuted)
-                Image(systemName: fallbackIcon)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.tertiary)
+                Circle()
+                    .fill(tint.opacity(0.10))
+                    .frame(width: 56, height: 56)
+                Image(systemName: icon)
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(tint)
             }
-            .frame(width: size, height: size)
+            Text(title)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(DS.ink)
+            Text(message)
+                .font(.system(size: 13.5))
+                .foregroundStyle(DS.inkSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 270)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 36)
+    }
+}
+
+// MARK: - Format Helpers
+
+enum FormatHelper {
+    static let monthsID = [
+        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+        "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ]
+
+    static func monthName(_ month: Int) -> String {
+        guard (1...12).contains(month) else { return "" }
+        return monthsID[month - 1]
+    }
+
+    static func rupiah(_ value: Double) -> String {
+        let nf = NumberFormatter()
+        nf.numberStyle = .decimal
+        nf.groupingSeparator = "."
+        nf.maximumFractionDigits = 0
+        let formatted = nf.string(from: NSNumber(value: abs(value).rounded())) ?? "0"
+        return value < 0 ? "-Rp \(formatted)" : "Rp \(formatted)"
+    }
+
+    static func shortTime(_ jam: String) -> String {
+        let parts = jam.split(separator: ":")
+        if parts.count >= 2 { return "\(parts[0]):\(parts[1])" }
+        return jam
+    }
+
+    static func greetingNow() -> String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 4..<11: return "Selamat Pagi"
+        case 11..<15: return "Selamat Siang"
+        case 15..<18: return "Selamat Sore"
+        default: return "Selamat Malam"
         }
     }
 }

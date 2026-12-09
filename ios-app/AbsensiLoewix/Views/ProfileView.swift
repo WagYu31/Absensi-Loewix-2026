@@ -6,212 +6,346 @@ struct ProfileView: View {
 
     @State private var showEditSheet = false
     @State private var showLogoutConfirm = false
-    @State private var editEmail = ""
-    @State private var editHP = ""
-    @State private var editTelp = ""
-    @State private var editAlamat = ""
-    @State private var isSaving = false
-    @State private var saveError: String?
+    @State private var noticeText: String?
+
+    private var employee: Employee? { authStore.employee }
+
+    private var themeMode: AppThemeMode {
+        AppThemeMode(rawValue: themeModeRaw) ?? .light
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                if let emp = authStore.employee {
-                    VStack(spacing: 22) {
-                        // Clean Identity Header Card
-                        HStack(spacing: 14) {
-                            EmployeeAvatar(photoURL: emp.photoURL, initials: emp.initials, size: 60)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(emp.nama)
-                                    .font(.title3.weight(.bold))
-                                Text(emp.jabatan)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                Text("NIK \(emp.nik) · Shift \(emp.shifting.isEmpty ? "-" : emp.shifting)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .cleanCard(padding: 16)
-
-                        // Kepegawaian
-                        VStack(alignment: .leading, spacing: 8) {
-                            CleanSectionHeader(title: "Kepegawaian")
-                            VStack(spacing: 0) {
-                                kvRow("NIP", emp.nip)
-                                Divider().overlay(DS.hairline).padding(.leading, 15)
-                                kvRow("Status", emp.statusKaryawan.isEmpty ? "Aktif" : emp.statusKaryawan)
-                                Divider().overlay(DS.hairline).padding(.leading, 15)
-                                kvRow("Tanggal Masuk", emp.tanggalMasuk.isEmpty ? "-" : emp.tanggalMasuk)
-                            }
-                            .cleanCard(padding: 0)
-                        }
-
-                        // Kontak & Alamat
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("KONTAK & ALAMAT")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(.secondary)
-                                    .tracking(0.5)
-                                Spacer()
-                                Button("Edit") {
-                                    Haptics.light()
-                                    editEmail = emp.email
-                                    editHP = emp.nomorHandphone
-                                    editTelp = emp.nomorTelepon
-                                    editAlamat = emp.alamat
-                                    saveError = nil
-                                    showEditSheet = true
-                                }
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(DS.accent)
-                            }
-                            .padding(.horizontal, 4)
-
-                            VStack(spacing: 0) {
-                                kvRow("Email", emp.email.isEmpty ? "-" : emp.email)
-                                Divider().overlay(DS.hairline).padding(.leading, 15)
-                                kvRow("Handphone", emp.nomorHandphone.isEmpty ? "-" : emp.nomorHandphone)
-                                Divider().overlay(DS.hairline).padding(.leading, 15)
-                                kvRow("Telepon", emp.nomorTelepon.isEmpty ? "-" : emp.nomorTelepon)
-                                Divider().overlay(DS.hairline).padding(.leading, 15)
-                                kvRow("Alamat", emp.alamat.isEmpty ? "-" : emp.alamat)
-                            }
-                            .cleanCard(padding: 0)
-                        }
-
-                        // Rekening
-                        VStack(alignment: .leading, spacing: 8) {
-                            CleanSectionHeader(title: "Rekening Penggajian")
-                            VStack(spacing: 0) {
-                                kvRow("Bank", emp.namaBank.isEmpty ? "-" : emp.namaBank)
-                                Divider().overlay(DS.hairline).padding(.leading, 15)
-                                kvRow("No. Rekening", emp.nomorRekening.isEmpty ? "-" : emp.nomorRekening)
-                                Divider().overlay(DS.hairline).padding(.leading, 15)
-                                kvRow("Atas Nama", emp.namaPemilikRekening.isEmpty ? "-" : emp.namaPemilikRekening)
-                            }
-                            .cleanCard(padding: 0)
-                        }
-
-                        // Preferensi & Keamanan
-                        VStack(alignment: .leading, spacing: 8) {
-                            CleanSectionHeader(title: "Preferensi")
-                            VStack(spacing: 0) {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text("Tampilan")
-                                        .font(.subheadline.weight(.medium))
-                                    Picker("Tema", selection: $themeModeRaw) {
-                                        ForEach(AppThemeMode.allCases) { mode in
-                                            Text(mode.shortLabel).tag(mode.rawValue)
-                                        }
-                                    }
-                                    .pickerStyle(.segmented)
-                                    .onChange(of: themeModeRaw) { _ in Haptics.light() }
-                                }
-                                .padding(15)
-
-                                Divider().overlay(DS.hairline).padding(.leading, 15)
-
-                                Toggle("Kunci dengan Face ID", isOn: $authStore.biometricEnabled)
-                                    .font(.subheadline.weight(.medium))
-                                    .tint(DS.ink)
-                                    .padding(.horizontal, 15)
-                                    .padding(.vertical, 12)
-                            }
-                            .cleanCard(padding: 0)
-                        }
-
-                        // Logout
-                        Button {
-                            Haptics.light()
-                            showLogoutConfirm = true
-                        } label: {
-                            Text("Keluar dari Akun")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(DS.danger)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 50)
-                                .background(DS.surface, in: RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.6))
-                        }
-                        .buttonStyle(.plain)
+                VStack(spacing: 18) {
+                    if let noticeText {
+                        InlineNotice(text: noticeText, tone: .success)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 32)
+
+                    if let emp = employee {
+                        employeeIDCard(emp)
+                        appearanceCard
+                        securityCard
+                        contactCard(emp)
+                        bankCard(emp)
+                    }
+
+                    Button {
+                        Haptics.warning()
+                        showLogoutConfirm = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "rectangle.portrait.and.arrow.right")
+                            Text("Keluar dari Akun")
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(DS.danger)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(
+                            RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                                .fill(DS.dangerTint)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                                .strokeBorder(DS.danger.opacity(0.24), lineWidth: 0.8)
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    VStack(spacing: 6) {
+                        LoewixWordmark(height: 18)
+                        Text("Absensi Loewix · Gravitti Technology")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(DS.inkTertiary)
+                    }
+                    .padding(.top, 6)
                 }
+                .padding(.horizontal, DS.pagePadding)
+                .padding(.top, 10)
+                .padding(.bottom, 30)
             }
             .background(DS.canvas.ignoresSafeArea())
             .navigationTitle("Profil")
             .navigationBarTitleDisplayMode(.large)
-            .refreshable {
-                Haptics.light()
-                await refreshProfile()
-            }
             .confirmationDialog("Keluar dari Absensi Loewix?", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
                 Button("Keluar", role: .destructive) {
-                    Haptics.warning()
                     authStore.logout()
                 }
                 Button("Batal", role: .cancel) {}
             }
             .sheet(isPresented: $showEditSheet) {
-                editProfileSheet
+                if let emp = employee {
+                    EditContactSheet(employee: emp) { updated, message in
+                        authStore.employee = updated
+                        noticeText = message
+                    }
+                    .environmentObject(authStore)
+                }
             }
         }
     }
 
-    private func kvRow(_ key: String, _ value: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(key)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 12)
-            Text(value)
-                .font(.subheadline.weight(.medium))
-                .multilineTextAlignment(.trailing)
+    // MARK: - Signature Loewix Employee ID Card
+
+    private func employeeIDCard(_ emp: Employee) -> some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                LinearGradient(
+                    colors: [Color(hex: 0x1D74CC), Color(hex: 0x0F4782)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                OpticalRingsPattern(color: .white, lineOpacity: 0.14, centerOffset: UnitPoint(x: 0.88, y: 0.28))
+
+                HStack {
+                    Text("KARTU KARYAWAN")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(Color.white.opacity(0.8))
+                    Spacer()
+                    Text(emp.statusKaryawan.isEmpty ? "Aktif" : emp.statusKaryawan)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3.5)
+                        .background(Capsule().fill(Color.white.opacity(0.18)))
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+            }
+            .frame(height: 76)
+
+            VStack(spacing: 10) {
+                EmployeeAvatar(photoURL: emp.photoURL, initials: emp.initials, size: 74, liveRingColor: DS.surface)
+                    .shadow(color: Color.black.opacity(0.12), radius: 6, y: 3)
+                    .offset(y: -37)
+                    .padding(.bottom, -33)
+
+                VStack(spacing: 3) {
+                    Text(emp.nama)
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(DS.ink)
+                    Text(emp.jabatan)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(DS.cerulean)
+                }
+
+                HStack(spacing: 8) {
+                    idBadge(label: "NIK", value: emp.nik)
+                    idBadge(label: "NIP", value: emp.nip)
+                    if !emp.shifting.isEmpty {
+                        idBadge(label: "Shift", value: emp.shifting)
+                    }
+                }
+                .padding(.top, 4)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity)
+            .background(DS.surface)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
+        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
+                .strokeBorder(DS.border, lineWidth: 0.75)
+        )
     }
 
-    private var editProfileSheet: some View {
-        NavigationStack {
-            Form {
-                Section("Kontak") {
-                    TextField("Email", text: $editEmail)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("Nomor Handphone", text: $editHP)
-                        .keyboardType(.phonePad)
-                    TextField("Nomor Telepon", text: $editTelp)
-                        .keyboardType(.phonePad)
+    private func idBadge(label: String, value: String) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(DS.inkTertiary)
+            Text(value)
+                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                .foregroundStyle(DS.ink)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(DS.surfaceMuted))
+    }
+
+    // MARK: - Appearance & Security
+
+    private var appearanceCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LoewixSectionHeader(title: "Tampilan Aplikasi", dotColor: DS.cerulean)
+
+            HStack(spacing: 8) {
+                ForEach(AppThemeMode.allCases) { mode in
+                    let active = themeMode == mode
+                    Button {
+                        Haptics.light()
+                        themeModeRaw = mode.rawValue
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: mode.icon)
+                                .font(.system(size: 12.5, weight: .semibold))
+                            Text(mode.title)
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        .foregroundStyle(active ? .white : DS.inkSecondary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(active ? DS.cerulean : DS.surfaceMuted)
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
-                Section("Alamat") {
-                    TextEditor(text: $editAlamat)
-                        .frame(minHeight: 84)
-                }
-                if let saveError {
-                    Section {
-                        Text(saveError).font(.footnote).foregroundStyle(DS.danger)
+            }
+            .loewixCard(padding: 10)
+        }
+    }
+
+    private var securityCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LoewixSectionHeader(title: "Keamanan", dotColor: DS.emerald)
+
+            Toggle(isOn: $authStore.biometricEnabled) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(DS.emeraldTint)
+                            .frame(width: 36, height: 36)
+                        Image(systemName: "faceid")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(DS.emerald)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Kunci dengan Face ID")
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(DS.ink)
+                        Text("Minta verifikasi saat membuka aplikasi")
+                            .font(.system(size: 12))
+                            .foregroundStyle(DS.inkSecondary)
                     }
                 }
             }
-            .navigationTitle("Edit Profil")
+            .tint(DS.cerulean)
+            .loewixCard(padding: 14)
+        }
+    }
+
+    // MARK: - Contact & Bank Info
+
+    private func contactCard(_ emp: Employee) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LoewixSectionHeader(
+                title: "Kontak & Alamat",
+                dotColor: DS.cerulean,
+                trailingText: "Ubah",
+                trailingAction: {
+                    Haptics.light()
+                    showEditSheet = true
+                }
+            )
+
+            VStack(spacing: 11) {
+                infoRow(label: "Email", value: emp.email)
+                Divider().overlay(DS.border)
+                infoRow(label: "No. HP", value: emp.nomorHandphone)
+                Divider().overlay(DS.border)
+                infoRow(label: "Telepon", value: emp.nomorTelepon)
+                Divider().overlay(DS.border)
+                infoRow(label: "Alamat", value: emp.alamat)
+            }
+            .loewixCard(padding: 15)
+        }
+    }
+
+    private func bankCard(_ emp: Employee) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LoewixSectionHeader(title: "Rekening Gaji", dotColor: DS.emerald)
+
+            VStack(spacing: 11) {
+                infoRow(label: "Bank", value: emp.namaBank)
+                Divider().overlay(DS.border)
+                infoRow(label: "No. Rekening", value: emp.nomorRekening)
+                Divider().overlay(DS.border)
+                infoRow(label: "Atas Nama", value: emp.namaPemilikRekening)
+                Divider().overlay(DS.border)
+                infoRow(label: "Tanggal Masuk", value: emp.tanggalMasuk)
+            }
+            .loewixCard(padding: 15)
+        }
+    }
+
+    private func infoRow(label: String, value: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(label)
+                .font(.system(size: 13))
+                .foregroundStyle(DS.inkSecondary)
+                .frame(width: 98, alignment: .leading)
+            Text(value.isEmpty ? "-" : value)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(DS.ink)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+private struct EditContactSheet: View {
+    @EnvironmentObject private var authStore: AuthStore
+    @Environment(\.dismiss) private var dismiss
+
+    let employee: Employee
+    var onSaved: (Employee, String) -> Void
+
+    @State private var email: String
+    @State private var nomorHP: String
+    @State private var nomorTelepon: String
+    @State private var alamat: String
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    init(employee: Employee, onSaved: @escaping (Employee, String) -> Void) {
+        self.employee = employee
+        self.onSaved = onSaved
+        _email = State(initialValue: employee.email)
+        _nomorHP = State(initialValue: employee.nomorHandphone)
+        _nomorTelepon = State(initialValue: employee.nomorTelepon)
+        _alamat = State(initialValue: employee.alamat)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let errorMessage {
+                    Section {
+                        InlineNotice(text: errorMessage, tone: .error)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+
+                Section("Informasi Kontak") {
+                    TextField("Email", text: $email)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("Nomor Handphone", text: $nomorHP)
+                        .keyboardType(.phonePad)
+                    TextField("Nomor Telepon", text: $nomorTelepon)
+                        .keyboardType(.phonePad)
+                    TextField("Alamat Lengkap", text: $alamat, axis: .vertical)
+                        .lineLimit(2...5)
+                }
+            }
+            .navigationTitle("Ubah Kontak")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Batal") { showEditSheet = false }.disabled(isSaving)
+                    Button("Batal") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        Haptics.medium()
-                        Task { await saveProfile() }
+                        Task { await save() }
                     } label: {
-                        if isSaving { ProgressView() } else { Text("Simpan").fontWeight(.semibold) }
+                        if isSaving { ProgressView() } else { Text("Simpan").bold() }
                     }
                     .disabled(isSaving)
                 }
@@ -219,36 +353,26 @@ struct ProfileView: View {
         }
     }
 
-    private func refreshProfile() async {
-        guard let token = authStore.token else { return }
-        do {
-            let fresh = try await APIClient.shared.fetchMe(token: token)
-            authStore.employee = fresh
-        } catch {
-            authStore.handleUnauthorizedIfNeeded(error)
-        }
-    }
-
-    private func saveProfile() async {
+    private func save() async {
         guard let token = authStore.token else { return }
         isSaving = true
-        saveError = nil
         defer { isSaving = false }
+        errorMessage = nil
         do {
             let payload = UpdateProfilePayload(
-                email: editEmail,
-                nomorHandphone: editHP,
-                nomorTelepon: editTelp,
-                alamat: editAlamat
+                email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                nomorHandphone: nomorHP.trimmingCharacters(in: .whitespacesAndNewlines),
+                nomorTelepon: nomorTelepon.trimmingCharacters(in: .whitespacesAndNewlines),
+                alamat: alamat.trimmingCharacters(in: .whitespacesAndNewlines)
             )
             let res = try await APIClient.shared.updateProfile(token: token, payload: payload)
             Haptics.success()
-            authStore.employee = res.data
-            showEditSheet = false
+            onSaved(res.data, res.message.isEmpty ? "Profil berhasil diperbarui." : res.message)
+            dismiss()
         } catch {
-            Haptics.warning()
+            Haptics.error()
             authStore.handleUnauthorizedIfNeeded(error)
-            saveError = error.localizedDescription
+            errorMessage = error.localizedDescription
         }
     }
 }

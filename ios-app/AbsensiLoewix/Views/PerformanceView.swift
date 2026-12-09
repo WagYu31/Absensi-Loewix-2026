@@ -3,289 +3,349 @@ import SwiftUI
 struct PerformanceView: View {
     @EnvironmentObject private var authStore: AuthStore
 
-    @State private var filterType: String = "monthly"
-    @State private var selectedMonth: Int = Calendar.current.component(.month, from: Date())
-    @State private var selectedYear: Int = max(2026, Calendar.current.component(.year, from: Date()))
-    @State private var leaderboardTab: LeaderboardTab = .performance
+    @State private var filterType: String = "monthly" // monthly | yearly
+    @State private var selectedMonth: Int
+    @State private var selectedYear: Int
+    @State private var boardTab: Int = 0 // 0=Top, 1=Semua, 2=Telat, 3=Cuti
     @State private var data: PerformanceData?
     @State private var isLoading = false
     @State private var errorMessage: String?
 
-    enum LeaderboardTab: String, CaseIterable, Identifiable {
-        case performance = "Peringkat"
-        case telat = "Terlambat"
-        case cuti = "Cuti"
-        var id: String { rawValue }
-    }
-
-    private let monthNames = [
-        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-        "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-    ]
-
-    private var currentYear: Int { max(2026, Calendar.current.component(.year, from: Date())) }
-    private var currentMonth: Int { Calendar.current.component(.month, from: Date()) }
-    private var canStepForward: Bool {
-        if filterType == "yearly" { return selectedYear < currentYear }
-        return selectedYear < currentYear || (selectedYear == currentYear && selectedMonth < currentMonth)
-    }
-    private var canStepBackward: Bool {
-        if filterType == "yearly" { return selectedYear > 2026 }
-        return selectedYear > 2026 || selectedMonth > 1
+    init() {
+        let cal = Calendar.current
+        let now = Date()
+        _selectedMonth = State(initialValue: cal.component(.month, from: now))
+        _selectedYear = State(initialValue: cal.component(.year, from: now))
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 20) {
-                filterBar
+            VStack(spacing: 16) {
+                periodControls
+
+                if let errorMessage {
+                    InlineNotice(text: errorMessage, tone: .error)
+                }
 
                 if let data {
-                    if let me = data.myPerformance {
-                        myScoreCard(me, data: data)
+                    if let mine = data.myPerformance {
+                        myScoreHeroCard(mine, totalEmployees: data.totalEmployees, teamAvg: data.teamAvgScore)
                     }
-                    if !data.topPerformance.isEmpty {
-                        topChartCard(data)
-                    }
-                    leaderboardCard(data)
+
+                    boardSection(data)
                 } else if isLoading {
-                    ProgressView().controlSize(.large).padding(.top, 96)
-                } else if let errorMessage {
-                    Text(errorMessage).font(.subheadline).foregroundStyle(.secondary).padding(.top, 48)
+                    VStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: DS.radiusXL).fill(DS.surfaceMuted).frame(height: 170)
+                        RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 220)
+                    }
+                    .redacted(reason: .placeholder)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
+            .padding(.horizontal, DS.pagePadding)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
         }
         .background(DS.canvas.ignoresSafeArea())
         .navigationTitle("Kinerja Saya")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
-            Haptics.light()
-            await loadPerformance()
-        }
-        .task {
-            if data == nil { await loadPerformance() }
-        }
-        .onChange(of: filterType) { _ in Task { await loadPerformance() } }
-        .onChange(of: selectedMonth) { _ in Task { await loadPerformance() } }
-        .onChange(of: selectedYear) { _ in Task { await loadPerformance() } }
+        .refreshable { await loadPerformance() }
+        .task(id: "\(filterType)-\(selectedYear)-\(selectedMonth)") { await loadPerformance() }
     }
 
-    private var filterBar: some View {
+    private var periodControls: some View {
         VStack(spacing: 10) {
-            Picker("Mode", selection: $filterType) {
+            Picker("Periode", selection: $filterType) {
                 Text("Bulanan").tag("monthly")
                 Text("Tahunan").tag("yearly")
             }
             .pickerStyle(.segmented)
-            .onChange(of: filterType) { _ in Haptics.light() }
 
             HStack {
                 Button {
                     Haptics.light()
-                    stepPeriod(by: -1)
+                    stepPeriod(-1)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(canStepBackward ? .primary : .quaternary)
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundStyle(DS.cerulean)
                         .frame(width: 36, height: 36)
+                        .background(Circle().fill(DS.ceruleanTint))
                 }
-                .disabled(!canStepBackward)
+                .buttonStyle(.plain)
 
                 Spacer()
-                Text(filterType == "yearly" ? "Tahun \(String(selectedYear))" : "\(monthNames[selectedMonth - 1]) \(String(selectedYear))")
-                    .font(.system(size: 16, weight: .semibold))
+
+                Text(filterType == "monthly" ? "\(FormatHelper.monthName(selectedMonth)) \(String(selectedYear))" : "Tahun \(String(selectedYear))")
+                    .font(.system(size: 15.5, weight: .bold))
+                    .foregroundStyle(DS.ink)
+
                 Spacer()
 
                 Button {
                     Haptics.light()
-                    stepPeriod(by: 1)
+                    stepPeriod(1)
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(canStepForward ? .primary : .quaternary)
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundStyle(DS.cerulean)
                         .frame(width: 36, height: 36)
+                        .background(Circle().fill(DS.ceruleanTint))
                 }
-                .disabled(!canStepForward)
+                .buttonStyle(.plain)
             }
-            .cleanCard(padding: 4, radius: 14)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .loewixCard(padding: 6, radius: DS.radiusXL)
         }
     }
 
-    private func myScoreCard(_ me: EmployeePerformance, data: PerformanceData) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Peringkat #\(me.rank) dari \(data.totalEmployees)")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("Rata-rata tim \(String(format: "%.1f", data.teamAvgScore))")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+    private func myScoreHeroCard(_ me: EmployeePerformance, totalEmployees: Int, teamAvg: Double) -> some View {
+        let ratio = min(max(me.performanceScore / 100.0, 0), 1)
+        let ringColor: Color = me.performanceScore >= 85 ? DS.emerald : (me.performanceScore >= 65 ? DS.cerulean : DS.warning)
+        let diff = me.performanceScore - teamAvg
+
+        return VStack(spacing: 16) {
+            HStack(spacing: 18) {
+                ZStack {
+                    LoewixProgressRing(
+                        progress: ratio,
+                        color: ringColor,
+                        lineWidth: 10,
+                        size: 98
+                    )
+                    VStack(spacing: 1) {
+                        Text(String(format: "%.1f", me.performanceScore))
+                            .font(.system(size: 23, weight: .bold, design: .rounded))
+                            .foregroundStyle(DS.ink)
+                            .monospacedDigit()
+                        Text("Skor")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(DS.inkSecondary)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("PERINGKAT ANDA")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(0.9)
+                        .foregroundStyle(DS.cerulean)
+
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("#\(me.rank)")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .foregroundStyle(DS.ink)
+                            .monospacedDigit()
+                        Text("dari \(totalEmployees) orang")
+                            .font(.system(size: 13))
+                            .foregroundStyle(DS.inkSecondary)
+                    }
+
+                    HStack(spacing: 5) {
+                        Image(systemName: diff >= 0 ? "arrow.up.right" : "arrow.down.right")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text(String(format: "Rata-rata tim %.1f", teamAvg))
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(diff >= 0 ? DS.emerald : DS.warning)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(diff >= 0 ? DS.emeraldTint : DS.warningTint))
+                }
+
+                Spacer(minLength: 0)
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(String(format: "%.1f", me.performanceScore))
-                    .font(.system(size: 40, weight: .bold).monospacedDigit())
-                    .tracking(-1.0)
-                Text("poin")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-
-            Divider().overlay(DS.hairline)
+            Divider().overlay(DS.border)
 
             HStack(spacing: 0) {
-                miniStat("\(me.hadirCount)", "Hadir")
-                Rectangle().fill(DS.hairline).frame(width: 0.7, height: 32)
-                miniStat("\(me.totalJamKerja)j", "Kerja")
-                Rectangle().fill(DS.hairline).frame(width: 0.7, height: 32)
-                miniStat("\(me.totalOvertime)j", "Lembur")
-                Rectangle().fill(DS.hairline).frame(width: 0.7, height: 32)
-                miniStat("\(me.totalTelatMenit)m", "Telat")
+                miniStat(value: "\(me.hadirCount)", label: "Hadir", accent: DS.emerald)
+                Rectangle().fill(DS.border).frame(width: 0.75, height: 28)
+                miniStat(value: "\(me.totalJamKerja)j", label: "Jam Kerja", accent: DS.cerulean)
+                Rectangle().fill(DS.border).frame(width: 0.75, height: 28)
+                miniStat(
+                    value: "\(me.totalTelatMenit)m",
+                    label: "Telat",
+                    accent: me.totalTelatMenit > 0 ? DS.warning : DS.inkSecondary
+                )
+                Rectangle().fill(DS.border).frame(width: 0.75, height: 28)
+                miniStat(value: "\(me.totalCutiDays)hr", label: "Cuti", accent: DS.ink)
             }
         }
-        .cleanCard(padding: 18)
+        .padding(18)
+        .background(
+            ZStack {
+                DS.surface
+                OpticalRingsPattern(color: DS.cerulean, lineOpacity: 0.06, centerOffset: UnitPoint(x: 0.94, y: 0.14))
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
+                .strokeBorder(DS.border, lineWidth: 0.75)
+        )
     }
 
-    private func miniStat(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 3) {
+    private func miniStat(value: String, label: String, accent: Color) -> some View {
+        VStack(spacing: 2) {
             Text(value)
-                .font(.subheadline.weight(.bold).monospacedDigit())
+                .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                .foregroundStyle(accent)
+                .monospacedDigit()
             Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11))
+                .foregroundStyle(DS.inkSecondary)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func topChartCard(_ data: PerformanceData) -> some View {
-        let maxScore = max(data.topPerformance.first?.performanceScore ?? 1, 1)
-
-        return VStack(alignment: .leading, spacing: 10) {
-            CleanSectionHeader(title: "Top 5 Kinerja", trailing: data.periodeLabel)
-
-            VStack(spacing: 12) {
-                ForEach(data.topPerformance) { emp in
-                    let ratio = max(0.04, emp.performanceScore / maxScore)
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            Text("\(emp.rank). \(emp.nama)")
-                                .font(.caption.weight(emp.isMe ? .bold : .medium))
-                                .lineLimit(1)
-                            if emp.isMe {
-                                Text("(Anda)")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(DS.accent)
-                            }
-                            Spacer()
-                            Text(String(format: "%.1f", emp.performanceScore))
-                                .font(.caption.weight(.semibold).monospacedDigit())
-                        }
-
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(DS.surfaceMuted).frame(height: 6)
-                                Capsule()
-                                    .fill(emp.isMe ? DS.accent : DS.ink)
-                                    .frame(width: geo.size.width * ratio, height: 6)
-                            }
-                        }
-                        .frame(height: 6)
-                    }
-                }
-            }
-            .cleanCard(padding: 16)
-        }
-    }
-
-    private func leaderboardCard(_ data: PerformanceData) -> some View {
+    private func boardSection(_ data: PerformanceData) -> some View {
+        let tabs = ["Top 5", "Semua", "Terlambat", "Cuti"]
         let list: [EmployeePerformance] = {
-            switch leaderboardTab {
-            case .performance: return data.fullLeaderboard
-            case .telat: return data.topTelat
-            case .cuti: return data.topCuti
+            switch boardTab {
+            case 0: return data.topPerformance
+            case 1: return data.fullLeaderboard
+            case 2: return data.topTelat
+            default: return data.topCuti
             }
         }()
 
-        return VStack(alignment: .leading, spacing: 10) {
-            CleanSectionHeader(title: "Papan Peringkat", trailing: "\(list.count) karyawan")
-
-            Picker("Kategori", selection: $leaderboardTab) {
-                ForEach(LeaderboardTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: leaderboardTab) { _ in Haptics.light() }
-
-            VStack(spacing: 0) {
-                ForEach(Array(list.enumerated()), id: \.element.id) { idx, emp in
-                    HStack(spacing: 12) {
-                        Text("\(emp.rank)")
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(emp.rank <= 3 ? .primary : .secondary)
-                            .frame(width: 24, alignment: .leading)
-
-                        EmployeeAvatar(photoURL: emp.photoURL, initials: emp.initials, size: 36)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 5) {
-                                Text(emp.nama)
-                                    .font(.subheadline.weight(emp.isMe ? .bold : .medium))
-                                    .lineLimit(1)
-                                if emp.isMe {
-                                    Text("Anda")
-                                        .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(DS.accent)
-                                }
-                            }
-                            Text("\(emp.totalJamKerja)j kerja · \(emp.totalOvertime)j lembur")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(tabs.enumerated()), id: \.offset) { idx, title in
+                        let active = boardTab == idx
+                        Button {
+                            Haptics.light()
+                            boardTab = idx
+                        } label: {
+                            Text(title)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(active ? .white : DS.inkSecondary)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(active ? DS.cerulean : DS.surface))
+                                .overlay(Capsule().strokeBorder(active ? Color.clear : DS.border, lineWidth: 0.75))
                         }
-
-                        Spacer(minLength: 4)
-
-                        switch leaderboardTab {
-                        case .performance:
-                            Text(String(format: "%.1f", emp.performanceScore))
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                        case .telat:
-                            Text("\(emp.totalTelatMenit) m")
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(emp.totalTelatMenit > 0 ? DS.danger : DS.positive)
-                        case .cuti:
-                            Text("\(emp.totalCutiDays) hr")
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                        }
-                    }
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 11)
-                    .background(emp.isMe ? DS.accent.opacity(0.06) : Color.clear)
-
-                    if idx < list.count - 1 {
-                        Divider().overlay(DS.hairline).padding(.leading, 51)
+                        .buttonStyle(.plain)
                     }
                 }
             }
-            .cleanCard(padding: 0)
+
+            if list.isEmpty {
+                EmptyStateView(
+                    icon: "chart.bar",
+                    title: "Belum Ada Data",
+                    message: "Belum ada catatan kinerja pada kategori ini."
+                )
+            } else {
+                VStack(spacing: 9) {
+                    ForEach(list) { emp in
+                        leaderboardRow(emp)
+                    }
+                }
+            }
         }
     }
 
-    private func stepPeriod(by delta: Int) {
+    private func leaderboardRow(_ emp: EmployeePerformance) -> some View {
+        let scoreRatio = min(max(emp.performanceScore / 100.0, 0), 1)
+        let badgeColor: Color = emp.rank == 1 ? DS.warning : (emp.rank <= 3 ? DS.cerulean : DS.inkSecondary)
+
+        return HStack(spacing: 12) {
+            Text("#\(emp.rank)")
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(badgeColor)
+                .monospacedDigit()
+                .frame(width: 30, alignment: .leading)
+
+            EmployeeAvatar(
+                photoURL: emp.photoURL,
+                initials: emp.initials,
+                size: 40,
+                liveRingColor: emp.isMe ? DS.cerulean : nil
+            )
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(emp.nama)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(DS.ink)
+                        .lineLimit(1)
+                    if emp.isMe {
+                        Text("Saya")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(DS.cerulean)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(DS.ceruleanTint))
+                    }
+                }
+
+                if boardTab == 2 {
+                    Text("\(emp.totalTelatMenit) menit terlambat · \(emp.hadirCount) hari hadir")
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.warning)
+                } else if boardTab == 3 {
+                    Text("\(emp.totalCutiDays) hari cuti · \(emp.hadirCount) hari hadir")
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.inkSecondary)
+                } else {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(DS.surfaceMuted).frame(height: 5)
+                            Capsule()
+                                .fill(emp.performanceScore >= 85 ? DS.emerald : DS.cerulean)
+                                .frame(width: max(0, geo.size.width * scoreRatio), height: 5)
+                        }
+                    }
+                    .frame(height: 5)
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            VStack(alignment: .trailing, spacing: 1) {
+                if boardTab == 2 {
+                    Text("\(emp.totalTelatMenit)m")
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(DS.warning)
+                        .monospacedDigit()
+                } else if boardTab == 3 {
+                    Text("\(emp.totalCutiDays) hr")
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(DS.ink)
+                        .monospacedDigit()
+                } else {
+                    Text(String(format: "%.1f", emp.performanceScore))
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(DS.ink)
+                        .monospacedDigit()
+                    Text("\(emp.hadirCount) hr")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(DS.inkTertiary)
+                }
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                .fill(emp.isMe ? DS.ceruleanTint.opacity(0.6) : DS.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                .strokeBorder(emp.isMe ? DS.cerulean.opacity(0.45) : DS.border, lineWidth: emp.isMe ? 1.1 : 0.75)
+        )
+    }
+
+    private func stepPeriod(_ delta: Int) {
         if filterType == "yearly" {
-            let next = selectedYear + delta
-            if next >= 2026 && next <= currentYear { selectedYear = next }
+            selectedYear += delta
             return
         }
         var m = selectedMonth + delta
         var y = selectedYear
         if m < 1 { m = 12; y -= 1 }
-        else if m > 12 { m = 1; y += 1 }
-        if y < 2026 { return }
-        if y > currentYear || (y == currentYear && m > currentMonth) { return }
+        if m > 12 { m = 1; y += 1 }
         selectedMonth = m
         selectedYear = y
     }
@@ -293,6 +353,7 @@ struct PerformanceView: View {
     private func loadPerformance() async {
         guard let token = authStore.token else { return }
         isLoading = true
+        defer { isLoading = false }
         errorMessage = nil
         do {
             data = try await APIClient.shared.fetchPerformance(
@@ -305,6 +366,5 @@ struct PerformanceView: View {
             authStore.handleUnauthorizedIfNeeded(error)
             errorMessage = error.localizedDescription
         }
-        isLoading = false
     }
 }
