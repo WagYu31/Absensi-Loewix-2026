@@ -372,12 +372,16 @@ struct AttendanceView: View {
                     AsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let image):
-                            image.resizable().scaledToFill()
+                            image
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 54, height: 54, alignment: .top)
+                                .clipped()
                         default:
                             DS.surfaceMuted
                         }
                     }
-                    .frame(width: 52, height: 52)
+                    .frame(width: 54, height: 54)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 13, style: .continuous)

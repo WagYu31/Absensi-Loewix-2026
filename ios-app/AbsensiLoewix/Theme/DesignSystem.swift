@@ -67,7 +67,7 @@ extension Color {
 enum DS {
     // Canvas & Surfaces
     static let canvas = Color.adaptive(
-        light: UIColor(red: 0.957, green: 0.965, blue: 0.980, alpha: 1.0), // #F4F6FA Alabaster
+        light: UIColor(red: 0.925, green: 0.937, blue: 0.965, alpha: 1.0), // #ECEFF6 Crisp Porcelain
         dark: UIColor(red: 0.035, green: 0.043, blue: 0.063, alpha: 1.0)   // #090B10 Deep Obsidian
     )
 
@@ -77,17 +77,17 @@ enum DS {
     )
 
     static let surfaceMuted = Color.adaptive(
-        light: UIColor(red: 0.941, green: 0.953, blue: 0.976, alpha: 1.0), // #F0F3F9 Inset Mist
+        light: UIColor(red: 0.949, green: 0.961, blue: 0.984, alpha: 1.0), // #F2F5FB Soft Inset
         dark: UIColor(red: 0.106, green: 0.129, blue: 0.180, alpha: 1.0)   // #1B212E Recessed Graphite
     )
 
     static let hairline = Color.adaptive(
-        light: UIColor(white: 0.0, alpha: 0.06),
+        light: UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 0.075),
         dark: UIColor(white: 1.0, alpha: 0.09)
     )
 
     static let hairlineStrong = Color.adaptive(
-        light: UIColor(white: 0.0, alpha: 0.10),
+        light: UIColor(red: 0.059, green: 0.090, blue: 0.165, alpha: 0.13),
         dark: UIColor(white: 1.0, alpha: 0.16)
     )
 
@@ -222,10 +222,10 @@ struct BentoCardModifier: ViewModifier {
                     .strokeBorder(DS.hairline, lineWidth: 0.9)
             )
             .shadow(
-                color: scheme == .dark ? Color.black.opacity(0.28) : Color(hex: 0x0F172A, alpha: 0.055),
-                radius: scheme == .dark ? 16 : 18,
+                color: scheme == .dark ? Color.black.opacity(0.28) : Color(hex: 0x0F172A, alpha: 0.075),
+                radius: scheme == .dark ? 16 : 16,
                 x: 0,
-                y: scheme == .dark ? 8 : 10
+                y: scheme == .dark ? 8 : 7
             )
     }
 }

@@ -203,6 +203,7 @@ struct DashboardView: View {
                     punch: data.today.pulang
                 )
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .bentoCard(padding: 18)
     }
@@ -244,7 +245,7 @@ struct DashboardView: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .insetCard(padding: 13)
     }
 
@@ -483,6 +484,7 @@ struct DashboardView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
