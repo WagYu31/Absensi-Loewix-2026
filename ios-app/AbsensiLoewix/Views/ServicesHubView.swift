@@ -55,6 +55,24 @@ struct ServicesHubView: View {
                             ) {
                                 AnnouncementsView()
                             }
+
+                            bentoTile(
+                                title: "Kalender Kerja",
+                                subtitle: "Hari libur, acara kantor & ulang tahun tim",
+                                icon: "calendar",
+                                accent: DS.coral
+                            ) {
+                                CalendarWorkView()
+                            }
+
+                            bentoTile(
+                                title: "Kinerja Saya",
+                                subtitle: "Skor kinerja, grafik jam kerja & peringkat",
+                                icon: "chart.line.uptrend.xyaxis",
+                                accent: DS.sky
+                            ) {
+                                PerformanceView()
+                            }
                         }
 
                         // Secondary Executive Info Card

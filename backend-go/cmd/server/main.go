@@ -97,6 +97,10 @@ func main() {
 	mux.HandleFunc("POST /api/v1/cashbon", jwtMgr.RequireAuth(phase2Handler.CreateCashbon, onUnauth))
 	mux.HandleFunc("GET /api/v1/announcements", jwtMgr.RequireAuth(phase2Handler.GetAnnouncements, onUnauth))
 
+	// Kalender Kerja & Kinerja Saya
+	mux.HandleFunc("GET /api/v1/calendar", jwtMgr.RequireAuth(phase2Handler.GetWorkCalendar, onUnauth))
+	mux.HandleFunc("GET /api/v1/performance", jwtMgr.RequireAuth(phase2Handler.GetPerformance, onUnauth))
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           handlers.WithMiddleware(mux),

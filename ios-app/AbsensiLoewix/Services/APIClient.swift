@@ -287,4 +287,33 @@ final class APIClient {
         let (data, _): (AnnouncementsData, String) = try await perform(req)
         return data.items
     }
+
+    func fetchCalendar(token: String, month: Int, year: Int) async throws -> CalendarData {
+        let url = try makeURL(
+            path: "/calendar",
+            queryItems: [
+                URLQueryItem(name: "bulan", value: String(month)),
+                URLQueryItem(name: "tahun", value: String(year))
+            ]
+        )
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (CalendarData, String) = try await perform(req)
+        return data
+    }
+
+    func fetchPerformance(token: String, type: String, month: Int, year: Int) async throws -> PerformanceData {
+        let url = try makeURL(
+            path: "/performance",
+            queryItems: [
+                URLQueryItem(name: "type", value: type),
+                URLQueryItem(name: "bulan", value: String(month)),
+                URLQueryItem(name: "tahun", value: String(year))
+            ]
+        )
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (PerformanceData, String) = try await perform(req)
+        return data
+    }
 }

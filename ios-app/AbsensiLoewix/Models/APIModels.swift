@@ -447,3 +447,135 @@ struct AnnouncementsData: Decodable {
 struct SimpleStatusData: Decodable {
     let status: String
 }
+
+// MARK: - Kalender Kerja & Kinerja Models
+
+struct CalendarEvent: Decodable, Identifiable {
+    let id: String
+    let date: String
+    let dateID: String
+    let dayName: String
+    let dayNumber: Int
+    let title: String
+    let category: String // libur, acara, ultah
+    let label: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, date, title, category, label
+        case dateID = "date_id"
+        case dayName = "day_name"
+        case dayNumber = "day_number"
+    }
+}
+
+struct BirthdayPerson: Decodable, Identifiable {
+    var id: String { nip }
+    let nip: String
+    let nama: String
+    let jabatan: String
+    let photoURL: String
+    let umur: Int
+
+    enum CodingKeys: String, CodingKey {
+        case nip, nama, jabatan, umur
+        case photoURL = "photo_url"
+    }
+
+    var initials: String {
+        let parts = nama.split(separator: " ").map(String.init)
+        let first = parts.first?.prefix(1) ?? "?"
+        let second = parts.count > 1 ? parts[1].prefix(1) : ""
+        return "\(first)\(second)".uppercased()
+    }
+}
+
+struct CalendarData: Decodable {
+    let bulan: Int
+    let tahun: Int
+    let periodeLabel: String
+    let todayYMD: String
+    let totalLibur: Int
+    let totalAcara: Int
+    let totalUltah: Int
+    let todayBirthdays: [BirthdayPerson]
+    let events: [CalendarEvent]
+
+    enum CodingKeys: String, CodingKey {
+        case bulan, tahun, events
+        case periodeLabel = "periode_label"
+        case todayYMD = "today_ymd"
+        case totalLibur = "total_libur"
+        case totalAcara = "total_acara"
+        case totalUltah = "total_ultah"
+        case todayBirthdays = "today_birthdays"
+    }
+}
+
+struct EmployeePerformance: Decodable, Identifiable {
+    var id: String { "\(rank)-\(nip)" }
+    let rank: Int
+    let nip: String
+    let nik: String
+    let nama: String
+    let jabatan: String
+    let photoURL: String
+    let isMe: Bool
+    let hadirCount: Int
+    let totalJamKerja: Int
+    let totalOvertime: Int
+    let totalTelatMenit: Int
+    let totalTidakAbsen: Int
+    let totalCutiDays: Int
+    let performanceScore: Double
+
+    enum CodingKeys: String, CodingKey {
+        case rank, nip, nik, nama, jabatan
+        case photoURL = "photo_url"
+        case isMe = "is_me"
+        case hadirCount = "hadir_count"
+        case totalJamKerja = "total_jam_kerja"
+        case totalOvertime = "total_overtime"
+        case totalTelatMenit = "total_telat_menit"
+        case totalTidakAbsen = "total_tidak_absen"
+        case totalCutiDays = "total_cuti_days"
+        case performanceScore = "performance_score"
+    }
+
+    var initials: String {
+        let parts = nama.split(separator: " ").map(String.init)
+        let first = parts.first?.prefix(1) ?? "?"
+        let second = parts.count > 1 ? parts[1].prefix(1) : ""
+        return "\(first)\(second)".uppercased()
+    }
+
+    var firstName: String {
+        nama.split(separator: " ").first.map(String.init) ?? nama
+    }
+}
+
+struct PerformanceData: Decodable {
+    let filterType: String
+    let bulan: Int
+    let tahun: Int
+    let periodeLabel: String
+    let totalEmployees: Int
+    let teamAvgScore: Double
+    let myPerformance: EmployeePerformance?
+    let topPerformance: [EmployeePerformance]
+    let topTelat: [EmployeePerformance]
+    let topCuti: [EmployeePerformance]
+    let fullLeaderboard: [EmployeePerformance]
+
+    enum CodingKeys: String, CodingKey {
+        case bulan, tahun
+        case filterType = "filter_type"
+        case periodeLabel = "periode_label"
+        case totalEmployees = "total_employees"
+        case teamAvgScore = "team_avg_score"
+        case myPerformance = "my_performance"
+        case topPerformance = "top_performance"
+        case topTelat = "top_telat"
+        case topCuti = "top_cuti"
+        case fullLeaderboard = "full_leaderboard"
+    }
+}

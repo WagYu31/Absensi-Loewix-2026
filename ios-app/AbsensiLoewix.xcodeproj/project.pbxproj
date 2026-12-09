@@ -29,6 +29,8 @@
 		B10000210000000000000001 /* CashbonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000210000000000000001 /* CashbonView.swift */; };
 		B10000220000000000000001 /* AnnouncementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000220000000000000001 /* AnnouncementsView.swift */; };
 		B10000230000000000000001 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000230000000000000001 /* DesignSystem.swift */; };
+		B10000240000000000000001 /* CalendarWorkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000240000000000000001 /* CalendarWorkView.swift */; };
+		B10000250000000000000001 /* PerformanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000250000000000000001 /* PerformanceView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -56,6 +58,8 @@
 		A10000210000000000000001 /* CashbonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashbonView.swift; sourceTree = "<group>"; };
 		A10000220000000000000001 /* AnnouncementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnouncementsView.swift; sourceTree = "<group>"; };
 		A10000230000000000000001 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		A10000240000000000000001 /* CalendarWorkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarWorkView.swift; sourceTree = "<group>"; };
+		A10000250000000000000001 /* PerformanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -159,6 +163,8 @@
 				A10000200000000000000001 /* LeaveView.swift */,
 				A10000210000000000000001 /* CashbonView.swift */,
 				A10000220000000000000001 /* AnnouncementsView.swift */,
+				A10000240000000000000001 /* CalendarWorkView.swift */,
+				A10000250000000000000001 /* PerformanceView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -254,6 +260,8 @@
 				B10000210000000000000001 /* CashbonView.swift in Sources */,
 				B10000220000000000000001 /* AnnouncementsView.swift in Sources */,
 				B10000230000000000000001 /* DesignSystem.swift in Sources */,
+				B10000240000000000000001 /* CalendarWorkView.swift in Sources */,
+				B10000250000000000000001 /* PerformanceView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
