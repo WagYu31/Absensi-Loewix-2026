@@ -320,20 +320,79 @@ $tunjangan_masa_kerja_dash = $dataTMK['tunjangan_masa_kerja'] ?? 0; // Default k
 // $tunjangan_masa_kerja_dash = 0; 
 
 if ($employee_dash) {
-    $query_rincian_gaji_dash = "SELECT gaji FROM rincian_gaji 
+    $query_rincian_gaji_dash = "SELECT gaji, tunjangan_jabatan FROM rincian_gaji 
                                 WHERE nip = '$nip' AND MONTH(tanggal) = '$current_month_dash' AND YEAR(tanggal) = '$current_year_dash'";
     $result_rincian_gaji_dash = $conn->query($query_rincian_gaji_dash);
     $emp_gaji_dash = $result_rincian_gaji_dash ? $result_rincian_gaji_dash->fetch_assoc() : null;
 
     $gajiIt_dash = ($emp_gaji_dash && isset($emp_gaji_dash['gaji']) && $emp_gaji_dash['gaji'] != 0) ? (float)$emp_gaji_dash['gaji'] : (float)($employee_dash['gaji_pokok'] ?? 0);
     $gaji1_dash = ($employee_dash['jenis_gaji'] == 'mingguan') ? (float)($employee_dash['gaji_1'] ?? 0) : 0;
+    // Samakan dengan slip gaji: tunjangan jabatan diambil dari rincian_gaji periode ini
+    $tunJabatan_dash = ($emp_gaji_dash && !empty($emp_gaji_dash['tunjangan_jabatan'])) ? (float)$emp_gaji_dash['tunjangan_jabatan'] : 0;
+
+    // --- Denda Cuti (logika sama persis dengan riwayat-gaji.php / slip-gaji.php) ---
+    $denda_cuti_dash = 0;
+    $prev_dt_dash = (new DateTime("$current_year_dash-$current_month_dash-01"))->modify('-1 month');
+    $bln_prev_dash = $prev_dt_dash->format('m');
+    $thn_prev_dash = $prev_dt_dash->format('Y');
+    $end_prev_dash = $prev_dt_dash->format('Y-m-t');
+    $start_year_dash = "$thn_prev_dash-01-01";
+    $start_prev_dash = "$thn_prev_dash-$bln_prev_dash-01";
+
+    $libur_dash = [];
+    $st_lib = $conn->prepare("SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND (YEAR(tanggal_merah) = ? OR YEAR(tanggal_merah) = ?) AND deleted_at IS NULL");
+    $st_lib->bind_param("ss", $current_year_dash, $thn_prev_dash);
+    $st_lib->execute();
+    $rs_lib = $st_lib->get_result();
+    while ($rl = $rs_lib->fetch_assoc()) $libur_dash[$rl['tanggal_merah']] = true;
+    $st_lib->close();
+
+    $hari_kerja_cuti_dash = function ($a, $b) use ($libur_dash) {
+        if (empty($a) || empty($b) || $a > $b) return 0;
+        $n = 0;
+        $e = (new DateTime($b))->modify('+1 day');
+        foreach (new DatePeriod(new DateTime($a), new DateInterval('P1D'), $e) as $d) {
+            if ($d->format('N') != 7 && !isset($libur_dash[$d->format('Y-m-d')])) $n++;
+        }
+        return $n;
+    };
+
+    $jatah_dash = 0;
+    $st_j = $conn->prepare("SELECT jumlah FROM jatah_cuti_tahunan WHERE tahun = ? LIMIT 1");
+    $st_j->bind_param("s", $thn_prev_dash);
+    $st_j->execute();
+    if ($rj = $st_j->get_result()->fetch_assoc()) $jatah_dash = (int)$rj['jumlah'];
+    $st_j->close();
+    $tgl_masuk_dash = $employee_dash['tanggal_masuk'] ?? '';
+    if (empty($tgl_masuk_dash) || $tgl_masuk_dash == '0000-00-00' || (new DateTime($tgl_masuk_dash))->modify('+6 months') > new DateTime($end_prev_dash)) {
+        $jatah_dash = 0;
+    }
+
+    $cuti_ytd_dash = 0;
+    $cuti_bln_dash = 0;
+    $st_c = $conn->prepare("SELECT tgl_mulai, tgl_selesai FROM cuti WHERE nip = ? AND verif = 'Disetujui' AND potong_gaji = 1 AND deleted_at IS NULL AND tgl_selesai >= ? AND tgl_mulai <= ?");
+    $st_c->bind_param("sss", $nip, $start_year_dash, $end_prev_dash);
+    $st_c->execute();
+    $rs_c = $st_c->get_result();
+    while ($rc = $rs_c->fetch_assoc()) {
+        $cuti_ytd_dash += $hari_kerja_cuti_dash(max($rc['tgl_mulai'], $start_year_dash), min($rc['tgl_selesai'], $end_prev_dash));
+        $cuti_bln_dash += $hari_kerja_cuti_dash(max($rc['tgl_mulai'], $start_prev_dash), min($rc['tgl_selesai'], $end_prev_dash));
+    }
+    $st_c->close();
+
+    $sisa_sebelum_dash = $jatah_dash - ($cuti_ytd_dash - $cuti_bln_dash);
+    $hari_denda_cuti_dash = ($sisa_sebelum_dash < $cuti_bln_dash) ? $cuti_bln_dash - max(0, $sisa_sebelum_dash) : 0;
+    if ($hari_denda_cuti_dash > 0) {
+        $denda_cuti_dash = ($gajiIt_dash + $tunJabatan_dash + $tunjangan_masa_kerja_dash) / 26 * $hari_denda_cuti_dash;
+    }
 
     $totalGaji_dash = $gajiIt_dash +
-        ($employee_dash['tunjangan'] ?? 0) +
+        $tunJabatan_dash +
         ($tunjangan_masa_kerja_dash) + // Pastikan ini numerik
         ($employee_dash['total_tunjangan_lainnya_ganti'] ?? 0) +
         ($employee_dash['total_tunjangan_lainnya_bonus'] ?? 0) -
         ($employee_dash['total_denda'] ?? 0) -
+        $denda_cuti_dash -
         ($employee_dash['total_cashbon'] ?? 0);
 
     $gajiBersihFinal_dash = $totalGaji_dash - $gaji1_dash;
