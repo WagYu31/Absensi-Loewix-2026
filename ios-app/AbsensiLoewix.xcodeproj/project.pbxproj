@@ -28,6 +28,7 @@
 		B10000200000000000000001 /* LeaveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000200000000000000001 /* LeaveView.swift */; };
 		B10000210000000000000001 /* CashbonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000210000000000000001 /* CashbonView.swift */; };
 		B10000220000000000000001 /* AnnouncementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000220000000000000001 /* AnnouncementsView.swift */; };
+		B10000230000000000000001 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000230000000000000001 /* DesignSystem.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -54,6 +55,7 @@
 		A10000200000000000000001 /* LeaveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveView.swift; sourceTree = "<group>"; };
 		A10000210000000000000001 /* CashbonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashbonView.swift; sourceTree = "<group>"; };
 		A10000220000000000000001 /* AnnouncementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnouncementsView.swift; sourceTree = "<group>"; };
+		A10000230000000000000001 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,6 +83,7 @@
 				C10000040000000000000001 /* App */,
 				C10000050000000000000001 /* Models */,
 				C10000060000000000000001 /* Services */,
+				C10000090000000000000001 /* Theme */,
 				C10000070000000000000001 /* Components */,
 				C10000080000000000000001 /* Views */,
 				A10000160000000000000001 /* Assets.xcassets */,
@@ -123,6 +126,14 @@
 				A10000070000000000000001 /* LocationManager.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		C10000090000000000000001 /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				A10000230000000000000001 /* DesignSystem.swift */,
+			);
+			path = Theme;
 			sourceTree = "<group>";
 		};
 		C10000070000000000000001 /* Components */ = {
@@ -242,6 +253,7 @@
 				B10000200000000000000001 /* LeaveView.swift in Sources */,
 				B10000210000000000000001 /* CashbonView.swift in Sources */,
 				B10000220000000000000001 /* AnnouncementsView.swift in Sources */,
+				B10000230000000000000001 /* DesignSystem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

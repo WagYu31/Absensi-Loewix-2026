@@ -20,50 +20,54 @@ struct PayslipView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                filterBar
+        ZStack {
+            AtmosphericBackground(tint: DS.emerald)
 
-                if let slip {
-                    heroCard(slip)
-                    sectionCard(
-                        title: "Pendapatan",
-                        icon: "arrow.down.circle.fill",
-                        tint: .green,
-                        items: slip.pendapatan,
-                        subtotalLabel: "Total Pendapatan",
-                        subtotalValue: slip.subtotalPendapatanFormatted,
-                        isDeduction: false
-                    )
-                    sectionCard(
-                        title: "Potongan",
-                        icon: "arrow.up.circle.fill",
-                        tint: .red,
-                        items: slip.potongan,
-                        subtotalLabel: "Total Potongan",
-                        subtotalValue: slip.subtotalPotonganFormatted,
-                        isDeduction: true
-                    )
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    filterPillBar
 
-                    if slip.infoCuti.hariKenaDenda > 0 {
-                        leavePenaltyNotice(slip.infoCuti)
+                    if let slip {
+                        statementHeroCard(slip)
+                        ledgerCard(
+                            title: "Pendapatan",
+                            icon: "arrow.down.left.circle.fill",
+                            tint: DS.emerald,
+                            items: slip.pendapatan,
+                            subtotalLabel: "Total Pendapatan",
+                            subtotalValue: slip.subtotalPendapatanFormatted,
+                            isDeduction: false
+                        )
+                        ledgerCard(
+                            title: "Potongan",
+                            icon: "arrow.up.right.circle.fill",
+                            tint: DS.coral,
+                            items: slip.potongan,
+                            subtotalLabel: "Total Potongan",
+                            subtotalValue: slip.subtotalPotonganFormatted,
+                            isDeduction: true
+                        )
+
+                        if slip.infoCuti.hariKenaDenda > 0 {
+                            leavePenaltyNotice(slip.infoCuti)
+                        }
+
+                        bankTransferCard(slip)
+                    } else if isLoading {
+                        ProgressView("Memuat slip gaji...")
+                            .padding(.top, 72)
+                    } else if let errorMessage {
+                        Text(errorMessage)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 48)
                     }
-
-                    bankInfoCard(slip)
-                } else if isLoading {
-                    ProgressView("Memuat slip gaji...")
-                        .padding(.top, 64)
-                } else if let errorMessage {
-                    Text(errorMessage)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 48)
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
         }
-        .background(Color(.systemGroupedBackground))
         .navigationTitle("Slip Gaji")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -71,11 +75,13 @@ struct PayslipView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: buildShareSummary(slip)) {
                         Image(systemName: "square.and.arrow.up")
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
             }
         }
         .refreshable {
+            Haptics.light()
             await loadSlip()
         }
         .task {
@@ -91,17 +97,25 @@ struct PayslipView: View {
         }
     }
 
-    private var filterBar: some View {
+    private var filterPillBar: some View {
         HStack(spacing: 10) {
-            Picker("Bulan", selection: $selectedMonth) {
-                ForEach(1...12, id: \.self) { m in
-                    Text(monthNames[m - 1]).tag(m)
+            HStack(spacing: 8) {
+                Image(systemName: "calendar")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(DS.emerald)
+                Picker("Bulan", selection: $selectedMonth) {
+                    ForEach(1...12, id: \.self) { m in
+                        Text(monthNames[m - 1]).tag(m)
+                    }
                 }
+                .pickerStyle(.menu)
+                .tint(.primary)
             }
-            .pickerStyle(.menu)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(DS.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.8))
 
             Picker("Tahun", selection: $selectedYear) {
                 ForEach(availableYears, id: \.self) { y in
@@ -109,76 +123,94 @@ struct PayslipView: View {
                 }
             }
             .pickerStyle(.menu)
-            .frame(width: 110)
-            .padding(.vertical, 6)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tint(.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(DS.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.8))
         }
     }
 
-    private func heroCard(_ slip: PayslipData) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("GRAVITTI TECHNOLOGY")
+    private func statementHeroCard(_ slip: PayslipData) -> some View {
+        ZStack(alignment: .topTrailing) {
+            Circle()
+                .fill(DS.mintGlow.opacity(0.18))
+                .frame(width: 180, height: 180)
+                .blur(radius: 40)
+                .offset(x: 40, y: -50)
+
+            VStack(alignment: .leading, spacing: 15) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("GRAVITTI TECHNOLOGY")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.0)
+                            .foregroundStyle(DS.mintGlow)
+                        Text("Slip Gaji \(slip.periodeLabel)")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer()
+                    Text("NIK \(slip.nik)")
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white.opacity(0.75))
-                    Text("Slip Gaji \(slip.periodeLabel)")
-                        .font(.headline.weight(.bold))
                         .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.white.opacity(0.12), in: Capsule())
                 }
-                Spacer()
-                Text("NIK \(slip.nik)")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.white.opacity(0.16), in: Capsule())
-            }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("TOTAL GAJI BERSIH (TAKE HOME PAY)")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white.opacity(0.7))
-                Text(slip.gajiBersihFormatted)
-                    .font(.system(size: 32, weight: .heavy, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.white)
-            }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("TOTAL GAJI BERSIH")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(0.9)
+                        .foregroundStyle(.white.opacity(0.65))
+                    Text(slip.gajiBersihFormatted)
+                        .font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
+                        .tracking(-0.6)
+                        .foregroundStyle(.white)
+                }
 
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("KARYAWAN")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.65))
-                    Text(slip.nama)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("KARYAWAN")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .tracking(0.7)
+                            .foregroundStyle(.white.opacity(0.58))
+                        Text(slip.nama)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("TANGGAL BAYAR")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .tracking(0.7)
+                            .foregroundStyle(.white.opacity(0.58))
+                        Text(slip.tanggalBayar)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                    }
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("TANGGAL BAYAR")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.65))
-                    Text(slip.tanggalBayar)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
-            .padding(12)
-            .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(20)
         }
-        .padding(18)
         .background(
-            LinearGradient(
-                colors: [Color(red: 0.016, green: 0.251, blue: 0.165), Color(red: 0.024, green: 0.173, blue: 0.129)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous)
+                .fill(DS.walletEmeraldGradient)
         )
+        .clipShape(RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous)
+                .strokeBorder(DS.specularRim, lineWidth: 1)
+        )
+        .shadow(color: Color(hex: 0x05281F, alpha: 0.34), radius: 20, y: 10)
     }
 
-    private func sectionCard(
+    private func ledgerCard(
         title: String,
         icon: String,
         tint: Color,
@@ -187,76 +219,78 @@ struct PayslipView: View {
         subtotalValue: String,
         isDeduction: Bool
     ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: icon)
-                .font(.headline)
-                .foregroundStyle(tint)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                IconSquircle(systemName: icon, tint: tint, size: 34)
+                Text(title)
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                Spacer()
+            }
 
             if items.isEmpty {
                 Text(isDeduction ? "Tidak ada potongan pada periode ini." : "Belum ada rincian.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 4)
             } else {
-                ForEach(items) { item in
-                    HStack {
-                        Text(item.deskripsi)
-                            .font(.subheadline)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Text((isDeduction ? "- " : "") + item.jumlahFormatted)
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(isDeduction ? .red : .primary)
+                VStack(spacing: 10) {
+                    ForEach(items) { item in
+                        HStack {
+                            Text(item.deskripsi)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text((isDeduction ? "- " : "") + item.jumlahFormatted)
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(isDeduction ? DS.coral : .primary)
+                        }
                     }
                 }
             }
 
-            Divider()
+            Divider().overlay(DS.hairlineStrong)
 
             HStack {
                 Text(subtotalLabel)
                     .font(.subheadline.weight(.bold))
                 Spacer()
                 Text(subtotalValue)
-                    .font(.subheadline.weight(.heavy).monospacedDigit())
+                    .font(.system(.subheadline, design: .rounded).weight(.heavy).monospacedDigit())
                     .foregroundStyle(tint)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .bentoCard(padding: 18)
     }
 
     private func leavePenaltyNotice(_ info: PayslipLeaveMeta) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "info.circle.fill")
-                .foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .top, spacing: 12) {
+            IconSquircle(systemName: "info.circle.fill", tint: DS.amber, size: 36)
+            VStack(alignment: .leading, spacing: 4) {
                 Text("Rincian Denda Cuti")
-                    .font(.caption.weight(.bold))
+                    .font(.subheadline.weight(.bold))
                 Text("Jatah cuti tahunan \(info.jatah) hari, terpakai YTD \(info.terpakaiYTD) hari (cuti bulan lalu \(info.terpakaiBulanLalu) hari → \(info.hariKenaDenda) hari melebihi jatah). Rumus: (Gaji Pokok + Tunjangan) ÷ 26 × \(info.hariKenaDenda) hari.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineSpacing(3)
             }
         }
-        .padding(14)
-        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .bentoCard(padding: 15, radius: 18)
     }
 
-    private func bankInfoCard(_ slip: PayslipData) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Rekening Tujuan")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
-            HStack {
-                Image(systemName: "building.columns.fill")
-                    .foregroundStyle(Color.accentColor)
-                Text("\(slip.namaBank.isEmpty ? "-" : slip.namaBank) • \(slip.nomorRekening.isEmpty ? "-" : slip.nomorRekening)")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
+    private func bankTransferCard(_ slip: PayslipData) -> some View {
+        HStack(spacing: 12) {
+            IconSquircle(systemName: "building.columns.fill", tint: DS.cobalt, size: 42)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("REKENING TRANSFER")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Text("\(slip.namaBank.isEmpty ? "-" : slip.namaBank) · \(slip.nomorRekening.isEmpty ? "-" : slip.nomorRekening)")
+                    .font(.subheadline.weight(.bold).monospacedDigit())
             }
+            Spacer()
         }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .bentoCard(padding: 15, radius: 18)
     }
 
     private func buildShareSummary(_ slip: PayslipData) -> String {

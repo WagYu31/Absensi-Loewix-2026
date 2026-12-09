@@ -1,91 +1,137 @@
 import SwiftUI
 
 struct ServicesHubView: View {
+    private let columns = [
+        GridItem(.flexible(), spacing: 14),
+        GridItem(.flexible(), spacing: 14)
+    ]
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    serviceCard(
-                        title: "Slip Gaji",
-                        subtitle: "Rincian pendapatan, tunjangan, denda & take home pay per bulan",
-                        icon: "doc.text.fill",
-                        gradient: [Color(red: 0.02, green: 0.45, blue: 0.30), Color(red: 0.02, green: 0.27, blue: 0.19)]
-                    ) {
-                        PayslipView()
-                    }
+            ZStack {
+                AtmosphericBackground(tint: DS.violet)
 
-                    serviceCard(
-                        title: "Cuti & Izin",
-                        subtitle: "Cek sisa jatah cuti tahunan, riwayat & ajukan cuti baru",
-                        icon: "calendar.badge.plus",
-                        gradient: [Color(red: 0.14, green: 0.39, blue: 0.92), Color(red: 0.11, green: 0.25, blue: 0.69)]
-                    ) {
-                        LeaveView()
-                    }
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text("Akses cepat layanan kepegawaian dan informasi perusahaan dalam satu tempat.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 2)
 
-                    serviceCard(
-                        title: "Cashbon Karyawan",
-                        subtitle: "Cek plafon pinjaman tanpa bunga, cicilan & ajukan cashbon",
-                        icon: "banknote.fill",
-                        gradient: [Color(red: 0.85, green: 0.36, blue: 0.05), Color(red: 0.65, green: 0.22, blue: 0.04)]
-                    ) {
-                        CashbonView()
-                    }
+                        // 2x2 Sculptural Bento Grid
+                        LazyVGrid(columns: columns, spacing: 14) {
+                            bentoTile(
+                                title: "Slip Gaji",
+                                subtitle: "Rincian penghasilan & potongan bulanan",
+                                icon: "doc.text.fill",
+                                accent: DS.emerald
+                            ) {
+                                PayslipView()
+                            }
 
-                    serviceCard(
-                        title: "Pengumuman",
-                        subtitle: "Informasi resmi, jadwal acara & update terbaru perusahaan",
-                        icon: "megaphone.fill",
-                        gradient: [Color(red: 0.42, green: 0.20, blue: 0.85), Color(red: 0.28, green: 0.12, blue: 0.62)]
-                    ) {
-                        AnnouncementsView()
+                            bentoTile(
+                                title: "Cuti & Izin",
+                                subtitle: "Kuota tahunan & pengajuan cuti",
+                                icon: "calendar.badge.plus",
+                                accent: DS.cobalt
+                            ) {
+                                LeaveView()
+                            }
+
+                            bentoTile(
+                                title: "Cashbon",
+                                subtitle: "Pinjaman 0% bunga & cicilan gaji",
+                                icon: "banknote.fill",
+                                accent: DS.amber
+                            ) {
+                                CashbonView()
+                            }
+
+                            bentoTile(
+                                title: "Pengumuman",
+                                subtitle: "Berita resmi & acara perusahaan",
+                                icon: "megaphone.fill",
+                                accent: DS.violet
+                            ) {
+                                AnnouncementsView()
+                            }
+                        }
+
+                        // Secondary Executive Info Card
+                        HStack(spacing: 14) {
+                            IconSquircle(systemName: "checkmark.seal.fill", tint: DS.emerald, size: 44)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Sinkron Real-Time dengan HRIS")
+                                    .font(.subheadline.weight(.bold))
+                                Text("Semua pengajuan cuti, cashbon, dan rincian slip gaji langsung terhubung dengan portal Gravitti Tech.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineSpacing(2)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .bentoCard(padding: 16, radius: 20)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                    .padding(.bottom, 28)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
             }
-            .background(Color(.systemGroupedBackground))
             .navigationTitle("Layanan")
+            .navigationBarTitleDisplayMode(.large)
         }
     }
 
-    private func serviceCard<Destination: View>(
+    private func bentoTile<Destination: View>(
         title: String,
         subtitle: String,
         icon: String,
-        gradient: [Color],
+        accent: Color,
         @ViewBuilder destination: () -> Destination
     ) -> some View {
         NavigationLink(destination: destination) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(LinearGradient(colors: gradient, startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 54, height: 54)
-                    Image(systemName: icon)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.white)
+            ZStack(alignment: .topTrailing) {
+                Circle()
+                    .fill(accent.opacity(0.16))
+                    .frame(width: 96, height: 96)
+                    .blur(radius: 26)
+                    .offset(x: 24, y: -24)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        IconSquircle(systemName: icon, tint: accent, size: 46, filled: true)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title)
+                            .font(.system(.headline, design: .rounded).weight(.bold))
+                            .foregroundStyle(.primary)
+                        Text(subtitle)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
                 }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-
-                Spacer(minLength: 4)
-
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                .padding(16)
+                .frame(maxWidth: .infinity, minHeight: 158, alignment: .leading)
             }
-            .padding(16)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(DS.surface)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(DS.hairline, lineWidth: 0.9)
+            )
+            .shadow(color: Color.black.opacity(0.08), radius: 14, y: 7)
         }
         .buttonStyle(.plain)
     }

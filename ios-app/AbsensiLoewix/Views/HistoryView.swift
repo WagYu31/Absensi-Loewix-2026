@@ -15,6 +15,11 @@ struct HistoryView: View {
         "Juli", "Agustus", "September", "Oktober", "November", "Desember"
     ]
 
+    private let shortMonths = [
+        "JAN", "FEB", "MAR", "APR", "MEI", "JUN",
+        "JUL", "AGU", "SEP", "OKT", "NOV", "DES"
+    ]
+
     private var availableYears: [Int] {
         let current = Calendar.current.component(.year, from: Date())
         return Array((current - 3)...current).reversed()
@@ -22,38 +27,44 @@ struct HistoryView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    filterBar
+            ZStack {
+                AtmosphericBackground(tint: DS.cobalt)
 
-                    if let history {
-                        kpiRow(history)
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        filterPillBar
 
-                        if history.items.isEmpty {
-                            emptyStateView
-                        } else {
-                            LazyVStack(spacing: 12) {
-                                ForEach(history.items) { item in
-                                    historyDayCard(item)
+                        if let history {
+                            kpiBentoStrip(history)
+
+                            if history.items.isEmpty {
+                                emptyStateView
+                            } else {
+                                LazyVStack(spacing: 13) {
+                                    ForEach(history.items) { item in
+                                        historyTimelineCard(item)
+                                    }
                                 }
                             }
+                        } else if isLoading {
+                            ProgressView("Memuat riwayat presensi...")
+                                .padding(.top, 72)
+                        } else if let errorMessage {
+                            Text(errorMessage)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 48)
                         }
-                    } else if isLoading {
-                        ProgressView("Memuat riwayat presensi...")
-                            .padding(.top, 60)
-                    } else if let errorMessage {
-                        Text(errorMessage)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 48)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 28)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
             }
-            .background(Color(.systemGroupedBackground))
             .navigationTitle("Riwayat")
+            .navigationBarTitleDisplayMode(.large)
             .refreshable {
+                Haptics.light()
                 await loadHistory()
             }
             .task {
@@ -78,9 +89,7 @@ struct HistoryView: View {
                             AsyncImage(url: url) { phase in
                                 switch phase {
                                 case .success(let image):
-                                    image
-                                        .resizable()
-                                        .scaledToFit()
+                                    image.resizable().scaledToFit()
                                 case .failure:
                                     Label("Foto tidak tersedia", systemImage: "photo")
                                         .foregroundStyle(.white)
@@ -102,17 +111,25 @@ struct HistoryView: View {
         }
     }
 
-    private var filterBar: some View {
+    private var filterPillBar: some View {
         HStack(spacing: 10) {
-            Picker("Bulan", selection: $selectedMonth) {
-                ForEach(1...12, id: \.self) { m in
-                    Text(monthNames[m - 1]).tag(m)
+            HStack(spacing: 8) {
+                Image(systemName: "calendar")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(DS.cobalt)
+                Picker("Bulan", selection: $selectedMonth) {
+                    ForEach(1...12, id: \.self) { m in
+                        Text(monthNames[m - 1]).tag(m)
+                    }
                 }
+                .pickerStyle(.menu)
+                .tint(.primary)
             }
-            .pickerStyle(.menu)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(DS.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.8))
 
             Picker("Tahun", selection: $selectedYear) {
                 ForEach(availableYears, id: \.self) { y in
@@ -120,44 +137,65 @@ struct HistoryView: View {
                 }
             }
             .pickerStyle(.menu)
-            .frame(width: 110)
-            .padding(.vertical, 6)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tint(.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(DS.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.8))
         }
     }
 
-    private func kpiRow(_ data: MonthlyHistoryData) -> some View {
+    private func kpiBentoStrip(_ data: MonthlyHistoryData) -> some View {
         HStack(spacing: 10) {
-            kpiCard(title: "Hadir", value: "\(data.totalHadir)", unit: "Hari", color: .green)
-            kpiCard(title: "Terlambat", value: "\(data.totalTerlambat)", unit: "Kali", color: .orange)
-            kpiCard(title: "Jam Kerja", value: data.totalJamKerja, unit: "", color: .blue)
+            kpiTile(icon: "checkmark.seal.fill", title: "Hadir", value: "\(data.totalHadir)", unit: "hr", tint: DS.emerald)
+            kpiTile(icon: "clock.badge.exclamationmark", title: "Terlambat", value: "\(data.totalTerlambat)", unit: "x", tint: data.totalTerlambat > 0 ? DS.amber : DS.emerald)
+            kpiTile(icon: "hourglass", title: "Jam Kerja", value: data.totalJamKerja, unit: "", tint: DS.cobalt)
         }
     }
 
-    private func kpiCard(title: String, value: String, unit: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value)
-                    .font(.headline.weight(.bold).monospacedDigit())
-                    .foregroundStyle(color)
-                if !unit.isEmpty {
-                    Text(unit)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+    private func kpiTile(icon: String, title: String, value: String, unit: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            IconSquircle(systemName: icon, tint: tint, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(value)
+                        .font(.system(.headline, design: .rounded).weight(.heavy).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    if !unit.isEmpty {
+                        Text(unit)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .bentoCard(padding: 13, radius: 19)
     }
 
-    private func historyDayCard(_ item: DailyHistoryItem) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+    private func historyTimelineCard(_ item: DailyHistoryItem) -> some View {
+        let dayNum = String(item.tanggal.suffix(2))
+        let monthIdx = max(1, min(12, Int(item.tanggal.dropFirst(5).prefix(2)) ?? selectedMonth))
+        let monthShort = shortMonths[monthIdx - 1]
+
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 12) {
+                // Sculpted Date Badge
+                VStack(spacing: 1) {
+                    Text(dayNum)
+                        .font(.system(size: 18, weight: .heavy, design: .rounded).monospacedDigit())
+                    Text(monthShort)
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(DS.cobalt)
+                }
+                .frame(width: 44, height: 44)
+                .background(DS.surfaceMuted, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.7))
+
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.hari)
                         .font(.subheadline.weight(.bold))
@@ -165,31 +203,36 @@ struct HistoryView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
                 Spacer()
-                Text("Durasi \(item.durasiKerja)")
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.blue)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.blue.opacity(0.10), in: Capsule())
+
+                HStack(spacing: 4) {
+                    Image(systemName: "timer")
+                        .font(.system(size: 10, weight: .bold))
+                    Text(item.durasiKerja)
+                        .font(.caption.weight(.bold).monospacedDigit())
+                }
+                .foregroundStyle(DS.cobalt)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(DS.cobalt.opacity(0.12), in: Capsule())
             }
 
             HStack(spacing: 10) {
-                punchColumn(label: "Masuk", punch: item.masuk)
-                punchColumn(label: "Pulang", punch: item.pulang)
+                punchSubCard(label: "Masuk", tint: DS.cobalt, punch: item.masuk)
+                punchSubCard(label: "Pulang", tint: DS.violet, punch: item.pulang)
             }
         }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .bentoCard(padding: 15, radius: 22)
     }
 
-    private func punchColumn(label: String, punch: AttendancePunch?) -> some View {
+    private func punchSubCard(label: String, tint: Color, punch: AttendancePunch?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 4) {
                 Text(label)
-                    .font(.caption.weight(.semibold))
+                    .font(.caption2.weight(.bold))
                     .foregroundStyle(.secondary)
-                Spacer()
+                Spacer(minLength: 4)
                 if let punch {
                     VerifBadge(status: punch.verif, compact: true)
                 }
@@ -197,15 +240,17 @@ struct HistoryView: View {
 
             if let punch {
                 Text(String(punch.jam.prefix(5)) + " WIB")
-                    .font(.subheadline.weight(.bold).monospacedDigit())
+                    .font(.system(.subheadline, design: .rounded).weight(.heavy).monospacedDigit())
+                    .foregroundStyle(tint)
 
                 Text(punch.lokasiAbsen)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(1)
 
                 if let urlStr = punch.photoURL, let url = URL(string: urlStr), !urlStr.isEmpty {
                     Button {
+                        Haptics.light()
                         previewPhotoURL = url
                     } label: {
                         AsyncImage(url: url) { phase in
@@ -213,33 +258,33 @@ struct HistoryView: View {
                             case .success(let img):
                                 img.resizable().scaledToFill()
                             default:
-                                Color(.quaternarySystemFill)
+                                DS.surface
                                     .overlay(Image(systemName: "photo").foregroundStyle(.secondary))
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .frame(height: 82)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .frame(height: 76)
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
             } else {
+                Text("--:--")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold).monospacedDigit())
+                    .foregroundStyle(.quaternary)
                 Text("Belum absen")
-                    .font(.caption)
+                    .font(.caption2)
                     .foregroundStyle(.tertiary)
-                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .center)
+                    .padding(.bottom, 12)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .insetCard(padding: 11, radius: 15)
     }
 
     private var emptyStateView: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 40))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 12) {
+            IconSquircle(systemName: "calendar.badge.exclamationmark", tint: DS.cobalt, size: 52)
             Text("Belum Ada Riwayat Presensi")
                 .font(.headline)
             Text("Tidak ada catatan presensi pada bulan dan tahun yang dipilih.")
@@ -247,7 +292,9 @@ struct HistoryView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(.vertical, 48)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
+        .bentoCard()
     }
 
     private func loadHistory() async {

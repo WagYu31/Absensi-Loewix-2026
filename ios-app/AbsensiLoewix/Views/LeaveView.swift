@@ -15,52 +15,57 @@ struct LeaveView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                if let data {
-                    quotaSummaryCard(data.stats)
+        ZStack {
+            AtmosphericBackground(tint: DS.cobalt)
 
-                    if data.items.isEmpty {
-                        emptyState
-                    } else {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Riwayat Pengajuan")
-                                .font(.headline)
-                                .padding(.horizontal, 4)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    if let data {
+                        quotaRingHeroCard(data.stats)
 
-                            LazyVStack(spacing: 12) {
-                                ForEach(data.items) { item in
-                                    leaveRowCard(item)
+                        if data.items.isEmpty {
+                            emptyState
+                        } else {
+                            VStack(alignment: .leading, spacing: 11) {
+                                SectionEyebrow(title: "Riwayat Pengajuan", trailing: "\(data.items.count) data")
+
+                                LazyVStack(spacing: 12) {
+                                    ForEach(data.items) { item in
+                                        leaveTimelineCard(item)
+                                    }
                                 }
                             }
                         }
+                    } else if isLoading {
+                        ProgressView("Memuat data cuti...")
+                            .padding(.top, 72)
+                    } else if let errorMessage {
+                        Text(errorMessage)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 48)
                     }
-                } else if isLoading {
-                    ProgressView("Memuat data cuti...")
-                        .padding(.top, 64)
-                } else if let errorMessage {
-                    Text(errorMessage)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 48)
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
         }
-        .background(Color(.systemGroupedBackground))
         .navigationTitle("Cuti & Izin")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    Haptics.light()
                     showCreateSheet = true
                 } label: {
-                    Label("Ajukan", systemImage: "plus.circle.fill")
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title3)
                 }
             }
         }
         .refreshable {
+            Haptics.light()
             await loadLeaves()
         }
         .task {
@@ -105,76 +110,112 @@ struct LeaveView: View {
         }
     }
 
-    private func quotaSummaryCard(_ stats: LeaveStats) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Kuota Cuti \(String(stats.tahun))")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    showCreateSheet = true
-                } label: {
-                    Label("Ajukan Cuti", systemImage: "plus")
-                        .font(.caption.weight(.semibold))
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .clipShape(Capsule())
-            }
+    private func quotaRingHeroCard(_ stats: LeaveStats) -> some View {
+        let remainingRatio: Double = stats.jatah > 0
+            ? max(0, Double(stats.sisa)) / Double(stats.jatah)
+            : 0
+        let ringColor: Color = stats.sisa < 0 ? DS.coral : (stats.sisa <= 2 ? DS.amber : DS.emerald)
 
-            HStack(spacing: 10) {
-                statTile(label: "Jatah", value: "\(stats.jatah)", color: .blue)
-                statTile(label: "Terpakai", value: "\(stats.terpakaiPotong)", color: .orange)
-                statTile(label: "Sisa", value: "\(stats.sisa)", color: stats.sisa < 0 ? .red : .green)
+        return VStack(spacing: 16) {
+            HStack(spacing: 18) {
+                ActivityRingView(
+                    progress: remainingRatio,
+                    color: ringColor,
+                    lineWidth: 10,
+                    size: 98,
+                    centerTitle: "\(stats.sisa)",
+                    centerSubtitle: "Sisa Hari"
+                )
+
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("KUOTA CUTI \(String(stats.tahun))")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .tracking(0.9)
+                            .foregroundStyle(.secondary)
+                        Text(stats.sisa < 0 ? "Melebihi Jatah Tahunan" : "Kuota Tahunan Tersedia")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(stats.sisa < 0 ? DS.coral : .primary)
+                    }
+
+                    HStack(spacing: 8) {
+                        miniPill(label: "Jatah", value: "\(stats.jatah) hr", tint: DS.cobalt)
+                        miniPill(label: "Terpakai", value: "\(stats.terpakaiPotong) hr", tint: DS.amber)
+                    }
+                }
+                Spacer(minLength: 0)
             }
 
             if stats.sisa < 0 {
-                Label("Jatah cuti tahunan telah terlampaui. Cuti berstatus potong berikutnya akan memotong gaji proporsional.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption2)
-                    .foregroundStyle(.red)
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(DS.coral)
+                    Text("Cuti potong gaji berikutnya akan dikenakan potongan proporsional di slip gaji.")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(DS.coral.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
+
+            Button {
+                Haptics.medium()
+                showCreateSheet = true
+            } label: {
+                Label("Ajukan Cuti Baru", systemImage: "plus")
+            }
+            .buttonStyle(PrimaryActionButtonStyle())
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .bentoCard(padding: 18, radius: DS.radiusHero)
     }
 
-    private func statTile(label: String, value: String, color: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.title2.weight(.heavy).monospacedDigit())
-                .foregroundStyle(color)
+    private func miniPill(label: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.caption.weight(.semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
+            Text(value)
+                .font(.subheadline.weight(.heavy).monospacedDigit())
+                .foregroundStyle(tint)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .insetCard(padding: 10, radius: 13)
     }
 
-    private func leaveRowCard(_ item: LeaveItem) -> some View {
+    private func leaveTimelineCard(_ item: LeaveItem) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(item.jenisLabel)
-                    .font(.subheadline.weight(.bold))
-                Text("• \(item.durasiHari) hari")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    IconSquircle(systemName: "calendar", tint: DS.cobalt, size: 32)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.jenisLabel)
+                            .font(.subheadline.weight(.bold))
+                        Text("\(item.durasiHari) hari kerja")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Spacer()
                 WorkflowStatusBadge(status: item.verif)
             }
 
             HStack(spacing: 6) {
-                Image(systemName: "calendar")
-                    .font(.caption)
-                    .foregroundStyle(Color.accentColor)
+                Image(systemName: "clock")
+                    .font(.caption2)
+                    .foregroundStyle(DS.cobalt)
                 Text(item.tglMulai == item.tglSelesai ? item.tglMulaiID : "\(item.tglMulaiID) – \(item.tglSelesaiID)")
-                    .font(.caption.weight(.semibold))
+                    .font(.caption.weight(.bold))
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(DS.surfaceMuted, in: Capsule())
 
             Text(item.keterangan)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineSpacing(2)
                 .lineLimit(3)
 
             HStack {
@@ -184,33 +225,35 @@ struct LeaveView: View {
                 Spacer()
                 if let bukti = item.buktiURL, let url = URL(string: bukti), !bukti.isEmpty {
                     Button {
+                        Haptics.light()
                         previewURL = url
                     } label: {
-                        Label("Lihat Bukti", systemImage: "paperclip")
-                            .font(.caption2.weight(.semibold))
+                        Label("Lampiran", systemImage: "paperclip")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(DS.cobalt)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(DS.cobalt.opacity(0.12), in: Capsule())
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
                 }
             }
         }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .bentoCard(padding: 15, radius: 20)
     }
 
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "calendar.badge.checkmark")
-                .font(.system(size: 40))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 12) {
+            IconSquircle(systemName: "calendar.badge.checkmark", tint: DS.cobalt, size: 52)
             Text("Belum Ada Pengajuan Cuti")
                 .font(.headline)
-            Text("Ketuk tombol Ajukan Cuti di atas jika Anda perlu mengajukan cuti atau izin.")
+            Text("Ketuk tombol Ajukan Cuti Baru jika Anda berencana mengambil cuti atau izin.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(.vertical, 40)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 36)
+        .bentoCard()
     }
 
     private func loadLeaves() async {
@@ -279,7 +322,7 @@ private struct CreateLeaveSheet: View {
                             Spacer()
                             if selectedImageData != nil {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(DS.emerald)
                             }
                         }
                     }
@@ -306,7 +349,7 @@ private struct CreateLeaveSheet: View {
                     Section {
                         Text(errorMessage)
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(DS.coral)
                     }
                 }
             }
@@ -319,6 +362,7 @@ private struct CreateLeaveSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
+                        Haptics.medium()
                         Task { await submit() }
                     } label: {
                         if isSubmitting {
@@ -348,9 +392,11 @@ private struct CreateLeaveSheet: View {
                 keterangan: keterangan.trimmingCharacters(in: .whitespacesAndNewlines),
                 buktiImageData: selectedImageData
             )
+            Haptics.success()
             onSuccess()
             dismiss()
         } catch {
+            Haptics.warning()
             authStore.handleUnauthorizedIfNeeded(error)
             errorMessage = error.localizedDescription
         }

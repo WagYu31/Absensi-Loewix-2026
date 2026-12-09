@@ -11,31 +11,54 @@ struct DashboardView: View {
     @State private var showPayrollBreakdown = false
     @State private var selectedAnnouncement: AnnouncementItem?
 
+    private var timeGreeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 4..<11: return "Selamat Pagi"
+        case 11..<15: return "Selamat Siang"
+        case 15..<18: return "Selamat Sore"
+        default: return "Selamat Malam"
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    if let data = dashboard {
-                        headerGreetingCard(data)
-                        todayStatusCard(data)
-                        payrollCard(data.payrollEstimate)
-                        if let ann = data.latestAnnouncement {
-                            latestAnnouncementSection(ann)
+            ZStack {
+                AtmosphericBackground(tint: DS.cobalt)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 18) {
+                        if let data = dashboard {
+                            editorialHeader(data)
+                            presenceTimelineCard(data)
+                            titaniumWalletCard(data.payrollEstimate)
+                            attendanceFitnessBento(data.attendanceSummary)
+                            if let ann = data.latestAnnouncement {
+                                latestAnnouncementSection(ann)
+                            }
+                        } else if isLoading {
+                            VStack(spacing: 14) {
+                                ProgressView()
+                                    .controlSize(.large)
+                                Text("Menyiapkan ruang kerja Anda...")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 110)
+                        } else if let errorMessage {
+                            errorStateView(errorMessage)
                         }
-                        lastMonthSummaryCard(data.attendanceSummary)
-                    } else if isLoading {
-                        ProgressView("Memuat dashboard...")
-                            .padding(.top, 80)
-                    } else if let errorMessage {
-                        errorStateView(errorMessage)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 28)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Beranda")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable {
+                Haptics.light()
                 await loadDashboard()
             }
             .task {
@@ -49,237 +72,442 @@ struct DashboardView: View {
         }
     }
 
-    private func headerGreetingCard(_ data: DashboardData) -> some View {
-        HStack(spacing: 14) {
+    // MARK: - Editorial Header
+
+    private func editorialHeader(_ data: DashboardData) -> some View {
+        HStack(alignment: .center, spacing: 14) {
             EmployeeAvatar(
                 photoURL: data.employee.photoURL,
                 initials: data.employee.initials,
-                size: 56
+                size: 50,
+                showHalo: true
             )
-            VStack(alignment: .leading, spacing: 3) {
-                Text(data.serverDateLabel)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(timeGreeting) • \(data.serverDateLabel)")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                Text(data.employee.nama)
+                    .font(.system(size: 22, weight: .heavy, design: .rounded))
+                    .tracking(-0.4)
+                    .lineLimit(1)
+
+                Text("\(data.employee.jabatan) · NIK \(data.employee.nik)")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                Text(data.employee.nama)
-                    .font(.title3.weight(.bold))
-                    .lineLimit(1)
-                Text("\(data.employee.jabatan) • NIK \(data.employee.nik)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+
             Spacer(minLength: 0)
+
+            NavigationLink(destination: AnnouncementsView()) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "bell.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 42, height: 42)
+                        .background(DS.surface, in: Circle())
+                        .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.9))
+
+                    if data.latestAnnouncement != nil {
+                        Circle()
+                            .fill(DS.coral)
+                            .frame(width: 9, height: 9)
+                            .overlay(Circle().stroke(DS.canvas, lineWidth: 1.5))
+                            .offset(x: -2, y: 2)
+                    }
+                }
+            }
+            .accessibilityLabel("Pengumuman")
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.top, 6)
+        .padding(.bottom, 2)
     }
 
-    private func todayStatusCard(_ data: DashboardData) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Presensi Hari Ini")
-                        .font(.headline)
-                    Text("Shift \(data.shift.name) • \(data.shift.schedule)")
-                        .font(.caption)
+    // MARK: - Presence Timeline Bento Card
+
+    private func presenceTimelineCard(_ data: DashboardData) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("PRESENSI HARI INI")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .tracking(0.9)
                         .foregroundStyle(.secondary)
+
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(data.today.masuk != nil ? DS.emerald : DS.amber)
+                            .frame(width: 7, height: 7)
+                        Text("Shift \(data.shift.name)")
+                            .font(.subheadline.weight(.bold))
+                        Text("· \(data.shift.schedule)")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-                Spacer()
-                Button(action: onOpenAttendance) {
-                    Label("Presensi", systemImage: "camera.fill")
-                        .font(.caption.weight(.semibold))
+
+                Spacer(minLength: 8)
+
+                Button {
+                    Haptics.light()
+                    onOpenAttendance()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "camera.viewfinder")
+                            .font(.caption.weight(.bold))
+                        Text("Presensi")
+                            .font(.caption.weight(.bold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(DS.cobaltButtonGradient, in: Capsule())
+                    .shadow(color: DS.cobalt.opacity(0.28), radius: 8, y: 4)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .clipShape(Capsule())
             }
 
-            HStack(spacing: 12) {
-                punchBox(title: "Masuk", icon: "arrow.right.circle.fill", tint: .blue, punch: data.today.masuk)
-                punchBox(title: "Pulang", icon: "arrow.left.circle.fill", tint: .indigo, punch: data.today.pulang)
+            HStack(spacing: 10) {
+                punchInsetTile(
+                    title: "Masuk",
+                    icon: "arrow.down.left.circle.fill",
+                    tint: DS.cobalt,
+                    punch: data.today.masuk
+                )
+                punchInsetTile(
+                    title: "Pulang",
+                    icon: "arrow.up.right.circle.fill",
+                    tint: DS.violet,
+                    punch: data.today.pulang
+                )
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .bentoCard(padding: 18)
     }
 
-    private func punchBox(title: String, icon: String, tint: Color, punch: AttendancePunch?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label(title, systemImage: icon)
-                    .font(.caption.weight(.semibold))
+    private func punchInsetTile(title: String, icon: String, tint: Color, punch: AttendancePunch?) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(tint)
-                Spacer()
+                Text(title)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
                 if let punch {
                     VerifBadge(status: punch.verif, compact: true)
                 }
             }
+
             if let punch {
-                Text(String(punch.jam.prefix(5)) + " WIB")
-                    .font(.title3.weight(.bold).monospacedDigit())
+                Text(String(punch.jam.prefix(5)))
+                    .font(.system(size: 24, weight: .heavy, design: .rounded).monospacedDigit())
+                    .tracking(-0.5)
+                    + Text(" WIB")
+                    .font(.caption2.weight(.bold))
+                    .foregroundColor(.secondary)
+
                 Text(punch.lokasiAbsen)
-                    .font(.caption2)
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             } else {
                 Text("--:--")
-                    .font(.title3.weight(.bold).monospacedDigit())
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.quaternary)
+
                 Text("Belum tercatat")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.tertiary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .insetCard(padding: 13)
     }
 
-    private func payrollCard(_ payroll: PayrollEstimate) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Label("Info Gaji Bulan Ini", systemImage: "wallet.pass.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.92))
+    // MARK: - Signature Titanium Emerald Wallet Card
+
+    private func titaniumWalletCard(_ payroll: PayrollEstimate) -> some View {
+        ZStack(alignment: .topTrailing) {
+            // Subtle ambient emerald radiance inside the card
+            Circle()
+                .fill(DS.mintGlow.opacity(0.18))
+                .frame(width: 190, height: 190)
+                .blur(radius: 42)
+                .offset(x: 45, y: -55)
+
+            VStack(alignment: .leading, spacing: 16) {
+                // Top Row
+                HStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: "creditcard.fill")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(DS.mintGlow)
+                        Text("ESTIMASI PENGHASILAN")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .tracking(0.9)
+                            .foregroundStyle(.white.opacity(0.82))
+                    }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Color.white.opacity(0.14), in: Capsule())
+                    .background(Color.white.opacity(0.10), in: Capsule())
 
-                Spacer()
+                    Spacer()
 
-                Text(payroll.periode)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-            }
-
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ESTIMASI GAJI BERSIH (TAKE HOME PAY)")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white.opacity(0.72))
-                    Text(hideSalary ? "Rp ••••••••" : payroll.gajiBersihFormatted)
-                        .font(.system(size: 30, weight: .heavy, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.white)
+                    Text(payroll.periode)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.75))
                 }
-                Spacer()
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        hideSalary.toggle()
+
+                // Hero Amount Row
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Take Home Pay")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.65))
+
+                        Text(hideSalary ? "Rp ••••••••" : payroll.gajiBersihFormatted)
+                            .font(.system(size: 32, weight: .heavy, design: .rounded).monospacedDigit())
+                            .tracking(-0.6)
+                            .foregroundStyle(.white)
+                            .minimumScaleFactor(0.75)
+                            .lineLimit(1)
                     }
-                } label: {
-                    Image(systemName: hideSalary ? "eye.slash.fill" : "eye.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.16), in: Circle())
-                }
-                .accessibilityLabel(hideSalary ? "Tampilkan nominal gaji" : "Sembunyikan nominal gaji")
-            }
 
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("GAJI POKOK")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.65))
-                    Text(hideSalary ? "Rp •••••••" : payroll.gajiPokokFormatted)
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.white)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("ESTIMASI TANGGAL BAYAR")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.65))
-                    Text(payroll.tanggalBayar)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
-                }
-            }
-            .padding(12)
-            .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Spacer(minLength: 8)
 
-            HStack {
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        showPayrollBreakdown.toggle()
+                    Button {
+                        Haptics.light()
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                            hideSalary.toggle()
+                        }
+                    } label: {
+                        Image(systemName: hideSalary ? "eye.slash.fill" : "eye.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Color.white.opacity(0.14), in: Circle())
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.7))
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(showPayrollBreakdown ? "Tutup Rincian" : "Rincian")
-                        Image(systemName: showPayrollBreakdown ? "chevron.up" : "chevron.down")
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .accessibilityLabel(hideSalary ? "Tampilkan gaji" : "Sembunyikan gaji")
                 }
 
-                Spacer()
-
-                NavigationLink(destination: PayslipView()) {
-                    HStack(spacing: 4) {
-                        Text("Detail Slip Gaji")
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .bold))
+                // Frosted Meta Bar
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("GAJI POKOK")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .tracking(0.7)
+                            .foregroundStyle(.white.opacity(0.58))
+                        Text(hideSalary ? "Rp •••••••" : payroll.gajiPokokFormatted)
+                            .font(.subheadline.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.white)
                     }
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Color(red: 0.016, green: 0.251, blue: 0.165))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Color.white, in: Capsule())
+
+                    Spacer()
+
+                    Rectangle()
+                        .fill(Color.white.opacity(0.16))
+                        .frame(width: 1, height: 28)
+
+                    Spacer()
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("TANGGAL BAYAR")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .tracking(0.7)
+                            .foregroundStyle(.white.opacity(0.58))
+                        Text(payroll.tanggalBayar)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7)
+                )
+
+                // Footer Actions
+                HStack {
+                    Button {
+                        Haptics.light()
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                            showPayrollBreakdown.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(showPayrollBreakdown ? "Tutup Rincian" : "Lihat Rincian")
+                            Image(systemName: showPayrollBreakdown ? "chevron.up" : "chevron.down")
+                                .font(.caption2.weight(.bold))
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.88))
+                    }
+
+                    Spacer()
+
+                    NavigationLink(destination: PayslipView()) {
+                        HStack(spacing: 5) {
+                            Text("Detail Slip Gaji")
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color(hex: 0x05251D))
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 7)
+                        .background(Color.white, in: Capsule())
+                    }
+                }
+
+                if showPayrollBreakdown && !hideSalary {
+                    VStack(spacing: 7) {
+                        payrollRow("Tunjangan Jabatan", payroll.tunjanganJabatan, isDeduction: false)
+                        payrollRow("Tunjangan Masa Kerja", payroll.tunjanganMasaKerja, isDeduction: false)
+                        payrollRow("Bonus & Pengganti", payroll.tunjanganLainnya, isDeduction: false)
+                        Divider().overlay(Color.white.opacity(0.16))
+                        payrollRow("Denda Keterlambatan", payroll.totalDenda, isDeduction: true)
+                        payrollRow("Denda Kelebihan Cuti", payroll.dendaCuti, isDeduction: true)
+                        payrollRow("Potongan Cashbon", payroll.totalCashbon, isDeduction: true)
+                    }
+                    .font(.caption)
+                    .padding(13)
+                    .background(Color.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
-
-            if showPayrollBreakdown && !hideSalary {
-                VStack(spacing: 6) {
-                    payrollRow("Tunjangan Jabatan", payroll.tunjanganJabatan, isDeduction: false)
-                    payrollRow("Tunjangan Masa Kerja", payroll.tunjanganMasaKerja, isDeduction: false)
-                    payrollRow("Tunjangan Lainnya / Bonus", payroll.tunjanganLainnya, isDeduction: false)
-                    Divider().overlay(Color.white.opacity(0.2))
-                    payrollRow("Denda Keterlambatan", payroll.totalDenda, isDeduction: true)
-                    payrollRow("Denda Kelebihan Cuti", payroll.dendaCuti, isDeduction: true)
-                    payrollRow("Potongan Cashbon", payroll.totalCashbon, isDeduction: true)
-                }
-                .font(.caption)
-                .padding(12)
-                .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
+            .padding(20)
         }
-        .padding(18)
         .background(
-            LinearGradient(
-                colors: [Color(red: 0.016, green: 0.251, blue: 0.165), Color(red: 0.024, green: 0.173, blue: 0.129)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous)
+                .fill(DS.walletEmeraldGradient)
         )
-        .shadow(color: Color.black.opacity(0.14), radius: 14, y: 8)
+        .clipShape(RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.radiusHero, style: .continuous)
+                .strokeBorder(DS.specularRim, lineWidth: 1)
+        )
+        .shadow(color: Color(hex: 0x05281F, alpha: 0.35), radius: 22, y: 12)
     }
 
     private func payrollRow(_ label: String, _ amount: Double, isDeduction: Bool) -> some View {
         HStack {
             Text(label)
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(.white.opacity(0.76))
             Spacer()
             let prefix = isDeduction && amount > 0 ? "- " : ""
             Text(prefix + RupiahFormatter.string(from: amount))
                 .fontWeight(.semibold)
                 .monospacedDigit()
-                .foregroundStyle(isDeduction && amount > 0 ? Color(red: 1.0, green: 0.72, blue: 0.72) : .white)
+                .foregroundStyle(isDeduction && amount > 0 ? Color(hex: 0xFDA4AF) : .white)
         }
     }
+
+    // MARK: - Apple Fitness Bento Attendance Summary
+
+    private func attendanceFitnessBento(_ summary: AttendanceSummary) -> some View {
+        let ratio = summary.totalHariKerja > 0
+            ? Double(summary.jumlahHadir) / Double(summary.totalHariKerja)
+            : 0
+        let percent = Int((min(ratio, 1.0) * 100).rounded())
+
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionEyebrow(title: "Ringkasan Kehadiran", trailing: summary.periode)
+
+            HStack(spacing: 12) {
+                // Left Ring Hero Tile
+                VStack(spacing: 12) {
+                    ActivityRingView(
+                        progress: ratio,
+                        color: DS.emerald,
+                        lineWidth: 10,
+                        size: 92,
+                        centerTitle: "\(percent)%",
+                        centerSubtitle: "Hadir"
+                    )
+
+                    VStack(spacing: 2) {
+                        Text("\(summary.jumlahHadir) / \(summary.totalHariKerja) Hari")
+                            .font(.subheadline.weight(.bold).monospacedDigit())
+                        Text("Hari kerja efektif")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .bentoCard(padding: 16, radius: 22)
+
+                // Right Stacked Micro-Bento Tiles
+                VStack(spacing: 12) {
+                    bentoMetricCompact(
+                        icon: "calendar.badge.checkmark",
+                        tint: DS.cobalt,
+                        label: "Cuti / Izin",
+                        value: "\(summary.jumlahIzinSakit) Hari",
+                        footnote: "Disetujui"
+                    )
+
+                    bentoMetricCompact(
+                        icon: "clock.badge.exclamationmark",
+                        tint: summary.totalMenitTerlambat > 0 ? DS.amber : DS.emerald,
+                        label: "Terlambat",
+                        value: "\(summary.totalMenitTerlambat) mnt",
+                        footnote: summary.totalMenitTerlambat == 0 ? "Tepat waktu" : "Akumulasi"
+                    )
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func bentoMetricCompact(icon: String, tint: Color, label: String, value: String, footnote: String) -> some View {
+        HStack(spacing: 11) {
+            IconSquircle(systemName: icon, tint: tint, size: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .font(.system(.subheadline, design: .rounded).weight(.heavy).monospacedDigit())
+                    .lineLimit(1)
+                Text(footnote)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .bentoCard(padding: 14, radius: 20)
+    }
+
+    // MARK: - Latest Announcement Editorial Preview
 
     private func latestAnnouncementSection(_ ann: AnnouncementItem) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("Pengumuman Terbaru", systemImage: "megaphone.fill")
-                    .font(.headline)
+                Text("Pengumuman Terbaru")
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
                 Spacer()
-                NavigationLink("Semua", destination: AnnouncementsView())
+                NavigationLink(destination: AnnouncementsView()) {
+                    HStack(spacing: 3) {
+                        Text("Lihat Semua")
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.bold))
+                    }
                     .font(.caption.weight(.semibold))
+                    .foregroundStyle(DS.cobalt)
+                }
             }
-            .padding(.horizontal, 4)
 
             Button {
+                Haptics.light()
                 selectedAnnouncement = ann
             } label: {
                 AnnouncementFeedCard(item: ann)
@@ -288,88 +516,24 @@ struct DashboardView: View {
         }
     }
 
-    private func lastMonthSummaryCard(_ summary: AttendanceSummary) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Ringkasan Absensi")
-                    .font(.headline)
-                Spacer()
-                Text(summary.periode)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                metricTile(
-                    title: "Hadir",
-                    value: "\(summary.jumlahHadir) / \(summary.totalHariKerja)",
-                    subtitle: "Hari kerja efektif",
-                    icon: "checkmark.seal.fill",
-                    color: .green
-                )
-                metricTile(
-                    title: "Cuti / Izin",
-                    value: "\(summary.jumlahIzinSakit) Hari",
-                    subtitle: "Disetujui bulan lalu",
-                    icon: "calendar.badge.checkmark",
-                    color: .blue
-                )
-                metricTile(
-                    title: "Total Terlambat",
-                    value: "\(summary.totalMenitTerlambat) mnt",
-                    subtitle: "Akumulasi menit",
-                    icon: "clock.badge.exclamationmark",
-                    color: summary.totalMenitTerlambat > 0 ? .orange : .green
-                )
-                metricTile(
-                    title: "Hari Kerja",
-                    value: "\(summary.totalHariKerja) Hari",
-                    subtitle: "Non-Minggu & libur",
-                    icon: "briefcase.fill",
-                    color: .indigo
-                )
-            }
-        }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private func metricTile(title: String, value: String, subtitle: String, icon: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Image(systemName: icon)
-                    .foregroundStyle(color)
-                Spacer()
-            }
-            Text(value)
-                .font(.headline.weight(.bold).monospacedDigit())
-            Text(title)
-                .font(.caption.weight(.semibold))
-            Text(subtitle)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
     private func errorStateView(_ message: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: "wifi.exclamationmark")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
+        VStack(spacing: 14) {
+            IconSquircle(systemName: "wifi.exclamationmark", tint: DS.amber, size: 54)
+            Text("Gagal Memuat Beranda")
+                .font(.headline)
             Text(message)
-                .font(.subheadline)
+                .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("Coba Lagi") {
                 Task { await loadDashboard() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PrimaryActionButtonStyle())
+            .frame(maxWidth: 180)
         }
-        .padding(.top, 64)
-        .padding(.horizontal, 24)
+        .padding(24)
+        .bentoCard()
+        .padding(.top, 48)
     }
 
     private func loadDashboard() async {

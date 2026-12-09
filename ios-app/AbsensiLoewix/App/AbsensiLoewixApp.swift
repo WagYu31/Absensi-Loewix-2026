@@ -20,6 +20,7 @@ struct AbsensiLoewixApp: App {
                 }
             }
             .environmentObject(authStore)
+            .tint(DS.cobalt)
         }
     }
 }
@@ -27,23 +28,36 @@ struct AbsensiLoewixApp: App {
 private struct SplashLoadingView: View {
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.059, green: 0.090, blue: 0.165), Color(red: 0.118, green: 0.251, blue: 0.686)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            AtmosphericBackground(tint: DS.cobalt)
 
-            VStack(spacing: 16) {
-                Image(systemName: "person.badge.clock.fill")
-                    .font(.system(size: 52))
-                    .foregroundStyle(.white)
-                Text("Absensi Loewix")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(.white)
+            VStack(spacing: 18) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(DS.horologySapphireGradient)
+                        .frame(width: 84, height: 84)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                .strokeBorder(DS.specularRim, lineWidth: 1)
+                        )
+                        .shadow(color: DS.cobalt.opacity(0.35), radius: 22, y: 10)
+
+                    Image(systemName: "person.badge.clock.fill")
+                        .font(.system(size: 38, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+
+                VStack(spacing: 4) {
+                    Text("Absensi Loewix")
+                        .font(.system(.title2, design: .rounded).weight(.bold))
+                    Text("Gravitti Technology")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .tracking(0.8)
+                }
+
                 ProgressView()
-                    .tint(.white)
-                    .padding(.top, 4)
+                    .tint(DS.cobalt)
+                    .padding(.top, 8)
             }
         }
     }
@@ -55,39 +69,49 @@ private struct BiometricLockView: View {
 
     var body: some View {
         ZStack {
-            Color(.systemGroupedBackground).ignoresSafeArea()
-            VStack(spacing: 20) {
-                Image(systemName: "faceid")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Color.accentColor)
-                Text("Absensi Loewix Terkunci")
-                    .font(.title3.weight(.bold))
-                Text("Gunakan Face ID atau kode sandi iPhone untuk melanjutkan.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
+            AtmosphericBackground(tint: DS.cobalt)
+
+            VStack(spacing: 24) {
+                ZStack {
+                    Circle()
+                        .fill(DS.cobalt.opacity(0.14))
+                        .frame(width: 96, height: 96)
+                    Image(systemName: "faceid")
+                        .font(.system(size: 46, weight: .medium))
+                        .foregroundStyle(DS.cobalt)
+                }
+
+                VStack(spacing: 8) {
+                    Text("Absensi Loewix Terkunci")
+                        .font(.system(.title3, design: .rounded).weight(.bold))
+                    Text("Autentikasi dengan Face ID atau kode sandi perangkat untuk melanjutkan.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 28)
 
                 if unlockFailed {
                     Text("Autentikasi dibatalkan. Ketuk tombol di bawah untuk mencoba lagi.")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(DS.amber)
                 }
 
                 Button {
+                    Haptics.light()
                     Task {
                         let ok = await authStore.unlockWithBiometrics()
                         unlockFailed = !ok
                     }
                 } label: {
                     Label("Buka dengan Face ID", systemImage: "faceid")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
                 }
-                .buttonStyle(.borderedProminent)
-                .padding(.horizontal, 32)
+                .buttonStyle(PrimaryActionButtonStyle())
+                .padding(.horizontal, 28)
             }
+            .padding(28)
+            .bentoCard(padding: 24, radius: DS.radiusHero)
+            .padding(.horizontal, 22)
         }
         .task {
             let ok = await authStore.unlockWithBiometrics()

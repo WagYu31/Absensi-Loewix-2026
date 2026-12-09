@@ -4,50 +4,104 @@ struct AnnouncementsView: View {
     @EnvironmentObject private var authStore: AuthStore
 
     @State private var items: [AnnouncementItem] = []
+    @State private var selectedFilter = "semua"
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var selectedItem: AnnouncementItem?
 
+    private let filters: [(id: String, label: String)] = [
+        ("semua", "Semua"),
+        ("penting", "Penting"),
+        ("acara", "Acara"),
+        ("info", "Informasi")
+    ]
+
+    private var filteredItems: [AnnouncementItem] {
+        if selectedFilter == "semua" { return items }
+        return items.filter { $0.jenis.lowercased() == selectedFilter }
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                if !items.isEmpty {
-                    LazyVStack(spacing: 14) {
-                        ForEach(items) { item in
-                            Button {
-                                selectedItem = item
-                            } label: {
-                                AnnouncementFeedCard(item: item)
+        ZStack {
+            AtmosphericBackground(tint: DS.violet)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 14) {
+                    // Category Filter Chips
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(filters, id: \.id) { f in
+                                let active = selectedFilter == f.id
+                                Button {
+                                    Haptics.light()
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                        selectedFilter = f.id
+                                    }
+                                } label: {
+                                    Text(f.label)
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(active ? .white : .secondary)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 8)
+                                        .background(
+                                            active ? AnyShapeStyle(DS.cobaltButtonGradient) : AnyShapeStyle(DS.surface),
+                                            in: Capsule()
+                                        )
+                                        .overlay(
+                                            Capsule().strokeBorder(active ? Color.clear : DS.hairline, lineWidth: 0.8)
+                                        )
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 16)
+                    }
+
+                    VStack(spacing: 13) {
+                        if !filteredItems.isEmpty {
+                            LazyVStack(spacing: 13) {
+                                ForEach(filteredItems) { item in
+                                    Button {
+                                        Haptics.light()
+                                        selectedItem = item
+                                    } label: {
+                                        AnnouncementFeedCard(item: item)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        } else if isLoading {
+                            ProgressView("Memuat pengumuman...")
+                                .padding(.top, 72)
+                        } else if let errorMessage {
+                            Text(errorMessage)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 48)
+                        } else {
+                            VStack(spacing: 12) {
+                                IconSquircle(systemName: "megaphone", tint: DS.violet, size: 52)
+                                Text("Belum Ada Pengumuman")
+                                    .font(.headline)
+                                Text("Belum ada informasi pada kategori ini.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 44)
+                            .bentoCard()
                         }
                     }
-                } else if isLoading {
-                    ProgressView("Memuat pengumuman...")
-                        .padding(.top, 64)
-                } else if let errorMessage {
-                    Text(errorMessage)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 48)
-                } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "megaphone")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.secondary)
-                        Text("Belum Ada Pengumuman")
-                            .font(.headline)
-                    }
-                    .padding(.top, 64)
+                    .padding(.horizontal, 16)
                 }
+                .padding(.top, 8)
+                .padding(.bottom, 28)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
         }
-        .background(Color(.systemGroupedBackground))
         .navigationTitle("Pengumuman")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
+            Haptics.light()
             await loadAnnouncements()
         }
         .task {
@@ -81,22 +135,27 @@ struct AnnouncementCategoryPill: View {
     private var colors: (fg: Color, bg: Color) {
         switch jenis.lowercased() {
         case "penting":
-            return (.red, Color.red.opacity(0.14))
+            return (DS.coral, DS.coral.opacity(0.14))
         case "acara":
-            return (.purple, Color.purple.opacity(0.14))
+            return (DS.violet, DS.violet.opacity(0.14))
         default:
-            return (.blue, Color.blue.opacity(0.14))
+            return (DS.cobalt, DS.cobalt.opacity(0.14))
         }
     }
 
     var body: some View {
-        Text(label)
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(colors.fg)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(colors.bg, in: Capsule())
-            .fixedSize(horizontal: true, vertical: false)
+        HStack(spacing: 5) {
+            Circle()
+                .fill(colors.fg)
+                .frame(width: 6, height: 6)
+            Text(label)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+        }
+        .foregroundStyle(colors.fg)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(colors.bg, in: Capsule())
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 
@@ -104,18 +163,18 @@ struct AnnouncementFeedCard: View {
     let item: AnnouncementItem
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .top, spacing: 13) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 8) {
                     AnnouncementCategoryPill(jenis: item.jenis, label: item.jenisLabel)
                     Text(item.createdAtLabel)
-                        .font(.caption2)
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
 
                 Text(item.judul)
-                    .font(.subheadline.weight(.bold))
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -125,16 +184,17 @@ struct AnnouncementFeedCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
+                        .lineSpacing(2)
                         .multilineTextAlignment(.leading)
                 }
 
                 HStack(spacing: 4) {
                     Text("Baca selengkapnya")
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "arrow.right")
                         .font(.system(size: 10, weight: .bold))
                 }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(DS.cobalt)
                 .padding(.top, 2)
             }
 
@@ -146,15 +206,15 @@ struct AnnouncementFeedCard: View {
                     case .success(let image):
                         image.resizable().scaledToFill()
                     default:
-                        Color(.tertiarySystemFill)
+                        DS.surfaceMuted
                     }
                 }
-                .frame(width: 78, height: 78)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .frame(width: 82, height: 82)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.7))
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .bentoCard(padding: 16, radius: 22)
     }
 }
 
@@ -164,83 +224,90 @@ struct AnnouncementDetailSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack(spacing: 8) {
-                        AnnouncementCategoryPill(jenis: item.jenis, label: item.jenisLabel)
-                        Text(item.createdAtLabel)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+            ZStack {
+                AtmosphericBackground(tint: DS.violet)
 
-                    Text(item.judul)
-                        .font(.title3.weight(.bold))
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        HStack(spacing: 9) {
+                            AnnouncementCategoryPill(jenis: item.jenis, label: item.jenisLabel)
+                            Text(item.createdAtLabel)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondary)
+                        }
 
-                    if let imgStr = item.gambarURL, let url = URL(string: imgStr), !imgStr.isEmpty {
-                        AsyncImage(url: url) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(maxWidth: .infinity)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            case .failure:
-                                EmptyView()
-                            default:
-                                ProgressView()
-                                    .frame(maxWidth: .infinity, minHeight: 160)
+                        Text(item.judul)
+                            .font(.system(.title2, design: .rounded).weight(.heavy))
+                            .tracking(-0.3)
+
+                        if let imgStr = item.gambarURL, let url = URL(string: imgStr), !imgStr.isEmpty {
+                            AsyncImage(url: url) { phase in
+                                switch phase {
+                                case .success(let image):
+                                    image
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(maxWidth: .infinity)
+                                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(DS.hairline, lineWidth: 0.8))
+                                case .failure:
+                                    EmptyView()
+                                default:
+                                    ProgressView()
+                                        .frame(maxWidth: .infinity, minHeight: 160)
+                                }
                             }
                         }
-                    }
 
-                    Text(item.isiPlain)
-                        .font(.body)
-                        .lineSpacing(5)
-                        .foregroundStyle(.primary)
-                        .textSelection(.enabled)
+                        Text(item.isiPlain)
+                            .font(.body)
+                            .lineSpacing(6)
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
+                            .bentoCard(padding: 18, radius: 22)
 
-                    if !item.links.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Tautan Terkait")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.secondary)
+                        if !item.links.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("TAUTAN TERKAIT")
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .tracking(0.9)
+                                    .foregroundStyle(.secondary)
 
-                            ForEach(item.links) { link in
-                                if let url = URL(string: link.url) {
-                                    Link(destination: url) {
-                                        HStack(spacing: 12) {
-                                            Image(systemName: iconForKind(link.kind))
-                                                .font(.title3)
-                                                .foregroundStyle(.white)
-                                                .frame(width: 40, height: 40)
-                                                .background(tintForKind(link.kind), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                ForEach(item.links) { link in
+                                    if let url = URL(string: link.url) {
+                                        Link(destination: url) {
+                                            HStack(spacing: 12) {
+                                                IconSquircle(
+                                                    systemName: iconForKind(link.kind),
+                                                    tint: tintForKind(link.kind),
+                                                    size: 42,
+                                                    filled: true
+                                                )
 
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(link.title)
-                                                    .font(.subheadline.weight(.semibold))
-                                                    .foregroundStyle(.primary)
-                                                Text(link.subtitle)
-                                                    .font(.caption2)
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(link.title)
+                                                        .font(.subheadline.weight(.bold))
+                                                        .foregroundStyle(.primary)
+                                                    Text(link.subtitle)
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(1)
+                                                }
+                                                Spacer()
+                                                Image(systemName: "arrow.up.right")
+                                                    .font(.caption.weight(.bold))
                                                     .foregroundStyle(.secondary)
-                                                    .lineLimit(1)
                                             }
-                                            Spacer()
-                                            Image(systemName: "arrow.up.right")
-                                                .font(.caption.weight(.bold))
-                                                .foregroundStyle(.secondary)
+                                            .bentoCard(padding: 13, radius: 18)
                                         }
-                                        .padding(12)
-                                        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     }
                                 }
                             }
                         }
                     }
+                    .padding(18)
                 }
-                .padding(20)
             }
-            .background(Color(.systemGroupedBackground))
             .navigationTitle("Pengumuman")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -264,10 +331,10 @@ struct AnnouncementDetailSheet: View {
 
     private func tintForKind(_ kind: String) -> Color {
         switch kind {
-        case "gplay": return .green
-        case "apple": return .primary
-        case "whatsapp": return .green
-        default: return .blue
+        case "gplay": return DS.emerald
+        case "apple": return DS.cobalt
+        case "whatsapp": return DS.emerald
+        default: return DS.cobalt
         }
     }
 }

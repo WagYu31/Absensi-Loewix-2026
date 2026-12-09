@@ -15,143 +15,174 @@ struct LoginView: View {
     @FocusState private var focusedField: Field?
     private enum Field { case username, password }
 
+    private var canSubmit: Bool {
+        !isLoading && !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !password.isEmpty
+    }
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 28) {
-                    // Header branding
-                    VStack(spacing: 12) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color(red: 0.145, green: 0.388, blue: 0.922), Color(red: 0.059, green: 0.090, blue: 0.165)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
+            ZStack {
+                AtmosphericBackground(tint: DS.cobalt)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 28) {
+                        // Brand Signature Emblem
+                        VStack(spacing: 14) {
+                            ZStack {
+                                Circle()
+                                    .fill(DS.cobalt.opacity(0.22))
+                                    .frame(width: 112, height: 112)
+                                    .blur(radius: 22)
+
+                                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                    .fill(DS.horologySapphireGradient)
+                                    .frame(width: 82, height: 82)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                            .strokeBorder(DS.specularRim, lineWidth: 1)
                                     )
-                                )
-                                .frame(width: 82, height: 82)
-                                .shadow(color: Color.blue.opacity(0.28), radius: 14, y: 8)
+                                    .shadow(color: DS.cobalt.opacity(0.32), radius: 20, y: 10)
 
-                            Image(systemName: "person.badge.clock.fill")
-                                .font(.system(size: 38, weight: .semibold))
-                                .foregroundStyle(.white)
-                        }
+                                Image(systemName: "person.badge.clock.fill")
+                                    .font(.system(size: 36, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            }
 
-                        Text("Absensi Loewix")
-                            .font(.system(.title, design: .rounded).weight(.bold))
-                        Text("Portal Presensi Karyawan Gravitti Tech")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.top, 36)
-
-                    // Form Card
-                    VStack(spacing: 16) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Username")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            HStack(spacing: 10) {
-                                Image(systemName: "person.fill")
+                            VStack(spacing: 5) {
+                                Text("Absensi Loewix")
+                                    .font(.system(size: 30, weight: .heavy, design: .rounded))
+                                    .tracking(-0.5)
+                                Text("Gravitti Technology • Employee Portal")
+                                    .font(.footnote.weight(.medium))
                                     .foregroundStyle(.secondary)
-                                    .frame(width: 20)
-                                TextField("Masukkan username", text: $username)
+                            }
+                        }
+                        .padding(.top, 38)
+
+                        // Sculpted Login Card
+                        VStack(alignment: .leading, spacing: 18) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Masuk ke Akun")
+                                    .font(.system(.title3, design: .rounded).weight(.bold))
+                                Text("Gunakan username dan password portal karyawan Anda.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            VStack(spacing: 14) {
+                                inputField(
+                                    label: "USERNAME",
+                                    icon: "person.fill",
+                                    isFocused: focusedField == .username
+                                ) {
+                                    TextField("Masukkan username", text: $username)
+                                        .textInputAutocapitalization(.never)
+                                        .autocorrectionDisabled()
+                                        .textContentType(.username)
+                                        .submitLabel(.next)
+                                        .focused($focusedField, equals: .username)
+                                        .onSubmit { focusedField = .password }
+                                }
+
+                                inputField(
+                                    label: "PASSWORD",
+                                    icon: "lock.fill",
+                                    isFocused: focusedField == .password
+                                ) {
+                                    Group {
+                                        if showPassword {
+                                            TextField("Masukkan password", text: $password)
+                                        } else {
+                                            SecureField("Masukkan password", text: $password)
+                                        }
+                                    }
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
-                                    .textContentType(.username)
-                                    .submitLabel(.next)
-                                    .focused($focusedField, equals: .username)
-                                    .onSubmit { focusedField = .password }
-                            }
-                            .padding(14)
-                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
+                                    .textContentType(.password)
+                                    .submitLabel(.go)
+                                    .focused($focusedField, equals: .password)
+                                    .onSubmit { performLogin() }
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Password")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            HStack(spacing: 10) {
-                                Image(systemName: "lock.fill")
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 20)
-                                Group {
-                                    if showPassword {
-                                        TextField("Masukkan password", text: $password)
+                                    Button {
+                                        Haptics.light()
+                                        showPassword.toggle()
+                                    } label: {
+                                        Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            if let errorMessage {
+                                HStack(alignment: .top, spacing: 10) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .foregroundStyle(DS.coral)
+                                        .font(.subheadline)
+                                    Text(errorMessage)
+                                        .font(.footnote.weight(.medium))
+                                        .foregroundStyle(DS.coral)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(12)
+                                .background(DS.coral.opacity(0.10), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                        .strokeBorder(DS.coral.opacity(0.24), lineWidth: 0.7)
+                                )
+                            }
+
+                            Button(action: performLogin) {
+                                HStack(spacing: 8) {
+                                    if isLoading {
+                                        ProgressView()
+                                            .tint(.white)
                                     } else {
-                                        SecureField("Masukkan password", text: $password)
+                                        Text("Masuk")
+                                        Image(systemName: "arrow.right")
+                                            .font(.subheadline.weight(.bold))
                                     }
                                 }
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .textContentType(.password)
-                                .submitLabel(.go)
-                                .focused($focusedField, equals: .password)
-                                .onSubmit { performLogin() }
-
-                                Button {
-                                    showPassword.toggle()
-                                } label: {
-                                    Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
-                                        .foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.plain)
                             }
-                            .padding(14)
-                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .buttonStyle(PrimaryActionButtonStyle(disabled: !canSubmit))
+                            .disabled(!canSubmit)
+                            .padding(.top, 4)
                         }
+                        .bentoCard(padding: 22, radius: DS.radiusHero)
 
-                        if let errorMessage {
-                            HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.red)
-                                Text(errorMessage)
-                                    .font(.footnote)
-                                    .foregroundStyle(.red)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(12)
-                            .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        // Security Footnote
+                        HStack(spacing: 6) {
+                            Image(systemName: "lock.shield.fill")
+                                .font(.caption2)
+                                .foregroundStyle(DS.emerald)
+                            Text("Sesi terenkripsi & tersimpan aman di iOS Keychain")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.secondary)
                         }
-
-                        Button(action: performLogin) {
-                            HStack {
-                                if isLoading {
-                                    ProgressView()
-                                        .tint(.white)
-                                } else {
-                                    Text("Masuk")
-                                        .font(.headline)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .disabled(isLoading || username.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
-                        .padding(.top, 4)
+                        .padding(.top, 2)
                     }
-                    .padding(20)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .shadow(color: .black.opacity(0.05), radius: 14, y: 6)
-
-                    // Subtle server settings trigger (berguna saat tes lokal vs produksi)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 32)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        Haptics.light()
                         serverURLInput = AppConfig.apiBaseURL
                         showServerSheet = true
                     } label: {
-                        Label("Pengaturan Server API", systemImage: "server.rack")
-                            .font(.footnote.weight(.medium))
+                        Image(systemName: "server.rack")
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
+                            .frame(width: 34, height: 34)
+                            .background(DS.surface.opacity(0.85), in: Circle())
+                            .overlay(Circle().strokeBorder(DS.hairline, lineWidth: 0.7))
                     }
-                    .padding(.top, 8)
+                    .accessibilityLabel("Pengaturan Server API")
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .sheet(isPresented: $showServerSheet) {
                 NavigationStack {
                     Form {
@@ -163,11 +194,11 @@ struct LoginView: View {
                         } header: {
                             Text("Base URL API Go")
                         } footer: {
-                            Text("Default produksi: \(AppConfig.defaultAPIBaseURL)\nUntuk tes lokal di Simulator, gunakan http://127.0.0.1:8080/api/v1")
+                            Text("Produksi: \(AppConfig.defaultAPIBaseURL)\nLokal Simulator: http://127.0.0.1:8080/api/v1")
                         }
 
                         Section {
-                            Button("Reset ke Default Produksi") {
+                            Button("Reset ke Server Produksi") {
                                 serverURLInput = AppConfig.defaultAPIBaseURL
                                 AppConfig.apiBaseURL = AppConfig.defaultAPIBaseURL
                                 showServerSheet = false
@@ -185,6 +216,7 @@ struct LoginView: View {
                                 AppConfig.apiBaseURL = serverURLInput
                                 showServerSheet = false
                             }
+                            .fontWeight(.semibold)
                         }
                     }
                 }
@@ -193,9 +225,40 @@ struct LoginView: View {
         }
     }
 
+    private func inputField<Content: View>(
+        label: String,
+        icon: String,
+        isFocused: Bool,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(label)
+                .font(.system(size: 10.5, weight: .bold))
+                .tracking(0.9)
+                .foregroundStyle(isFocused ? DS.cobalt : .secondary)
+
+            HStack(spacing: 11) {
+                Image(systemName: icon)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(isFocused ? DS.cobalt : .secondary)
+                    .frame(width: 20)
+                content()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .background(DS.surfaceMuted, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(isFocused ? DS.cobalt.opacity(0.75) : DS.hairline, lineWidth: isFocused ? 1.4 : 0.7)
+            )
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+        }
+    }
+
     private func performLogin() {
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !user.isEmpty, !password.isEmpty, !isLoading else { return }
+        Haptics.medium()
         focusedField = nil
         errorMessage = nil
         isLoading = true
@@ -203,7 +266,9 @@ struct LoginView: View {
         Task {
             do {
                 try await authStore.login(username: user, password: password)
+                Haptics.success()
             } catch {
+                Haptics.warning()
                 errorMessage = error.localizedDescription
             }
             isLoading = false
