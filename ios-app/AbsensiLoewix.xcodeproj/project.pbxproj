@@ -23,6 +23,11 @@
 		B10000140000000000000001 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000140000000000000001 /* HistoryView.swift */; };
 		B10000150000000000000001 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000150000000000000001 /* ProfileView.swift */; };
 		B10000160000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000160000000000000001 /* Assets.xcassets */; };
+		B10000180000000000000001 /* ServicesHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000180000000000000001 /* ServicesHubView.swift */; };
+		B10000190000000000000001 /* PayslipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000190000000000000001 /* PayslipView.swift */; };
+		B10000200000000000000001 /* LeaveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000200000000000000001 /* LeaveView.swift */; };
+		B10000210000000000000001 /* CashbonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000210000000000000001 /* CashbonView.swift */; };
+		B10000220000000000000001 /* AnnouncementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000220000000000000001 /* AnnouncementsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -44,6 +49,11 @@
 		A10000150000000000000001 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		A10000160000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A10000170000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000180000000000000001 /* ServicesHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServicesHubView.swift; sourceTree = "<group>"; };
+		A10000190000000000000001 /* PayslipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayslipView.swift; sourceTree = "<group>"; };
+		A10000200000000000000001 /* LeaveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveView.swift; sourceTree = "<group>"; };
+		A10000210000000000000001 /* CashbonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashbonView.swift; sourceTree = "<group>"; };
+		A10000220000000000000001 /* AnnouncementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnouncementsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -133,6 +143,11 @@
 				A10000130000000000000001 /* AttendanceView.swift */,
 				A10000140000000000000001 /* HistoryView.swift */,
 				A10000150000000000000001 /* ProfileView.swift */,
+				A10000180000000000000001 /* ServicesHubView.swift */,
+				A10000190000000000000001 /* PayslipView.swift */,
+				A10000200000000000000001 /* LeaveView.swift */,
+				A10000210000000000000001 /* CashbonView.swift */,
+				A10000220000000000000001 /* AnnouncementsView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -222,6 +237,11 @@
 				B10000130000000000000001 /* AttendanceView.swift in Sources */,
 				B10000140000000000000001 /* HistoryView.swift in Sources */,
 				B10000150000000000000001 /* ProfileView.swift in Sources */,
+				B10000180000000000000001 /* ServicesHubView.swift in Sources */,
+				B10000190000000000000001 /* PayslipView.swift in Sources */,
+				B10000200000000000000001 /* LeaveView.swift in Sources */,
+				B10000210000000000000001 /* CashbonView.swift in Sources */,
+				B10000220000000000000001 /* AnnouncementsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

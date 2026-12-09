@@ -56,6 +56,7 @@ func main() {
 	dashHandler := handlers.NewDashboardHandler(repo, cfg, loc)
 	attHandler := handlers.NewAttendanceHandler(repo, cfg, loc)
 	profHandler := handlers.NewProfileHandler(repo)
+	phase2Handler := handlers.NewPhase2Handler(repo, cfg, loc)
 
 	onUnauth := func(w http.ResponseWriter, msg string) {
 		handlers.WriteError(w, http.StatusUnauthorized, msg)
@@ -87,6 +88,14 @@ func main() {
 	mux.HandleFunc("GET /api/v1/attendance/history", jwtMgr.RequireAuth(attHandler.GetHistory, onUnauth))
 	mux.HandleFunc("GET /api/v1/profile", jwtMgr.RequireAuth(profHandler.GetProfile, onUnauth))
 	mux.HandleFunc("PUT /api/v1/profile", jwtMgr.RequireAuth(profHandler.UpdateProfile, onUnauth))
+
+	// Fase 2 endpoints (Slip Gaji, Cuti, Cashbon, Pengumuman)
+	mux.HandleFunc("GET /api/v1/payroll/slip", jwtMgr.RequireAuth(phase2Handler.GetPayslip, onUnauth))
+	mux.HandleFunc("GET /api/v1/leaves", jwtMgr.RequireAuth(phase2Handler.GetLeaves, onUnauth))
+	mux.HandleFunc("POST /api/v1/leaves", jwtMgr.RequireAuth(phase2Handler.CreateLeave, onUnauth))
+	mux.HandleFunc("GET /api/v1/cashbon", jwtMgr.RequireAuth(phase2Handler.GetCashbon, onUnauth))
+	mux.HandleFunc("POST /api/v1/cashbon", jwtMgr.RequireAuth(phase2Handler.CreateCashbon, onUnauth))
+	mux.HandleFunc("GET /api/v1/announcements", jwtMgr.RequireAuth(phase2Handler.GetAnnouncements, onUnauth))
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

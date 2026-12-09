@@ -172,6 +172,7 @@ struct DashboardData: Decodable {
     let today: TodayAttendance
     let attendanceSummary: AttendanceSummary
     let payrollEstimate: PayrollEstimate
+    let latestAnnouncement: AnnouncementItem?
 
     enum CodingKeys: String, CodingKey {
         case employee, shift, geofence, today
@@ -179,6 +180,7 @@ struct DashboardData: Decodable {
         case serverDateLabel = "server_date_label"
         case attendanceSummary = "attendance_summary"
         case payrollEstimate = "payroll_estimate"
+        case latestAnnouncement = "latest_announcement"
     }
 }
 
@@ -252,4 +254,196 @@ struct UpdateProfilePayload: Encodable {
         case nomorHandphone = "nomor_handphone"
         case nomorTelepon = "nomor_telepon"
     }
+}
+
+// MARK: - Fase 2 Models (Slip Gaji, Cuti, Cashbon, Pengumuman)
+
+struct PayslipLineItem: Decodable, Identifiable {
+    var id: String { "\(deskripsi)-\(jumlah)" }
+    let deskripsi: String
+    let jumlah: Double
+    let jumlahFormatted: String
+
+    enum CodingKeys: String, CodingKey {
+        case deskripsi, jumlah
+        case jumlahFormatted = "jumlah_formatted"
+    }
+}
+
+struct PayslipLeaveMeta: Decodable {
+    let jatah: Int
+    let terpakaiYTD: Int
+    let terpakaiBulanLalu: Int
+    let hariKenaDenda: Int
+
+    enum CodingKeys: String, CodingKey {
+        case jatah
+        case terpakaiYTD = "terpakai_ytd"
+        case terpakaiBulanLalu = "terpakai_bulan_lalu"
+        case hariKenaDenda = "hari_kena_denda"
+    }
+}
+
+struct PayslipData: Decodable {
+    let bulan: Int
+    let tahun: Int
+    let periodeLabel: String
+    let tanggalBayar: String
+    let nama: String
+    let nik: String
+    let nip: String
+    let jabatan: String
+    let namaBank: String
+    let nomorRekening: String
+    let pendapatan: [PayslipLineItem]
+    let potongan: [PayslipLineItem]
+    let subtotalPendapatan: Double
+    let subtotalPendapatanFormatted: String
+    let subtotalPotongan: Double
+    let subtotalPotonganFormatted: String
+    let gajiBersih: Double
+    let gajiBersihFormatted: String
+    let infoCuti: PayslipLeaveMeta
+
+    enum CodingKeys: String, CodingKey {
+        case bulan, tahun, nama, nik, nip, jabatan, pendapatan, potongan
+        case periodeLabel = "periode_label"
+        case tanggalBayar = "tanggal_bayar"
+        case namaBank = "nama_bank"
+        case nomorRekening = "nomor_rekening"
+        case subtotalPendapatan = "subtotal_pendapatan"
+        case subtotalPendapatanFormatted = "subtotal_pendapatan_formatted"
+        case subtotalPotongan = "subtotal_potongan"
+        case subtotalPotonganFormatted = "subtotal_potongan_formatted"
+        case gajiBersih = "gaji_bersih"
+        case gajiBersihFormatted = "gaji_bersih_formatted"
+        case infoCuti = "info_cuti"
+    }
+}
+
+struct LeaveStats: Decodable {
+    let tahun: Int
+    let jatah: Int
+    let terpakaiPotong: Int
+    let tidakPotong: Int
+    let sisa: Int
+    let cutiHak: Int
+    let cutiKhusus: Int
+    let cutiLainnya: Int
+
+    enum CodingKeys: String, CodingKey {
+        case tahun, jatah, sisa
+        case terpakaiPotong = "terpakai_potong"
+        case tidakPotong = "tidak_potong"
+        case cutiHak = "cuti_hak"
+        case cutiKhusus = "cuti_khusus"
+        case cutiLainnya = "cuti_lainnya"
+    }
+}
+
+struct LeaveItem: Decodable, Identifiable {
+    let id: Int
+    let tglMulai: String
+    let tglSelesai: String
+    let tglMulaiID: String
+    let tglSelesaiID: String
+    let durasiHari: Int
+    let jenis: String
+    let jenisLabel: String
+    let keterangan: String
+    let verif: String
+    let potongGaji: Bool
+    let buktiURL: String?
+    let createdAtLabel: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, jenis, keterangan, verif
+        case tglMulai = "tgl_mulai"
+        case tglSelesai = "tgl_selesai"
+        case tglMulaiID = "tgl_mulai_id"
+        case tglSelesaiID = "tgl_selesai_id"
+        case durasiHari = "durasi_hari"
+        case jenisLabel = "jenis_label"
+        case potongGaji = "potong_gaji"
+        case buktiURL = "bukti_url"
+        case createdAtLabel = "created_at_label"
+    }
+}
+
+struct LeavesData: Decodable {
+    let stats: LeaveStats
+    let items: [LeaveItem]
+}
+
+struct CashbonItem: Decodable, Identifiable {
+    let id: Int
+    let tanggal: String
+    let tanggalID: String
+    let jumlah: Double
+    let jumlahFormatted: String
+    let cicil: Int
+    let cicilanPerBulanFormatted: String
+    let keterangan: String
+    let status: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, tanggal, jumlah, cicil, keterangan, status
+        case tanggalID = "tanggal_id"
+        case jumlahFormatted = "jumlah_formatted"
+        case cicilanPerBulanFormatted = "cicilan_per_bulan_formatted"
+    }
+}
+
+struct CashbonData: Decodable {
+    let hasActiveRequest: Bool
+    let eligibleTenure: Bool
+    let maxLimit: Double
+    let maxLimitFormatted: String
+    let items: [CashbonItem]
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case hasActiveRequest = "has_active_request"
+        case eligibleTenure = "eligible_tenure"
+        case maxLimit = "max_limit"
+        case maxLimitFormatted = "max_limit_formatted"
+    }
+}
+
+struct AnnouncementLink: Decodable, Identifiable {
+    var id: String { url }
+    let title: String
+    let subtitle: String
+    let url: String
+    let kind: String
+}
+
+struct AnnouncementItem: Decodable, Identifiable {
+    let id: Int
+    let judul: String
+    let isiPlain: String
+    let snippet: String
+    let jenis: String
+    let jenisLabel: String
+    let createdAt: String
+    let createdAtLabel: String
+    let gambarURL: String?
+    let links: [AnnouncementLink]
+
+    enum CodingKeys: String, CodingKey {
+        case id, judul, snippet, jenis, links
+        case isiPlain = "isi_plain"
+        case jenisLabel = "jenis_label"
+        case createdAt = "created_at"
+        case createdAtLabel = "created_at_label"
+        case gambarURL = "gambar_url"
+    }
+}
+
+struct AnnouncementsData: Decodable {
+    let items: [AnnouncementItem]
+}
+
+struct SimpleStatusData: Decodable {
+    let status: String
 }

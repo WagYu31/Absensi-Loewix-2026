@@ -6,6 +6,7 @@ struct MainTabView: View {
     enum Tab {
         case dashboard
         case attendance
+        case services
         case history
         case profile
     }
@@ -23,6 +24,12 @@ struct MainTabView: View {
                     Label("Presensi", systemImage: "camera.viewfinder")
                 }
                 .tag(Tab.attendance)
+
+            ServicesHubView()
+                .tabItem {
+                    Label("Layanan", systemImage: "square.grid.2x2.fill")
+                }
+                .tag(Tab.services)
 
             HistoryView()
                 .tabItem {

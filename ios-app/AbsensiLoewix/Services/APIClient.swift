@@ -187,4 +187,104 @@ final class APIClient {
         req.httpBody = try JSONEncoder().encode(payload)
         return try await perform(req)
     }
+
+    // MARK: - Fase 2 Endpoints
+
+    func fetchPayslip(token: String, month: Int, year: Int) async throws -> PayslipData {
+        let url = try makeURL(
+            path: "/payroll/slip",
+            queryItems: [
+                URLQueryItem(name: "bulan", value: String(month)),
+                URLQueryItem(name: "tahun", value: String(year))
+            ]
+        )
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (PayslipData, String) = try await perform(req)
+        return data
+    }
+
+    func fetchLeaves(token: String, year: Int) async throws -> LeavesData {
+        let url = try makeURL(
+            path: "/leaves",
+            queryItems: [URLQueryItem(name: "tahun", value: String(year))]
+        )
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (LeavesData, String) = try await perform(req)
+        return data
+    }
+
+    func createLeave(
+        token: String,
+        tglMulai: String,
+        tglSelesai: String,
+        jenis: String,
+        keterangan: String,
+        buktiImageData: Data?
+    ) async throws -> String {
+        let url = try makeURL(path: "/leaves")
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        var body = Data()
+        func appendField(_ name: String, _ value: String) {
+            body.append(Data("--\(boundary)\r\n".utf8))
+            body.append(Data("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".utf8))
+            body.append(Data("\(value)\r\n".utf8))
+        }
+
+        appendField("tgl_mulai", tglMulai)
+        appendField("tgl_selesai", tglSelesai)
+        appendField("jenis", jenis)
+        appendField("keterangan", keterangan)
+
+        if let buktiImageData {
+            body.append(Data("--\(boundary)\r\n".utf8))
+            body.append(Data("Content-Disposition: form-data; name=\"bukti\"; filename=\"bukti_cuti.jpg\"\r\n".utf8))
+            body.append(Data("Content-Type: image/jpeg\r\n\r\n".utf8))
+            body.append(buktiImageData)
+            body.append(Data("\r\n".utf8))
+        }
+        body.append(Data("--\(boundary)--\r\n".utf8))
+        req.httpBody = body
+
+        let (_, msg): (SimpleStatusData, String) = try await perform(req)
+        return msg.isEmpty ? "Pengajuan cuti berhasil dikirim." : msg
+    }
+
+    func fetchCashbon(token: String) async throws -> CashbonData {
+        let url = try makeURL(path: "/cashbon")
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (CashbonData, String) = try await perform(req)
+        return data
+    }
+
+    func createCashbon(token: String, jumlah: Int, cicil: Int, keterangan: String) async throws -> String {
+        let url = try makeURL(path: "/cashbon")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload: [String: Any] = [
+            "jumlah": jumlah,
+            "cicil": cicil,
+            "keterangan": keterangan
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        let (_, msg): (SimpleStatusData, String) = try await perform(req)
+        return msg.isEmpty ? "Pengajuan cashbon berhasil dikirim." : msg
+    }
+
+    func fetchAnnouncements(token: String) async throws -> [AnnouncementItem] {
+        let url = try makeURL(path: "/announcements")
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (AnnouncementsData, String) = try await perform(req)
+        return data.items
+    }
 }

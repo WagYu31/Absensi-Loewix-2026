@@ -24,6 +24,7 @@ fi
 echo "==> 1. Menyiapkan folder ${TARGET_DIR}..."
 mkdir -p "${TARGET_DIR}"
 mkdir -p "${WEBROOT}/uploads/attendance"
+mkdir -p "${WEBROOT}/uploads/bukti_cuti"
 
 echo "==> 2. Memasang binary Go API..."
 systemctl stop absensi-api 2>/dev/null || true
@@ -68,6 +69,7 @@ fi
 if id -u www >/dev/null 2>&1; then
   chown -R www:www "${TARGET_DIR}"
   chown -R www:www "${WEBROOT}/uploads/attendance"
+  chown -R www:www "${WEBROOT}/uploads/bukti_cuti"
 fi
 
 echo "==> 4. Memasang & menjalankan systemd service absensi-api..."

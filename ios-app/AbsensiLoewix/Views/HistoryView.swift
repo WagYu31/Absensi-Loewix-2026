@@ -191,7 +191,7 @@ struct HistoryView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if let punch {
-                    VerifBadge(status: punch.verif)
+                    VerifBadge(status: punch.verif, compact: true)
                 }
             }
 

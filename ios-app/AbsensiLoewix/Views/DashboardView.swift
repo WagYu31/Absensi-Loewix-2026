@@ -9,6 +9,7 @@ struct DashboardView: View {
     @State private var errorMessage: String?
     @State private var hideSalary = false
     @State private var showPayrollBreakdown = false
+    @State private var selectedAnnouncement: AnnouncementItem?
 
     var body: some View {
         NavigationStack {
@@ -18,6 +19,9 @@ struct DashboardView: View {
                         headerGreetingCard(data)
                         todayStatusCard(data)
                         payrollCard(data.payrollEstimate)
+                        if let ann = data.latestAnnouncement {
+                            latestAnnouncementSection(ann)
+                        }
                         lastMonthSummaryCard(data.attendanceSummary)
                     } else if isLoading {
                         ProgressView("Memuat dashboard...")
@@ -38,6 +42,9 @@ struct DashboardView: View {
                 if dashboard == nil {
                     await loadDashboard()
                 }
+            }
+            .sheet(item: $selectedAnnouncement) { ann in
+                AnnouncementDetailSheet(item: ann)
             }
         }
     }
@@ -104,7 +111,7 @@ struct DashboardView: View {
                     .foregroundStyle(tint)
                 Spacer()
                 if let punch {
-                    VerifBadge(status: punch.verif)
+                    VerifBadge(status: punch.verif, compact: true)
                 }
             }
             if let punch {
@@ -191,19 +198,34 @@ struct DashboardView: View {
             .padding(12)
             .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-            Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                    showPayrollBreakdown.toggle()
+            HStack {
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                        showPayrollBreakdown.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(showPayrollBreakdown ? "Tutup Rincian" : "Rincian")
+                        Image(systemName: showPayrollBreakdown ? "chevron.up" : "chevron.down")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.9))
                 }
-            } label: {
-                HStack {
-                    Text(showPayrollBreakdown ? "Sembunyikan Rincian" : "Lihat Rincian Komponen")
-                        .font(.caption.weight(.semibold))
-                    Spacer()
-                    Image(systemName: showPayrollBreakdown ? "chevron.up" : "chevron.down")
-                        .font(.caption.weight(.semibold))
+
+                Spacer()
+
+                NavigationLink(destination: PayslipView()) {
+                    HStack(spacing: 4) {
+                        Text("Detail Slip Gaji")
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color(red: 0.016, green: 0.251, blue: 0.165))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color.white, in: Capsule())
                 }
-                .foregroundStyle(.white.opacity(0.9))
             }
 
             if showPayrollBreakdown && !hideSalary {
@@ -243,6 +265,26 @@ struct DashboardView: View {
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .foregroundStyle(isDeduction && amount > 0 ? Color(red: 1.0, green: 0.72, blue: 0.72) : .white)
+        }
+    }
+
+    private func latestAnnouncementSection(_ ann: AnnouncementItem) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Pengumuman Terbaru", systemImage: "megaphone.fill")
+                    .font(.headline)
+                Spacer()
+                NavigationLink("Semua", destination: AnnouncementsView())
+                    .font(.caption.weight(.semibold))
+            }
+            .padding(.horizontal, 4)
+
+            Button {
+                selectedAnnouncement = ann
+            } label: {
+                AnnouncementFeedCard(item: ann)
+            }
+            .buttonStyle(.plain)
         }
     }
 

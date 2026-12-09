@@ -29,14 +29,15 @@ type GeofenceConfig struct {
 }
 
 type DashboardData struct {
-	ServerTimeWIB     string                        `json:"server_time_wib"`
-	ServerDateLabel   string                        `json:"server_date_label"`
-	Employee          *repository.Employee          `json:"employee"`
-	Shift             domain.ShiftInfo              `json:"shift"`
-	Geofence          GeofenceConfig                `json:"geofence"`
-	Today             *repository.TodayAttendance   `json:"today"`
-	AttendanceSummary *repository.AttendanceSummary `json:"attendance_summary"`
-	PayrollEstimate   *repository.PayrollEstimate   `json:"payroll_estimate"`
+	ServerTimeWIB      string                        `json:"server_time_wib"`
+	ServerDateLabel    string                        `json:"server_date_label"`
+	Employee           *repository.Employee          `json:"employee"`
+	Shift              domain.ShiftInfo              `json:"shift"`
+	Geofence           GeofenceConfig                `json:"geofence"`
+	Today              *repository.TodayAttendance   `json:"today"`
+	AttendanceSummary  *repository.AttendanceSummary `json:"attendance_summary"`
+	PayrollEstimate    *repository.PayrollEstimate   `json:"payroll_estimate"`
+	LatestAnnouncement *repository.AnnouncementItem  `json:"latest_announcement,omitempty"`
 }
 
 func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) {
@@ -74,6 +75,11 @@ func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	var latestAnn *repository.AnnouncementItem
+	if anns, err := h.repo.GetAnnouncements(r.Context(), 1, h.loc); err == nil && len(anns) > 0 {
+		latestAnn = &anns[0]
+	}
+
 	dateLabel := fmt.Sprintf("%s, %s", domain.IndonesianDays[now.Weekday()], domain.FormatDateID(now))
 
 	WriteOK(w, "", DashboardData{
@@ -86,8 +92,9 @@ func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) 
 			OfficeLon:    h.cfg.OfficeLon,
 			RadiusMeters: h.cfg.OfficeRadiusMeters,
 		},
-		Today:             todayAtt,
-		AttendanceSummary: summary,
-		PayrollEstimate:   payroll,
+		Today:              todayAtt,
+		AttendanceSummary:  summary,
+		PayrollEstimate:    payroll,
+		LatestAnnouncement: latestAnn,
 	})
 }
