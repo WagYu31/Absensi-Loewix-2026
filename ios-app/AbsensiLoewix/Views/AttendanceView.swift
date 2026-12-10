@@ -1,4 +1,5 @@
 import CoreLocation
+import MapKit
 import SwiftUI
 import UIKit
 
@@ -18,6 +19,8 @@ struct AttendanceView: View {
     @State private var showConfirmSheet = false
     @State private var noticeText: String?
     @State private var noticeTone: InlineNotice.Tone = .info
+    @State private var mapFocusTarget: GeofenceMapFocus = .smart
+    @State private var mapFocusTrigger: Int = 0
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -40,17 +43,41 @@ struct AttendanceView: View {
     private var hasPulang: Bool { statusData?.today.pulang != nil }
     private var radiusMeters: Double { statusData?.geofence.radiusMeters ?? 150 }
 
+    private var officeCoordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(
+            latitude: statusData?.geofence.officeLat ?? -6.130189784035325,
+            longitude: statusData?.geofence.officeLon ?? 106.75142085117402
+        )
+    }
+
     private var isInRadius: Bool? {
         guard let d = locationManager.distanceToOfficeMeters else { return nil }
         return d <= radiusMeters
     }
 
+    private var formattedDistance: String? {
+        guard let dist = locationManager.distanceToOfficeMeters else { return nil }
+        if dist >= 1000 {
+            let km = dist / 1000.0
+            if km >= 100 {
+                let nf = NumberFormatter()
+                nf.numberStyle = .decimal
+                nf.groupingSeparator = "."
+                nf.maximumFractionDigits = 0
+                let str = nf.string(from: NSNumber(value: km.rounded())) ?? "\(Int(km.rounded()))"
+                return "\(str) km"
+            }
+            return String(format: "%.1f km", km).replacingOccurrences(of: ".", with: ",")
+        }
+        return "\(Int(dist.rounded())) m"
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
-                    clockTelemetryCard
-                    gpsStatusCard
+                VStack(spacing: 15) {
+                    geofenceMapHeroCard
+                    compactClockShiftCard
 
                     if let noticeText {
                         InlineNotice(text: noticeText, tone: noticeTone)
@@ -60,7 +87,7 @@ struct AttendanceView: View {
                     todayTimelineLogCard
                 }
                 .padding(.horizontal, DS.pagePadding)
-                .padding(.top, 10)
+                .padding(.top, 6)
                 .padding(.bottom, 28)
             }
             .background(DS.canvas.ignoresSafeArea())
@@ -91,45 +118,246 @@ struct AttendanceView: View {
         }
     }
 
-    // MARK: - Signature Optical Clock Card
+    // MARK: - Live Interactive Geofence Map Hero
 
-    private var clockTelemetryCard: some View {
-        VStack(spacing: 14) {
-            HStack {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(DS.emerald)
-                        .frame(width: 7, height: 7)
-                    Text("WAKTU SERVER WIB")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .tracking(1.0)
-                        .foregroundStyle(DS.inkSecondary)
+    private var geofenceMapHeroCard: some View {
+        let statusColor: Color = {
+            if locationManager.errorMessage != nil { return DS.danger }
+            if let inside = isInRadius { return inside ? DS.emerald : DS.warning }
+            return DS.cerulean
+        }()
+        let statusLabel: String = {
+            if locationManager.errorMessage != nil { return "GPS Nonaktif" }
+            if let inside = isInRadius { return inside ? "Dalam Radius" : "Di Luar Radius" }
+            return "Mencari GPS..."
+        }()
+
+        return ZStack {
+            // Real Apple Maps view with Office Pin, Geofence Radius Circle & Live Blue User Dot
+            AttendanceGeofenceMapView(
+                officeCoordinate: officeCoordinate,
+                userCoordinate: locationManager.coordinate,
+                radiusMeters: radiusMeters,
+                isInRadius: isInRadius ?? false,
+                focusTarget: mapFocusTarget,
+                focusTrigger: mapFocusTrigger
+            )
+            .frame(height: 248)
+
+            // Subtle top & bottom gradient scrims for crisp floating HUD legibility
+            VStack {
+                LinearGradient(
+                    colors: [Color.black.opacity(0.20), Color.clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 54)
+                Spacer()
+                LinearGradient(
+                    colors: [Color.clear, Color.black.opacity(0.28)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 68)
+            }
+            .allowsHitTesting(false)
+
+            // Floating HUD Overlay (Apple Maps / Uber Frosted Glass Style)
+            VStack {
+                // Top Floating Row: Geofence Status Pill + Radius Badge
+                HStack(alignment: .center, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(statusColor)
+                            .frame(width: 8, height: 8)
+                            .overlay(
+                                Circle()
+                                    .stroke(statusColor.opacity(0.35), lineWidth: 3)
+                            )
+
+                        Text(statusLabel)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DS.ink)
+
+                        if let dist = formattedDistance {
+                            Text("·")
+                                .foregroundStyle(DS.inkTertiary)
+                            Text(dist)
+                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(statusColor)
+                        }
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6.5)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.65), lineWidth: 0.8))
+                    .shadow(color: Color.black.opacity(0.10), radius: 6, y: 2)
+
+                    Spacer(minLength: 4)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "circle.dashed")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(DS.cerulean)
+                        Text("\(Int(radiusMeters)) m")
+                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(DS.ink)
+                    }
+                    .padding(.horizontal, 9.5)
+                    .padding(.vertical, 6.5)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.65), lineWidth: 0.8))
+                    .shadow(color: Color.black.opacity(0.10), radius: 6, y: 2)
                 }
 
                 Spacer()
 
-                if let shift = statusData?.shift {
-                    Text(shift.name)
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundStyle(DS.cerulean)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(DS.ceruleanTint))
+                // Bottom Floating Row: Live Address Capsule + Map Focus Controls
+                HStack(alignment: .bottom, spacing: 10) {
+                    HStack(spacing: 7) {
+                        Image(systemName: locationManager.errorMessage != nil ? "location.slash.fill" : "mappin.and.ellipse")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(statusColor)
+
+                        Text(locationManager.errorMessage ?? locationManager.addressText)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(DS.ink)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.65), lineWidth: 0.8)
+                    )
+                    .shadow(color: Color.black.opacity(0.10), radius: 6, y: 2)
+
+                    // Vertical Apple-Maps-style floating action controls
+                    HStack(spacing: 6) {
+                        mapControlButton(
+                            icon: "building.2.fill",
+                            tint: DS.cerulean,
+                            accessibility: "Fokus Titik Kantor"
+                        ) {
+                            Haptics.light()
+                            mapFocusTarget = .office
+                            mapFocusTrigger += 1
+                        }
+
+                        mapControlButton(
+                            icon: "location.fill",
+                            tint: DS.emerald,
+                            accessibility: "Fokus Posisi Saya"
+                        ) {
+                            Haptics.light()
+                            if locationManager.coordinate != nil {
+                                mapFocusTarget = .user
+                                mapFocusTrigger += 1
+                            } else {
+                                locationManager.refreshOnce()
+                            }
+                        }
+
+                        Button {
+                            Haptics.light()
+                            locationManager.refreshOnce()
+                        } label: {
+                            Group {
+                                if locationManager.isLocating {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: "arrow.clockwise")
+                                        .font(.system(size: 12.5, weight: .bold))
+                                        .foregroundStyle(DS.ink)
+                                }
+                            }
+                            .frame(width: 34, height: 34)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.65), lineWidth: 0.8))
+                            .shadow(color: Color.black.opacity(0.10), radius: 5, y: 2)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Perbarui Lokasi")
+                    }
                 }
             }
+            .padding(12)
+        }
+        .frame(height: 248)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(DS.border, lineWidth: 0.9)
+        )
+        .shadow(color: Color(hex: 0x0B2B5C, opacity: 0.08), radius: 14, y: 6)
+    }
 
-            VStack(spacing: 4) {
-                Text(Self.clockFormatter.string(from: now))
-                    .font(.system(size: 54, weight: .bold, design: .rounded))
-                    .tracking(-1.5)
-                    .monospacedDigit()
-                    .foregroundStyle(DS.ink)
+    private func mapControlButton(
+        icon: String,
+        tint: Color,
+        accessibility: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 12.5, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: 34, height: 34)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.65), lineWidth: 0.8))
+                .shadow(color: Color.black.opacity(0.10), radius: 5, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibility)
+    }
 
-                Text(Self.dateFormatter.string(from: now))
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(DS.inkSecondary)
+    // MARK: - Compact Precision Clock & Shift Progress Card
+
+    private var compactClockShiftCard: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(DS.emerald)
+                            .frame(width: 6.5, height: 6.5)
+                        Text("WAKTU SERVER WIB")
+                            .font(.system(size: 10, weight: .heavy))
+                            .tracking(0.9)
+                            .foregroundStyle(DS.inkSecondary)
+                    }
+
+                    Text(Self.clockFormatter.string(from: now))
+                        .font(.system(size: 38, weight: .bold, design: .rounded))
+                        .tracking(-1.0)
+                        .monospacedDigit()
+                        .foregroundStyle(DS.ink)
+                }
+
+                Spacer(minLength: 8)
+
+                VStack(alignment: .trailing, spacing: 5) {
+                    if let shift = statusData?.shift {
+                        Text(shift.name)
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(DS.cerulean)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(DS.ceruleanTint))
+                    }
+
+                    Text(Self.dateFormatter.string(from: now))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(DS.inkSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
             }
-            .padding(.vertical, 4)
 
             if let shift = statusData?.shift {
                 ShiftTimelineBar(
@@ -141,107 +369,25 @@ struct AttendanceView: View {
                 )
             }
         }
-        .padding(18)
-        .background(
-            ZStack {
-                DS.surface
-                OpticalRingsPattern(
-                    color: DS.cerulean,
-                    lineOpacity: 0.065,
-                    centerOffset: UnitPoint(x: 0.92, y: 0.14)
-                )
-            }
-        )
+        .padding(.horizontal, 16)
+        .padding(.vertical, 15)
+        .background(DS.surface)
         .overlay(alignment: .top) {
             LinearGradient(
                 colors: (hasMasuk && hasPulang)
-                    ? [Color(hex: 0x16C17F), Color(hex: 0x079361)]
+                    ? [Color(hex: 0x16D296), Color(hex: 0x08B281)]
                     : [Color(hex: 0x35A7FF), Color(hex: 0x1882F5)],
                 startPoint: .leading,
                 endPoint: .trailing
             )
-            .frame(height: 4)
+            .frame(height: 3.5)
         }
-        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(DS.border, lineWidth: 0.75)
         )
-    }
-
-    // MARK: - Precision GPS Location Card
-
-    private var gpsStatusCard: some View {
-        let dotColor: Color = {
-            if locationManager.errorMessage != nil { return DS.danger }
-            if let inside = isInRadius { return inside ? DS.emerald : DS.warning }
-            return DS.cerulean
-        }()
-        let tintBg: Color = {
-            if locationManager.errorMessage != nil { return DS.dangerTint }
-            if let inside = isInRadius { return inside ? DS.emeraldTint : DS.warningTint }
-            return DS.ceruleanTint
-        }()
-        let title: String = {
-            if locationManager.errorMessage != nil { return "Lokasi Tidak Terdeteksi" }
-            if let inside = isInRadius { return inside ? "Dalam Radius Kantor" : "Di Luar Radius Kantor" }
-            return "Mendeteksi Lokasi GPS..."
-        }()
-
-        return HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(tintBg)
-                    .frame(width: 42, height: 42)
-                Image(systemName: locationManager.errorMessage != nil ? "location.slash.fill" : "location.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(dotColor)
-            }
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 7) {
-                    Text(title)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(DS.ink)
-
-                    if let dist = locationManager.distanceToOfficeMeters {
-                        Text("\(Int(dist.rounded())) m")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(dotColor)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(tintBg))
-                    }
-                }
-
-                Text(locationManager.errorMessage ?? locationManager.addressText)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(DS.inkSecondary)
-                    .lineLimit(2)
-            }
-
-            Spacer(minLength: 4)
-
-            Button {
-                Haptics.light()
-                locationManager.refreshOnce()
-            } label: {
-                Group {
-                    if locationManager.isLocating {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(DS.cerulean)
-                    }
-                }
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(DS.surfaceMuted))
-            }
-            .buttonStyle(.plain)
-        }
-        .loewixCard(padding: 14)
+        .shadow(color: Color(hex: 0x1864C8, opacity: 0.05), radius: 10, y: 4)
     }
 
     // MARK: - Single Focused Action CTA
@@ -279,7 +425,7 @@ struct AttendanceView: View {
             )
         } else if !hasMasuk {
             let locked = statusData?.shift.isPastCheckInLock ?? false
-            VStack(spacing: 8) {
+            VStack(spacing: 7) {
                 Button {
                     Haptics.medium()
                     startPunchFlow(type: "masuk")
@@ -296,11 +442,16 @@ struct AttendanceView: View {
                     Text("Batas absen masuk shift Anda adalah pukul \(limit) WIB.")
                         .font(.system(size: 12))
                         .foregroundStyle(DS.warning)
+                } else if isInRadius == false {
+                    Text("Di luar radius \(Int(radiusMeters)) m — presensi tetap bisa dikirim dan akan diverifikasi HR.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DS.inkSecondary)
+                        .multilineTextAlignment(.center)
                 }
             }
         } else {
             let locked = statusData?.shift.isBeforeCheckOut ?? false
-            VStack(spacing: 8) {
+            VStack(spacing: 7) {
                 Button {
                     Haptics.medium()
                     startPunchFlow(type: "pulang")
@@ -317,6 +468,11 @@ struct AttendanceView: View {
                     Text("Absen pulang dibuka mulai pukul \(minOut) WIB.")
                         .font(.system(size: 12))
                         .foregroundStyle(DS.inkSecondary)
+                } else if isInRadius == false {
+                    Text("Di luar radius \(Int(radiusMeters)) m — presensi tetap bisa dikirim dan akan diverifikasi HR.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DS.inkSecondary)
+                        .multilineTextAlignment(.center)
                 }
             }
         }
@@ -353,7 +509,6 @@ struct AttendanceView: View {
         showBottomLine: Bool
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            // Timeline node & connector
             VStack(spacing: 0) {
                 Circle()
                     .fill(punch != nil ? accent : DS.surfaceMuted)
@@ -452,14 +607,14 @@ struct AttendanceView: View {
                             .multilineTextAlignment(.trailing)
                             .lineLimit(2)
                     }
-                    if let dist = locationManager.distanceToOfficeMeters {
+                    if let dist = locationManager.distanceToOfficeMeters, let formatted = formattedDistance {
                         Divider().overlay(DS.border)
                         HStack {
                             Text("Status Radius")
                                 .font(.system(size: 13))
                                 .foregroundStyle(DS.inkSecondary)
                             Spacer()
-                            Text(dist <= radiusMeters ? "Otomatis Terverifikasi (\(Int(dist.rounded())) m)" : "Perlu Verifikasi Admin (\(Int(dist.rounded())) m)")
+                            Text(dist <= radiusMeters ? "Otomatis Terverifikasi (\(formatted))" : "Perlu Verifikasi Admin (\(formatted))")
                                 .font(.system(size: 12.5, weight: .bold))
                                 .foregroundStyle(dist <= radiusMeters ? DS.emerald : DS.warning)
                         }
@@ -565,6 +720,234 @@ struct AttendanceView: View {
             showConfirmSheet = false
             noticeTone = .error
             noticeText = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Interactive Apple Maps Geofence View (Office Pin + Radius Circle + Live User Dot)
+
+private enum GeofenceMapFocus: Equatable {
+    case smart
+    case office
+    case user
+}
+
+private final class OfficePinAnnotation: NSObject, MKAnnotation {
+    @objc dynamic var coordinate: CLLocationCoordinate2D
+    var title: String? = "Kantor Loewix"
+    var subtitle: String?
+
+    init(coordinate: CLLocationCoordinate2D, radiusMeters: Double) {
+        self.coordinate = coordinate
+        self.subtitle = "Zona presensi · Radius \(Int(radiusMeters)) m"
+        super.init()
+    }
+}
+
+private struct AttendanceGeofenceMapView: UIViewRepresentable {
+    let officeCoordinate: CLLocationCoordinate2D
+    let userCoordinate: CLLocationCoordinate2D?
+    let radiusMeters: Double
+    let isInRadius: Bool
+    let focusTarget: GeofenceMapFocus
+    let focusTrigger: Int
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(isInRadius: isInRadius)
+    }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView()
+        map.delegate = context.coordinator
+        map.showsUserLocation = true
+        map.showsCompass = false
+        map.showsScale = false
+        map.isRotateEnabled = false
+        map.isPitchEnabled = false
+        map.pointOfInterestFilter = .excludingAll
+
+        // Initial camera tightly framing the office pin & glowing geofence radius circle
+        let spanMeters = max(radiusMeters * 3.8, 420)
+        let region = MKCoordinateRegion(
+            center: officeCoordinate,
+            latitudinalMeters: spanMeters,
+            longitudinalMeters: spanMeters
+        )
+        map.setRegion(region, animated: false)
+        syncOverlaysAndPin(on: map, coordinator: context.coordinator)
+        return map
+    }
+
+    func updateUIView(_ map: MKMapView, context: Context) {
+        let coord = context.coordinator
+        let radiusChanged = abs(coord.lastRadius - radiusMeters) > 0.5
+        let officeChanged = abs(coord.lastOffice.latitude - officeCoordinate.latitude) > 0.00001
+            || abs(coord.lastOffice.longitude - officeCoordinate.longitude) > 0.00001
+        let statusChanged = coord.isInRadius != isInRadius
+
+        coord.isInRadius = isInRadius
+
+        if radiusChanged || officeChanged || statusChanged || coord.lastRadius == 0 {
+            syncOverlaysAndPin(on: map, coordinator: coord)
+        }
+
+        // Apply smart initial framing once user location arrives (if nearby) OR explicit focus button taps
+        let shouldRefocus = (coord.lastFocusTrigger != focusTrigger) || (!coord.didAutoFitUser && userCoordinate != nil)
+        guard shouldRefocus else { return }
+
+        coord.lastFocusTrigger = focusTrigger
+        if userCoordinate != nil {
+            coord.didAutoFitUser = true
+        }
+
+        switch focusTarget {
+        case .office:
+            focusOnOffice(map: map, animated: true)
+        case .user:
+            if let userCoord = userCoordinate {
+                let region = MKCoordinateRegion(
+                    center: userCoord,
+                    latitudinalMeters: 420,
+                    longitudinalMeters: 420
+                )
+                map.setRegion(region, animated: true)
+            } else {
+                focusOnOffice(map: map, animated: true)
+            }
+        case .smart:
+            if let userCoord = userCoordinate {
+                let officeLoc = CLLocation(latitude: officeCoordinate.latitude, longitude: officeCoordinate.longitude)
+                let userLoc = CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude)
+                let dist = officeLoc.distance(from: userLoc)
+                // If user is within 1.5 km, frame BOTH the user dot and the full office radius circle!
+                if dist <= 1500 {
+                    let midLat = (officeCoordinate.latitude + userCoord.latitude) * 0.5
+                    let midLon = (officeCoordinate.longitude + userCoord.longitude) * 0.5
+                    let span = max(dist * 2.5 + radiusMeters * 2.2, radiusMeters * 3.8)
+                    let region = MKCoordinateRegion(
+                        center: CLLocationCoordinate2D(latitude: midLat, longitude: midLon),
+                        latitudinalMeters: span,
+                        longitudinalMeters: span
+                    )
+                    map.setRegion(region, animated: true)
+                } else {
+                    // When far away (e.g. remote / Simulator), keep the crisp office radius circle prominently framed!
+                    focusOnOffice(map: map, animated: true)
+                }
+            } else {
+                focusOnOffice(map: map, animated: false)
+            }
+        }
+    }
+
+    private func focusOnOffice(map: MKMapView, animated: Bool) {
+        let spanMeters = max(radiusMeters * 3.8, 420)
+        let region = MKCoordinateRegion(
+            center: officeCoordinate,
+            latitudinalMeters: spanMeters,
+            longitudinalMeters: spanMeters
+        )
+        map.setRegion(region, animated: animated)
+    }
+
+    private func syncOverlaysAndPin(on map: MKMapView, coordinator: Coordinator) {
+        coordinator.lastOffice = officeCoordinate
+        coordinator.lastRadius = radiusMeters
+
+        map.removeOverlays(map.overlays)
+        let circle = MKCircle(center: officeCoordinate, radius: radiusMeters)
+        map.addOverlay(circle)
+
+        let existingPins = map.annotations.compactMap { $0 as? OfficePinAnnotation }
+        map.removeAnnotations(existingPins)
+        let pin = OfficePinAnnotation(coordinate: officeCoordinate, radiusMeters: radiusMeters)
+        map.addAnnotation(pin)
+    }
+
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        var isInRadius: Bool
+        var lastOffice = CLLocationCoordinate2D(latitude: 0, longitude: 0)
+        var lastRadius: Double = 0
+        var lastFocusTrigger: Int = 0
+        var didAutoFitUser = false
+
+        init(isInRadius: Bool) {
+            self.isInRadius = isInRadius
+        }
+
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            guard let circle = overlay as? MKCircle else {
+                return MKOverlayRenderer(overlay: overlay)
+            }
+            let renderer = MKCircleRenderer(circle: circle)
+            let accent = isInRadius
+                ? UIColor(red: 0.06, green: 0.72, blue: 0.49, alpha: 1.0) // Vivid Emerald
+                : UIColor(red: 0.09, green: 0.51, blue: 0.96, alpha: 1.0) // Bright Loewix Azure
+            renderer.fillColor = accent.withAlphaComponent(0.18)
+            renderer.strokeColor = accent.withAlphaComponent(0.88)
+            renderer.lineWidth = 2.2
+            renderer.lineDashPattern = [6, 4]
+            return renderer
+        }
+
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard annotation is OfficePinAnnotation else { return nil }
+            let id = "LoewixOfficePin"
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: id)
+                ?? MKAnnotationView(annotation: annotation, reuseIdentifier: id)
+            view.annotation = annotation
+            view.canShowCallout = true
+            view.image = Self.makeOfficePinImage(isInRadius: isInRadius)
+            view.centerOffset = CGPoint(x: 0, y: -16)
+            return view
+        }
+
+        private static func makeOfficePinImage(isInRadius: Bool) -> UIImage {
+            let size = CGSize(width: 40, height: 46)
+            let renderer = UIGraphicsImageRenderer(size: size)
+            let accent = isInRadius
+                ? UIColor(red: 0.06, green: 0.72, blue: 0.49, alpha: 1.0)
+                : UIColor(red: 0.09, green: 0.51, blue: 0.96, alpha: 1.0)
+
+            return renderer.image { ctx in
+                let cg = ctx.cgContext
+                // Soft ground shadow dot
+                cg.setFillColor(UIColor.black.withAlphaComponent(0.22).cgColor)
+                cg.fillEllipse(in: CGRect(x: 13, y: 39, width: 14, height: 5))
+
+                // Crisp teardrop pointer tail
+                let tail = UIBezierPath()
+                tail.move(to: CGPoint(x: 14, y: 30))
+                tail.addLine(to: CGPoint(x: 26, y: 30))
+                tail.addLine(to: CGPoint(x: 20, y: 41))
+                tail.close()
+                accent.setFill()
+                tail.fill()
+
+                // Main circular badge with crisp white rim
+                let badgeRect = CGRect(x: 4, y: 2, width: 32, height: 32)
+                let badgePath = UIBezierPath(ovalIn: badgeRect)
+                UIColor.white.setFill()
+                badgePath.fill()
+
+                let innerRect = badgeRect.insetBy(dx: 2.5, dy: 2.5)
+                accent.setFill()
+                UIBezierPath(ovalIn: innerRect).fill()
+
+                // Crisp white SF Symbol building icon inside badge
+                let cfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)
+                if let sym = UIImage(systemName: "building.2.fill", withConfiguration: cfg)?
+                    .withTintColor(.white, renderingMode: .alwaysOriginal) {
+                    let symSize = sym.size
+                    let symRect = CGRect(
+                        x: innerRect.midX - symSize.width / 2,
+                        y: innerRect.midY - symSize.height / 2,
+                        width: symSize.width,
+                        height: symSize.height
+                    )
+                    sym.draw(in: symRect)
+                }
+            }
         }
     }
 }
