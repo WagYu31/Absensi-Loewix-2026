@@ -53,9 +53,10 @@ struct LoginView: View {
                                     .font(.system(size: 25, weight: .bold))
                                     .foregroundStyle(DS.ink)
 
-                                Text("Presensi & slip gaji Loewix siap diakses")
+                                Text("Kelola presensi, jadwal kerja, dan slip gaji Anda")
                                     .font(.system(size: 13.5, weight: .regular))
                                     .foregroundStyle(DS.inkSecondary)
+                                    .multilineTextAlignment(.center)
                             }
                             .padding(.top, 26)
                             .padding(.bottom, 4)
@@ -67,8 +68,8 @@ struct LoginView: View {
                             // Pill Inputs (clean, airy, zero stacked clutter)
                             VStack(spacing: 13) {
                                 pillTextField(
-                                    icon: "envelope",
-                                    placeholder: "NIP, email, atau nama",
+                                    icon: "person",
+                                    placeholder: "NIP, username, atau email",
                                     text: $username,
                                     field: .username
                                 )
@@ -97,7 +98,7 @@ struct LoginView: View {
                                                     .foregroundStyle(.white)
                                             }
                                         }
-                                        Text("Ingat saya")
+                                        Text("Ingat Akun")
                                             .font(.system(size: 13, weight: .medium))
                                             .foregroundStyle(DS.inkSecondary)
                                     }
@@ -110,7 +111,7 @@ struct LoginView: View {
                                     Haptics.light()
                                     showForgotSheet = true
                                 } label: {
-                                    Text("Lupa kata sandi?")
+                                    Text("Lupa Kata Sandi?")
                                         .font(.system(size: 13, weight: .semibold))
                                         .foregroundStyle(royalBlueEnd)
                                 }
@@ -157,7 +158,7 @@ struct LoginView: View {
                             // Subtle brand divider + official Loewix signature footer
                             HStack(spacing: 12) {
                                 Rectangle().fill(DS.border).frame(height: 0.8)
-                                Text("PORTAL KARYAWAN")
+                                Text("PORTAL KARYAWAN RESMI")
                                     .font(.system(size: 10, weight: .bold))
                                     .tracking(1.4)
                                     .foregroundStyle(DS.inkTertiary)
@@ -169,7 +170,7 @@ struct LoginView: View {
                             VStack(spacing: 8) {
                                 LoewixWordmark(height: 22)
 
-                                Text("Gravitti Technology · Loewix HR")
+                                Text("© 2026 Gravitti Technology")
                                     .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(DS.inkTertiary)
 
@@ -223,20 +224,20 @@ struct LoginView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Lupa Kata Sandi?")
+                        Text("Pemulihan Akses Akun")
                             .font(.system(size: 21, weight: .bold))
                             .foregroundStyle(DS.ink)
-                        Text("Demi keamanan data absensi & penggajian, reset kata sandi akun karyawan dilakukan melalui HR / Admin Loewix.")
+                        Text("Demi keamanan data kepegawaian dan penggajian, pengaturan ulang kata sandi dilakukan langsung oleh tim HR atau Administrator Loewix.")
                             .font(.system(size: 14.5))
                             .foregroundStyle(DS.inkSecondary)
                             .lineSpacing(4)
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Label("Hubungi Admin HR untuk reset kata sandi", systemImage: "person.badge.shield.checkmark.fill")
+                        Label("Hubungi tim HR atau Administrator sistem", systemImage: "person.badge.shield.checkmark.fill")
                             .font(.system(size: 13.5, weight: .medium))
                             .foregroundStyle(DS.ink)
-                        Label("Sebutkan NIP atau NIK karyawan Anda", systemImage: "number.circle.fill")
+                        Label("Sertakan nama lengkap serta NIP atau NIK Anda", systemImage: "number.circle.fill")
                             .font(.system(size: 13.5, weight: .medium))
                             .foregroundStyle(DS.ink)
                     }
@@ -244,14 +245,14 @@ struct LoginView: View {
 
                     Spacer()
 
-                    Button("Mengerti") {
+                    Button("Tutup") {
                         showForgotSheet = false
                     }
                     .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
                 }
                 .padding(22)
                 .background(DS.canvasPure.ignoresSafeArea())
-                .navigationTitle("Bantuan Login")
+                .navigationTitle("Bantuan Akses")
                 .navigationBarTitleDisplayMode(.inline)
             }
             .presentationDetents([.medium])
@@ -330,9 +331,9 @@ struct LoginView: View {
 
             Group {
                 if isPasswordVisible {
-                    TextField("Kata sandi", text: $password)
+                    TextField("Kata Sandi", text: $password)
                 } else {
-                    SecureField("Kata sandi", text: $password)
+                    SecureField("Kata Sandi", text: $password)
                 }
             }
             .focused($focusedField, equals: .password)
@@ -368,7 +369,7 @@ struct LoginView: View {
         let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedUser.isEmpty, !password.isEmpty else {
             Haptics.warning()
-            errorMessage = "Masukkan NIP/Email dan kata sandi terlebih dahulu."
+            errorMessage = "Mohon masukkan NIP/Email dan kata sandi Anda."
             return
         }
 

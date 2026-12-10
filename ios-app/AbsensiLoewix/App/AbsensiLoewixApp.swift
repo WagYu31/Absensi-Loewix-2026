@@ -103,10 +103,10 @@ private struct SplashLoadingView: View {
                         .frame(width: max(0, 132 * fillProgress), height: 2.5)
                 }
 
-                Text("Presensi cepat, kerja lebih terukur")
+                Text("Sistem Presensi & Manajemen Karyawan")
                     .font(.system(size: 13.5, weight: .medium))
                     .tracking(0.3)
-                    .foregroundStyle(Color.white.opacity(0.76))
+                    .foregroundStyle(Color.white.opacity(0.78))
                     .offset(y: taglineVisible ? 0 : 6)
                     .opacity(taglineVisible ? 1.0 : 0.0)
             }
@@ -203,17 +203,17 @@ private struct BiometricLockView: View {
                 .padding(.top, 8)
 
                 VStack(spacing: 6) {
-                    Text("Aplikasi Terkunci")
+                    Text("Akses Dilindungi")
                         .font(.system(size: 21, weight: .bold))
                         .foregroundStyle(DS.ink)
-                    Text("Gunakan Face ID untuk membuka Absensi Loewix.")
+                    Text("Verifikasi identitas dengan Face ID untuk melanjutkan.")
                         .font(.system(size: 14))
                         .foregroundStyle(DS.inkSecondary)
                         .multilineTextAlignment(.center)
                 }
 
                 if unlockFailed {
-                    InlineNotice(text: "Autentikasi dibatalkan. Ketuk tombol di bawah untuk mencoba lagi.", tone: .warning)
+                    InlineNotice(text: "Autentikasi dibatalkan. Ketuk tombol di bawah untuk mencoba kembali.", tone: .warning)
                 }
 
                 Button {
@@ -223,7 +223,7 @@ private struct BiometricLockView: View {
                         unlockFailed = !ok
                     }
                 } label: {
-                    Label("Buka dengan Face ID", systemImage: "faceid")
+                    Label("Verifikasi dengan Face ID", systemImage: "faceid")
                 }
                 .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
                 .padding(.top, 6)
