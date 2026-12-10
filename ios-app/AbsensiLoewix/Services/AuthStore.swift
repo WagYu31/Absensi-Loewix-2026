@@ -55,12 +55,20 @@ final class AuthStore: ObservableObject {
         }
     }
 
-    func login(username: String, password: String) async throws {
-        let res = try await APIClient.shared.login(username: username, password: password)
-        KeychainStore.saveToken(res.token)
-        self.token = res.token
-        self.employee = res.employee
+    func authenticate(username: String, password: String) async throws -> LoginPayload {
+        try await APIClient.shared.login(username: username, password: password)
+    }
+
+    func completeLogin(_ payload: LoginPayload) {
+        KeychainStore.saveToken(payload.token)
+        self.token = payload.token
+        self.employee = payload.employee
         self.isBiometricLocked = false
+    }
+
+    func login(username: String, password: String) async throws {
+        let res = try await authenticate(username: username, password: password)
+        completeLogin(res)
     }
 
     func logout() {

@@ -38,6 +38,7 @@ struct AbsensiLoewixApp: App {
                 }
             }
             .animation(.easeInOut(duration: 0.38), value: isShowingSplash)
+            .animation(.easeInOut(duration: 0.32), value: authStore.isAuthenticated)
             .environmentObject(authStore)
             .tint(DS.cerulean)
             // Keep status bar crisp white on deep navy splash, restore user theme right after
