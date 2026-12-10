@@ -25,39 +25,55 @@ struct DashboardView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
-                    brandTopBar
-                    greetingRow
+            ZStack(alignment: .top) {
+                DS.canvas.ignoresSafeArea()
 
-                    if let errorMessage {
-                        InlineNotice(text: errorMessage, tone: .error)
-                    }
+                // Soft airy sky-wash header atmosphere tying Home directly to Login's bright aesthetic
+                LinearGradient(
+                    colors: colorScheme == .light
+                        ? [Color(hex: 0xE3F1FF), Color(hex: 0xF3F8FF), DS.canvas]
+                        : [Color(hex: 0x111E36), Color(hex: 0x0E1626), DS.canvas],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 310)
+                .ignoresSafeArea(edges: .top)
 
-                    if let data = dashboard {
-                        brightPayrollCard(data.payrollEstimate)
-                        quickShortcutsRow
-                        todayTimelineSection(data)
-                        attendanceRingSection(data.attendanceSummary)
-
-                        if let latest = data.latestAnnouncement {
-                            announcementSection(latest)
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 22) {
+                        VStack(spacing: 14) {
+                            brandTopBar
+                            greetingRow
                         }
-                    } else if isLoading {
-                        loadingSkeleton
-                    } else {
-                        EmptyStateView(
-                            icon: "wifi.exclamationmark",
-                            title: "Belum Ada Data",
-                            message: "Tarik ke bawah untuk memuat ringkasan beranda terbaru."
-                        )
+
+                        if let errorMessage {
+                            InlineNotice(text: errorMessage, tone: .error)
+                        }
+
+                        if let data = dashboard {
+                            brightPayrollCard(data.payrollEstimate)
+                            sculptedShortcutsDock
+                            bentoTodayPresenceSection(data)
+                            bentoAttendanceSummarySection(data.attendanceSummary)
+
+                            if let latest = data.latestAnnouncement {
+                                editorialAnnouncementSection(latest)
+                            }
+                        } else if isLoading {
+                            loadingSkeleton
+                        } else {
+                            EmptyStateView(
+                                icon: "wifi.exclamationmark",
+                                title: "Belum Ada Data",
+                                message: "Tarik ke bawah untuk memuat ringkasan beranda terbaru."
+                            )
+                        }
                     }
+                    .padding(.horizontal, DS.pagePadding)
+                    .padding(.top, 8)
+                    .padding(.bottom, 32)
                 }
-                .padding(.horizontal, DS.pagePadding)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
             }
-            .background(DS.canvas.ignoresSafeArea())
             .navigationBarHidden(true)
             .refreshable {
                 await loadDashboard(force: true)
@@ -70,19 +86,23 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Brand Header
+    // MARK: - Editorial Header & Greeting
 
     private var brandTopBar: some View {
         HStack(alignment: .center) {
-            HStack(spacing: 8) {
-                LoewixWordmark(height: 23)
+            HStack(spacing: 7) {
+                LoewixWordmark(height: 22)
                 Text("HR")
-                    .font(.system(size: 10, weight: .heavy))
-                    .tracking(1)
+                    .font(.system(size: 9.5, weight: .heavy))
+                    .tracking(1.1)
                     .foregroundStyle(DS.cerulean)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(Capsule().fill(DS.ceruleanTint))
+                    .background(
+                        Capsule()
+                            .fill(colorScheme == .light ? Color.white.opacity(0.82) : DS.ceruleanTint)
+                    )
+                    .overlay(Capsule().strokeBorder(DS.cerulean.opacity(0.18), lineWidth: 0.7))
             }
 
             Spacer()
@@ -93,11 +113,12 @@ struct DashboardView: View {
                     themeModeRaw = (colorScheme == .dark) ? AppThemeMode.light.rawValue : AppThemeMode.dark.rawValue
                 } label: {
                     Image(systemName: colorScheme == .dark ? "sun.max.fill" : "moon.fill")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(DS.cerulean)
                         .frame(width: 36, height: 36)
-                        .background(Circle().fill(DS.surface))
-                        .overlay(Circle().strokeBorder(DS.border, lineWidth: 0.8))
+                        .background(Circle().fill(DS.surface.opacity(colorScheme == .light ? 0.90 : 1.0)))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(colorScheme == .light ? 0.9 : 0.12), lineWidth: 0.9))
+                        .shadow(color: Color(hex: 0x1864C8, opacity: colorScheme == .light ? 0.08 : 0.0), radius: 8, y: 3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Ganti Tema")
@@ -107,17 +128,18 @@ struct DashboardView: View {
                 } label: {
                     ZStack(alignment: .topTrailing) {
                         Image(systemName: "bell.fill")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(DS.cerulean)
                             .frame(width: 36, height: 36)
-                            .background(Circle().fill(DS.surface))
-                            .overlay(Circle().strokeBorder(DS.border, lineWidth: 0.8))
+                            .background(Circle().fill(DS.surface.opacity(colorScheme == .light ? 0.90 : 1.0)))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(colorScheme == .light ? 0.9 : 0.12), lineWidth: 0.9))
+                            .shadow(color: Color(hex: 0x1864C8, opacity: colorScheme == .light ? 0.08 : 0.0), radius: 8, y: 3)
 
                         if dashboard?.latestAnnouncement != nil {
                             Circle()
                                 .fill(DS.danger)
-                                .frame(width: 8.5, height: 8.5)
-                                .overlay(Circle().strokeBorder(DS.surface, lineWidth: 1.5))
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().strokeBorder(DS.surface, lineWidth: 1.6))
                                 .offset(x: -1, y: 1)
                         }
                     }
@@ -133,26 +155,27 @@ struct DashboardView: View {
             EmployeeAvatar(
                 photoURL: employee?.photoURL ?? "",
                 initials: employee?.initials ?? "LW",
-                size: 48,
+                size: 50,
                 liveRingColor: dashboard?.today.masuk != nil ? DS.emerald : DS.cerulean
             )
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text("\(FormatHelper.greetingNow()), \(firstName)")
-                    .font(.system(size: 19, weight: .bold))
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundStyle(DS.ink)
                     .lineLimit(1)
 
                 HStack(spacing: 6) {
                     Text(dashboard?.serverDateLabel ?? "Memuat jadwal...")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(DS.inkSecondary)
                         .lineLimit(1)
+
                     if let role = employee?.jabatan, !role.isEmpty {
                         Text("·")
                             .foregroundStyle(DS.inkTertiary)
                         Text(role)
-                            .font(.system(size: 12.5))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(DS.cerulean)
                             .lineLimit(1)
                     }
@@ -267,7 +290,7 @@ struct DashboardView: View {
             }
             .padding(.top, 2)
 
-            // Expandable Frosted Breakdown Drawer
+            // Expandable Frosted Breakdown Drawer (respects default-hidden privacy toggle)
             if showSalaryDetails {
                 VStack(spacing: 7) {
                     payrollDetailRow(
@@ -425,348 +448,670 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Bright Quick Shortcuts
+    // MARK: - Revolut / Apple-Style Sculpted Quick Action Orbs
 
-    private var quickShortcutsRow: some View {
-        HStack(spacing: 10) {
-            quickShortcutItem(title: "Slip Gaji", icon: "doc.text.fill", tint: DS.emerald, bg: DS.emeraldTint) {
+    private var sculptedShortcutsDock: some View {
+        HStack(spacing: 12) {
+            actionOrb(
+                title: "Slip Gaji",
+                icon: "doc.text.fill",
+                colors: [Color(hex: 0x2CE6AE), Color(hex: 0x09B382)],
+                shadowHex: 0x0FB87E
+            ) {
                 PayslipView()
             }
-            quickShortcutItem(title: "Cuti", icon: "calendar.badge.plus", tint: DS.warning, bg: DS.warningTint) {
+
+            actionOrb(
+                title: "Cuti",
+                icon: "calendar.badge.plus",
+                colors: [Color(hex: 0xFFB830), Color(hex: 0xF57C00)],
+                shadowHex: 0xF59E0B
+            ) {
                 LeaveView()
             }
-            quickShortcutItem(title: "Cashbon", icon: "banknote.fill", tint: DS.cerulean, bg: DS.ceruleanTint) {
+
+            actionOrb(
+                title: "Cashbon",
+                icon: "banknote.fill",
+                colors: [Color(hex: 0x3CB4FF), Color(hex: 0x1277EB)],
+                shadowHex: 0x1882F5
+            ) {
                 CashbonView()
             }
-            quickShortcutItem(title: "Kinerja", icon: "chart.bar.xaxis", tint: DS.indigo, bg: DS.indigoTint) {
+
+            actionOrb(
+                title: "Kinerja",
+                icon: "chart.bar.xaxis",
+                colors: [Color(hex: 0x7C74FF), Color(hex: 0x4F46E5)],
+                shadowHex: 0x5B54F0
+            ) {
                 PerformanceView()
             }
         }
+        .padding(.vertical, 2)
     }
 
-    private func quickShortcutItem<Dest: View>(
+    private func actionOrb<Dest: View>(
         title: String,
         icon: String,
-        tint: Color,
-        bg: Color,
+        colors: [Color],
+        shadowHex: UInt32,
         @ViewBuilder destination: () -> Dest
     ) -> some View {
         NavigationLink(destination: destination) {
             VStack(spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(bg)
-                        .frame(width: 44, height: 44)
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: colors,
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 54, height: 54)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [Color.white.opacity(0.65), Color.white.opacity(0.08)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 1.2
+                                )
+                        )
+                        .shadow(
+                            color: Color(hex: shadowHex, opacity: colorScheme == .light ? 0.30 : 0.16),
+                            radius: 10, x: 0, y: 5
+                        )
+
                     Image(systemName: icon)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(tint)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white)
                 }
+
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DS.ink)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
-                    .fill(DS.surface)
-                    .shadow(
-                        color: colorScheme == .light ? Color(hex: 0x1864C8, opacity: 0.055) : .clear,
-                        radius: 10, x: 0, y: 4
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
-                    .strokeBorder(DS.border, lineWidth: 0.8)
-            )
         }
         .buttonStyle(.plain)
     }
 
-    // MARK: - Shift Timeline & Today Presence
+    // MARK: - Bento Section Header (Clean Editorial Typography, Zero Bar Spam)
 
-    private func todayTimelineSection(_ data: DashboardData) -> some View {
-        let bothDone = data.today.masuk != nil && data.today.pulang != nil
+    private func editorialHeader(
+        title: String,
+        trailingBadge: String? = nil,
+        actionTitle: String? = nil,
+        action: (() -> Void)? = nil
+    ) -> some View {
+        HStack(alignment: .center) {
+            Text(title)
+                .font(.system(size: 17.5, weight: .bold, design: .rounded))
+                .foregroundStyle(DS.ink)
 
-        return VStack(alignment: .leading, spacing: 10) {
-            LoewixSectionHeader(
+            Spacer()
+
+            if let actionTitle, let action {
+                Button(action: action) {
+                    HStack(spacing: 3) {
+                        Text(actionTitle)
+                            .font(.system(size: 12.5, weight: .semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .foregroundStyle(DS.cerulean)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(DS.ceruleanTint))
+                }
+                .buttonStyle(.plain)
+            } else if let trailingBadge {
+                Text(trailingBadge)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(DS.inkSecondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
+                    .background(Capsule().fill(DS.surfaceMuted))
+            }
+        }
+    }
+
+    // MARK: - Sculpted Bento Today Presence Hub
+
+    private func bentoTodayPresenceSection(_ data: DashboardData) -> some View {
+        let hasMasuk = data.today.masuk != nil
+        let hasPulang = data.today.pulang != nil
+        let bothDone = hasMasuk && hasPulang
+
+        let liveLabel: String = bothDone
+            ? "Selesai Hari Ini"
+            : (hasMasuk ? "Sedang Bekerja" : "Siap Presensi")
+        let liveColor: Color = bothDone ? DS.emerald : (hasMasuk ? DS.cerulean : DS.warning)
+        let liveBg: Color = bothDone ? DS.emeraldTint : (hasMasuk ? DS.ceruleanTint : DS.warningTint)
+
+        return VStack(alignment: .leading, spacing: 11) {
+            editorialHeader(
                 title: "Presensi Hari Ini",
-                dotColor: bothDone ? DS.emerald : DS.cerulean,
-                trailingText: "Buka Presensi",
-                trailingAction: {
+                actionTitle: "Buka Peta",
+                action: {
                     Haptics.light()
                     onOpenAttendance()
                 }
             )
 
             VStack(spacing: 14) {
-                HStack(alignment: .center) {
+                // Status + Shift Pill Bar
+                HStack(alignment: .center, spacing: 8) {
                     HStack(spacing: 6) {
-                        Image(systemName: "clock.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(DS.cerulean)
-                        Text(data.shift.name)
-                            .font(.system(size: 12.5, weight: .bold))
-                            .foregroundStyle(DS.cerulean)
+                        Circle()
+                            .fill(liveColor)
+                            .frame(width: 7, height: 7)
+                            .overlay(Circle().stroke(liveColor.opacity(0.32), lineWidth: 3))
+                        Text(liveLabel)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(liveColor)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Capsule().fill(DS.ceruleanTint))
-
-                    Text(data.shift.schedule)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(DS.inkSecondary)
-                        .monospacedDigit()
+                    .background(Capsule().fill(liveBg))
 
                     Spacer()
 
-                    if bothDone {
-                        Text("Lengkap")
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundStyle(DS.emerald)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(DS.emeraldTint))
+                    HStack(spacing: 5) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(DS.inkTertiary)
+                        Text("\(data.shift.name) · \(data.shift.schedule)")
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(DS.inkSecondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
                     }
                 }
 
+                // Dual Sculpted Bento Punch Tiles (Masuk & Pulang)
+                HStack(spacing: 10) {
+                    bentoPunchTile(
+                        title: "Absen Masuk",
+                        icon: "arrow.down.left.circle.fill",
+                        punch: data.today.masuk,
+                        accent: DS.cerulean,
+                        tintBg: colorScheme == .light ? Color(hex: 0xF0F7FF) : Color(hex: 0x15243A)
+                    )
+
+                    bentoPunchTile(
+                        title: "Absen Pulang",
+                        icon: "arrow.up.right.circle.fill",
+                        punch: data.today.pulang,
+                        accent: DS.emerald,
+                        tintBg: colorScheme == .light ? Color(hex: 0xEDFCF5) : Color(hex: 0x122A23)
+                    )
+                }
+
+                // Sleek Shift Progress Bar
                 ShiftTimelineBar(
                     schedule: data.shift.schedule,
-                    hasMasuk: data.today.masuk != nil,
-                    hasPulang: data.today.pulang != nil,
+                    hasMasuk: hasMasuk,
+                    hasPulang: hasPulang,
                     masukJam: data.today.masuk?.jam,
                     pulangJam: data.today.pulang?.jam
                 )
+                .padding(.top, 2)
 
-                Divider().overlay(DS.border)
-
-                HStack(spacing: 0) {
-                    punchColumn(title: "Masuk", punch: data.today.masuk, accent: DS.cerulean)
-                    Rectangle()
-                        .fill(DS.border)
-                        .frame(width: 0.8)
-                        .padding(.vertical, 4)
-                    punchColumn(title: "Pulang", punch: data.today.pulang, accent: DS.emerald)
-                        .padding(.leading, 14)
-                }
-
+                // Tactile Pill CTA Button with White Circular Arrow Orb
                 if !bothDone {
-                    let isCheckIn = data.today.masuk == nil
+                    let isCheckIn = !hasMasuk
+                    let gradColors: [Color] = isCheckIn
+                        ? [Color(hex: 0x2FA8FF), Color(hex: 0x1275E8)]
+                        : [Color(hex: 0x1ED898), Color(hex: 0x07A674)]
+                    let glowColor = isCheckIn ? Color(hex: 0x1882F5) : Color(hex: 0x0FB87E)
+
                     Button {
-                        Haptics.light()
+                        Haptics.medium()
                         onOpenAttendance()
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 10) {
                             Image(systemName: isCheckIn ? "camera.viewfinder" : "rectangle.portrait.and.arrow.right")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 15, weight: .bold))
                             Text(isCheckIn ? "Absen Masuk Sekarang" : "Absen Pulang Sekarang")
-                                .font(.system(size: 14, weight: .bold))
+                                .font(.system(size: 14.5, weight: .bold))
                             Spacer()
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 12, weight: .bold))
+                            ZStack {
+                                Circle()
+                                    .fill(Color.white.opacity(0.24))
+                                    .frame(width: 28, height: 28)
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 12, weight: .heavy))
+                            }
                         }
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
+                        .padding(.leading, 16)
+                        .padding(.trailing, 9)
+                        .frame(height: 48)
                         .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            Capsule()
                                 .fill(
                                     LinearGradient(
-                                        colors: isCheckIn
-                                            ? [Color(hex: 0x2FA0FF), Color(hex: 0x1277EB)]
-                                            : [Color(hex: 0x16C17F), Color(hex: 0x079361)],
+                                        colors: gradColors,
                                         startPoint: .leading,
                                         endPoint: .trailing
                                     )
                                 )
                         )
+                        .shadow(
+                            color: glowColor.opacity(colorScheme == .light ? 0.30 : 0.16),
+                            radius: 12, x: 0, y: 6
+                        )
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .loewixCard(padding: 16)
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(DS.surface)
+                    .shadow(
+                        color: colorScheme == .light ? Color(hex: 0x0E3A78, opacity: 0.065) : .clear,
+                        radius: 16, x: 0, y: 6
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(DS.border.opacity(0.85), lineWidth: 0.8)
+            )
         }
     }
 
-    private func punchColumn(title: String, punch: AttendancePunch?, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func bentoPunchTile(
+        title: String,
+        icon: String,
+        punch: AttendancePunch?,
+        accent: Color,
+        tintBg: Color
+    ) -> some View {
+        let isRecorded = punch != nil
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 5) {
-                Circle()
-                    .fill(punch != nil ? accent : DS.border)
-                    .frame(width: 6.5, height: 6.5)
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(isRecorded ? accent : DS.inkTertiary)
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(DS.inkSecondary)
+                    .lineLimit(1)
             }
 
             if let punch {
-                Text("\(FormatHelper.shortTime(punch.jam)) WIB")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(DS.ink)
-                    .monospacedDigit()
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(FormatHelper.shortTime(punch.jam))
+                        .font(.system(size: 23, weight: .bold, design: .rounded))
+                        .foregroundStyle(DS.ink)
+                        .monospacedDigit()
+                    Text("WIB")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(DS.inkSecondary)
+                }
+
                 VerifBadge(status: punch.verif)
             } else {
                 Text("--:--")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.system(size: 23, weight: .bold, design: .rounded))
                     .foregroundStyle(DS.inkTertiary)
                     .monospacedDigit()
+
                 Text("Belum absen")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(DS.inkTertiary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(13)
+        .background(
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .fill(isRecorded ? tintBg : DS.surfaceMuted.opacity(0.72))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .strokeBorder(
+                    isRecorded ? accent.opacity(0.18) : DS.border.opacity(0.6),
+                    lineWidth: 0.8
+                )
+        )
     }
 
-    // MARK: - Circular Attendance Ring Card
+    // MARK: - Apple Fitness / Huawei Health Bento Attendance Grid
 
-    private func attendanceRingSection(_ summary: AttendanceSummary) -> some View {
+    private func bentoAttendanceSummarySection(_ summary: AttendanceSummary) -> some View {
         let ratio = summary.totalHariKerja > 0
             ? Double(summary.jumlahHadir) / Double(summary.totalHariKerja)
             : 0.0
-        let pct = Int((min(max(ratio, 0), 1) * 100).rounded())
-        let ringColor: Color = pct >= 85 ? DS.emerald : (pct >= 60 ? DS.cerulean : DS.warning)
+        let clamped = min(max(ratio, 0), 1)
+        let pct = Int((clamped * 100).rounded())
+        let ringColors: [Color] = pct >= 85
+            ? [Color(hex: 0x2CE6AE), Color(hex: 0x09B382)]
+            : (pct >= 60 ? [Color(hex: 0x35B2FF), Color(hex: 0x1674EB)] : [Color(hex: 0xFFB830), Color(hex: 0xF57C00)])
 
-        return VStack(alignment: .leading, spacing: 10) {
-            LoewixSectionHeader(
+        return VStack(alignment: .leading, spacing: 11) {
+            editorialHeader(
                 title: "Ringkasan Kehadiran",
-                dotColor: DS.cerulean,
-                trailingText: summary.periode
+                trailingBadge: summary.periode
             )
 
-            HStack(spacing: 18) {
-                ZStack {
-                    LoewixProgressRing(
-                        progress: ratio,
-                        color: ringColor,
-                        lineWidth: 9.5,
-                        size: 88
-                    )
-                    VStack(spacing: 1) {
-                        Text("\(pct)%")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                            .foregroundStyle(DS.ink)
-                            .monospacedDigit()
-                        Text("Hadir")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(DS.inkSecondary)
-                    }
-                }
-
+            HStack(alignment: .center, spacing: 11) {
+                // Left Hero Bento Tile: Thick Luminous Gradient Ring
                 VStack(spacing: 10) {
-                    metricLine(
-                        dot: DS.cerulean,
-                        label: "Hari Hadir",
-                        value: "\(summary.jumlahHadir) / \(summary.totalHariKerja) hari",
-                        valueColor: DS.ink
+                    ZStack {
+                        Circle()
+                            .stroke(DS.surfaceMuted, lineWidth: 11)
+                            .frame(width: 96, height: 96)
+
+                        Circle()
+                            .trim(from: 0, to: clamped)
+                            .stroke(
+                                AngularGradient(
+                                    gradient: Gradient(colors: ringColors + [ringColors.first ?? DS.cerulean]),
+                                    center: .center,
+                                    startAngle: .degrees(-90),
+                                    endAngle: .degrees(270)
+                                ),
+                                style: StrokeStyle(lineWidth: 11, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                            .frame(width: 96, height: 96)
+
+                        VStack(spacing: 0) {
+                            Text("\(pct)%")
+                                .font(.system(size: 22, weight: .bold, design: .rounded))
+                                .foregroundStyle(DS.ink)
+                                .monospacedDigit()
+                            Text("Hadir")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(DS.inkSecondary)
+                        }
+                    }
+
+                    Text("\(summary.jumlahHadir) dari \(summary.totalHariKerja) hari")
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(DS.inkSecondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.vertical, 16)
+                .padding(.horizontal, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: colorScheme == .light
+                                    ? [Color.white, Color(hex: 0xF4F9FF)]
+                                    : [DS.surface, Color(hex: 0x132036)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .shadow(
+                            color: colorScheme == .light ? Color(hex: 0x0E3A78, opacity: 0.06) : .clear,
+                            radius: 14, x: 0, y: 5
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(DS.border.opacity(0.85), lineWidth: 0.8)
+                )
+
+                // Right Column: 2 Sculpted Micro Bento Tiles + 1 Wide Discipline Tile
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        bentoStatChip(
+                            icon: "checkmark.seal.fill",
+                            label: "Hadir",
+                            value: "\(summary.jumlahHadir)",
+                            unit: "hr",
+                            accent: DS.cerulean,
+                            bg: colorScheme == .light ? Color(hex: 0xEEF6FF) : Color(hex: 0x15253D)
+                        )
+
+                        bentoStatChip(
+                            icon: "calendar.badge.checkmark",
+                            label: "Cuti/Izin",
+                            value: "\(summary.jumlahIzinSakit)",
+                            unit: "hr",
+                            accent: DS.emerald,
+                            bg: colorScheme == .light ? Color(hex: 0xEAFBF3) : Color(hex: 0x122B24)
+                        )
+                    }
+
+                    // Bottom wide discipline / late telemetry tile
+                    let isLate = summary.totalMenitTerlambat > 0
+                    let lateAccent = isLate ? DS.warning : DS.emerald
+                    let lateBg = isLate
+                        ? (colorScheme == .light ? Color(hex: 0xFFF8EB) : Color(hex: 0x2C2211))
+                        : (colorScheme == .light ? Color(hex: 0xEAFBF3) : Color(hex: 0x122B24))
+
+                    HStack(spacing: 10) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(lateAccent.opacity(0.16))
+                                .frame(width: 34, height: 34)
+                            Image(systemName: isLate ? "clock.badge.exclamationmark.fill" : "sparkles")
+                                .font(.system(size: 14.5, weight: .bold))
+                                .foregroundStyle(lateAccent)
+                        }
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(isLate ? "Terlambat" : "Kedisiplinan")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(DS.inkSecondary)
+                            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                                Text(isLate ? "\(summary.totalMenitTerlambat)" : "Tepat Waktu")
+                                    .font(.system(size: isLate ? 18 : 14, weight: .bold, design: .rounded))
+                                    .foregroundStyle(isLate ? DS.warning : DS.emerald)
+                                    .monospacedDigit()
+                                if isLate {
+                                    Text("menit")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(DS.inkSecondary)
+                                }
+                            }
+                        }
+
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(lateBg)
                     )
-                    Divider().overlay(DS.border)
-                    metricLine(
-                        dot: DS.emerald,
-                        label: "Cuti / Izin",
-                        value: "\(summary.jumlahIzinSakit) hari",
-                        valueColor: DS.ink
-                    )
-                    Divider().overlay(DS.border)
-                    metricLine(
-                        dot: summary.totalMenitTerlambat > 0 ? DS.warning : DS.inkTertiary,
-                        label: "Terlambat",
-                        value: "\(summary.totalMenitTerlambat) menit",
-                        valueColor: summary.totalMenitTerlambat > 0 ? DS.warning : DS.ink
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(lateAccent.opacity(0.20), lineWidth: 0.8)
                     )
                 }
                 .frame(maxWidth: .infinity)
+                .frame(minWidth: 188)
             }
-            .loewixCard(padding: 16)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func metricLine(dot: Color, label: String, value: String, valueColor: Color) -> some View {
-        HStack {
-            Circle().fill(dot).frame(width: 6.5, height: 6.5)
-            Text(label)
-                .font(.system(size: 13))
-                .foregroundStyle(DS.inkSecondary)
-            Spacer()
-            Text(value)
-                .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                .foregroundStyle(valueColor)
-                .monospacedDigit()
+    private func bentoStatChip(
+        icon: String,
+        label: String,
+        value: String,
+        unit: String,
+        accent: Color,
+        bg: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(accent.opacity(0.15))
+                    .frame(width: 28, height: 28)
+                Image(systemName: icon)
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(accent)
+            }
+
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 2.5) {
+                    Text(value)
+                        .font(.system(size: 21, weight: .bold, design: .rounded))
+                        .foregroundStyle(DS.ink)
+                        .monospacedDigit()
+                    Text(unit)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(DS.inkSecondary)
+                }
+                Text(label)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DS.inkSecondary)
+                    .lineLimit(1)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(bg)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(accent.opacity(0.18), lineWidth: 0.8)
+        )
     }
 
-    // MARK: - Editorial Announcement Card
+    // MARK: - App Store / Apple News Editorial Spotlight Card
 
-    private func announcementSection(_ item: AnnouncementItem) -> some View {
+    private func editorialAnnouncementSection(_ item: AnnouncementItem) -> some View {
         let isUrgent = item.jenis.lowercased() == "urgent"
-        let barColor = isUrgent ? DS.danger : DS.cerulean
+        let accent = isUrgent ? DS.danger : DS.cerulean
+        let pillBg = isUrgent ? DS.dangerTint : DS.ceruleanTint
 
-        return VStack(alignment: .leading, spacing: 10) {
-            LoewixSectionHeader(title: "Pengumuman Terbaru", dotColor: barColor)
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text("Pengumuman")
+                    .font(.system(size: 17.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(DS.ink)
+                Spacer()
+                NavigationLink {
+                    AnnouncementsView()
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("Lihat Semua")
+                            .font(.system(size: 12.5, weight: .semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .foregroundStyle(DS.cerulean)
+                }
+                .buttonStyle(.plain)
+            }
 
             NavigationLink {
                 AnnouncementsView()
             } label: {
-                HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(barColor)
-                        .frame(width: 4)
-                        .padding(.vertical, 2)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack(spacing: 6) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: isUrgent ? "flame.fill" : "megaphone.fill")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                    Text(item.jenisLabel.uppercased())
+                                        .font(.system(size: 9.5, weight: .heavy))
+                                        .tracking(0.8)
+                                }
+                                .foregroundStyle(accent)
+                                .padding(.horizontal, 8.5)
+                                .padding(.vertical, 3.5)
+                                .background(Capsule().fill(pillBg))
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
-                            Text(item.jenisLabel.uppercased())
-                                .font(.system(size: 10, weight: .heavy))
-                                .tracking(0.7)
-                                .foregroundStyle(barColor)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2.5)
-                                .background(
-                                    Capsule().fill(isUrgent ? DS.dangerTint : DS.ceruleanTint)
-                                )
-                            Text(item.createdAtLabel)
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(DS.inkTertiary)
-                                .lineLimit(1)
-                        }
+                                Text(item.createdAtLabel)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(DS.inkTertiary)
+                                    .lineLimit(1)
+                            }
 
-                        Text(item.judul)
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(DS.ink)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-
-                        if !item.snippet.isEmpty {
-                            Text(item.snippet)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(DS.inkSecondary)
+                            Text(item.judul)
+                                .font(.system(size: 15.5, weight: .bold))
+                                .foregroundStyle(DS.ink)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
+
+                            if !item.snippet.isEmpty {
+                                Text(item.snippet)
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(DS.inkSecondary)
+                                    .lineSpacing(2)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+
+                        Spacer(minLength: 0)
+
+                        if let img = item.gambarURL, !img.isEmpty {
+                            FaceThumbnail(urlString: img, size: 78, cornerRadius: 16, fallbackIcon: "megaphone")
+                                .shadow(color: Color.black.opacity(0.10), radius: 6, y: 3)
                         }
                     }
 
-                    Spacer(minLength: 0)
-
-                    if let img = item.gambarURL, !img.isEmpty {
-                        FaceThumbnail(urlString: img, size: 62, cornerRadius: 12, fallbackIcon: "megaphone")
+                    HStack(spacing: 5) {
+                        Text("Baca selengkapnya")
+                            .font(.system(size: 12, weight: .bold))
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 10.5, weight: .bold))
                     }
+                    .foregroundStyle(accent)
                 }
-                .loewixCard(padding: 14)
+                .padding(16)
+                .background(
+                    ZStack {
+                        DS.surface
+                        RadialGradient(
+                            colors: [accent.opacity(colorScheme == .light ? 0.065 : 0.12), Color.clear],
+                            center: .topLeading,
+                            startRadius: 4,
+                            endRadius: 210
+                        )
+                    }
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(DS.border.opacity(0.85), lineWidth: 0.8)
+                )
+                .shadow(
+                    color: colorScheme == .light ? Color(hex: 0x0E3A78, opacity: 0.06) : .clear,
+                    radius: 15, x: 0, y: 6
+                )
             }
             .buttonStyle(.plain)
         }
     }
 
     private var loadingSkeleton: some View {
-        VStack(spacing: 14) {
-            RoundedRectangle(cornerRadius: DS.radiusXL).fill(DS.surfaceMuted).frame(height: 156)
-            HStack(spacing: 10) {
+        VStack(spacing: 16) {
+            RoundedRectangle(cornerRadius: 24).fill(DS.surfaceMuted).frame(height: 190)
+            HStack(spacing: 16) {
                 ForEach(0..<4, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 82)
+                    VStack(spacing: 8) {
+                        Circle().fill(DS.surfaceMuted).frame(width: 54, height: 54)
+                        RoundedRectangle(cornerRadius: 4).fill(DS.surfaceMuted).frame(width: 48, height: 10)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
-            RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 160)
+            RoundedRectangle(cornerRadius: 24).fill(DS.surfaceMuted).frame(height: 190)
+            RoundedRectangle(cornerRadius: 22).fill(DS.surfaceMuted).frame(height: 150)
         }
         .redacted(reason: .placeholder)
     }
