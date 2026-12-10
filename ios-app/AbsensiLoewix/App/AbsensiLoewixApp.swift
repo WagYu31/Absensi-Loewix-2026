@@ -43,6 +43,7 @@ struct AbsensiLoewixApp: App {
                 if !isShowingSplash && networkMonitor.showOfflineMascot {
                     ChikaMascotOverlay(
                         mode: .offline,
+                        shouldExitOnPrimary: networkMonitor.isConnected,
                         onPrimaryAction: {
                             _ = networkMonitor.recheckConnection()
                         },

@@ -72,139 +72,314 @@ enum ChikaMascotMode: Equatable {
     }
 }
 
-/// Smooth 120Hz animated Chika Retno Sari mascot overlay (catwalk entrance, organic idle motion,
-/// metallic gold name tag, and kinetic speech bubble).
+private enum ChikaStage: Equatable {
+    case walkingIn
+    case presenting
+    case walkingOut
+}
+
+/// Animated Chika Retno Sari mascot with 3-frame diva catwalk walk cycle:
+/// Struts in from the right edge -> pivots into center pose with speech bubble ->
+/// turns around and struts gracefully back out to the right when dismissed.
 struct ChikaMascotOverlay: View {
     let mode: ChikaMascotMode
+    var shouldExitOnPrimary: Bool = true
     var onPrimaryAction: () -> Void
     var onDismiss: () -> Void
 
-    @State private var appeared = false
+    @State private var stage: ChikaStage = .walkingIn
+    @State private var stageStartDate = Date()
+    @State private var backdropVisible = false
     @State private var bubbleVisible = false
     @State private var textVisible = false
-    @State private var startDate = Date()
+
+    private let walkFrames = ["ChikaWalk1", "ChikaWalk2", "ChikaWalk3", "ChikaWalk2"]
+    private let walkInDuration: TimeInterval = 1.55
+    private let turnDuration: TimeInterval = 0.24
+    private let walkOutDuration: TimeInterval = 1.35
 
     var body: some View {
-        ZStack {
-            // Translucent dim veil so the active page stays subtly visible behind
-            Color(hex: 0x0A1533, opacity: appeared ? 0.50 : 0.0)
-                .ignoresSafeArea()
-                .onTapGesture {
-                    dismissSmoothly()
+        GeometryReader { geo in
+            let screenW = geo.size.width
+
+            ZStack {
+                // Translucent dim veil so underlying screen remains clearly recognizable
+                Color(hex: 0x0A1533, opacity: backdropVisible ? 0.50 : 0.0)
+                    .ignoresSafeArea()
+                    .onTapGesture {
+                        startWalkOutAndDismiss()
+                    }
+
+                VStack(spacing: 0) {
+                    Spacer(minLength: 24)
+
+                    // Speech Bubble (appears once Chika arrives in center, closes before she turns around)
+                    speechBubbleCard
+                        .padding(.horizontal, 22)
+                        .scaleEffect(bubbleVisible ? 1.0 : 0.84, anchor: .bottom)
+                        .offset(y: bubbleVisible ? 0 : 18)
+                        .opacity(bubbleVisible ? 1.0 : 0.0)
+
+                    SpeechTailTriangle()
+                        .fill(DS.surface)
+                        .frame(width: 22, height: 12)
+                        .shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
+                        .offset(x: 18, y: -1)
+                        .opacity(bubbleVisible ? 1.0 : 0.0)
+
+                    // Continuous 120Hz Catwalk Character Stage
+                    TimelineView(.animation) { context in
+                        let elapsed = max(0, context.date.timeIntervalSince(stageStartDate))
+                        catwalkCharacterView(elapsed: elapsed, screenWidth: screenW)
+                    }
+                    .padding(.top, 2)
+
+                    Spacer(minLength: 16)
                 }
-
-            VStack(spacing: 0) {
-                Spacer(minLength: 24)
-
-                // Speech Bubble Card floating cleanly above Chika
-                speechBubbleCard
-                    .padding(.horizontal, 22)
-                    .scaleEffect(bubbleVisible ? 1.0 : 0.86, anchor: .bottom)
-                    .offset(y: bubbleVisible ? 0 : 18)
-                    .opacity(bubbleVisible ? 1.0 : 0.0)
-
-                // Pointed speech tail pointing cleanly down toward Chika
-                SpeechTailTriangle()
-                    .fill(DS.surface)
-                    .frame(width: 22, height: 12)
-                    .shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
-                    .offset(x: 18, y: -1)
-                    .opacity(bubbleVisible ? 1.0 : 0.0)
-
-                // Smooth 120Hz Animated Chika Retno Sari Character + Gold Name Tag
-                TimelineView(.animation) { context in
-                    let t = max(0, context.date.timeIntervalSince(startDate))
-                    animatedCharacterStage(elapsed: t)
-                }
-                .offset(x: appeared ? 0 : 180)
-                .opacity(appeared ? 1.0 : 0.0)
-                .padding(.top, 2)
-
-                Spacer(minLength: 16)
             }
         }
         .onAppear {
-            startDate = Date()
-            withAnimation(.spring(response: 0.62, dampingFraction: 0.78)) {
-                appeared = true
-            }
-            withAnimation(.spring(response: 0.52, dampingFraction: 0.80).delay(0.16)) {
+            startWalkInSequence()
+        }
+    }
+
+    // MARK: - 3-Act Syahrini Catwalk Choreography
+
+    private func startWalkInSequence() {
+        stage = .walkingIn
+        stageStartDate = Date()
+        backdropVisible = false
+        bubbleVisible = false
+        textVisible = false
+
+        withAnimation(.easeOut(duration: 0.35)) {
+            backdropVisible = true
+        }
+
+        // Switch from catwalk stride into center diva pose as she reaches center
+        DispatchQueue.main.asyncAfter(deadline: .now() + walkInDuration) {
+            guard stage == .walkingIn else { return }
+            Haptics.light()
+            stage = .presenting
+            stageStartDate = Date()
+
+            withAnimation(.spring(response: 0.48, dampingFraction: 0.78)) {
                 bubbleVisible = true
             }
-            withAnimation(.easeOut(duration: 0.40).delay(0.28)) {
+            withAnimation(.easeOut(duration: 0.36).delay(0.14)) {
                 textVisible = true
             }
         }
     }
 
-    // MARK: - Animated Character + Name Tag Stage
+    private func startWalkOutAndDismiss(completion: (() -> Void)? = nil) {
+        guard stage != .walkingOut else { return }
+        Haptics.light()
 
-    private func animatedCharacterStage(elapsed t: TimeInterval) -> some View {
-        // Catwalk entrance bounce during the first 0.65s, blending seamlessly into silky idle motion
-        let walkEnv = max(0.0, 1.0 - t / 0.65)
-        let walkBounce = -abs(sin(t * 10.5)) * 11.0 * walkEnv
-        let walkTilt = sin(t * 10.5) * 4.5 * walkEnv
+        // Step 1: Close speech bubble cleanly
+        withAnimation(.easeIn(duration: 0.18)) {
+            bubbleVisible = false
+            textVisible = false
+        }
 
-        // Smooth continuous 120Hz organic idle motion (breathing, sassy hip sway, slight 3D turn)
-        let breatheY = 1.0 + 0.016 * sin(t * 2.5)
-        let breatheX = 1.0 - 0.010 * sin(t * 2.5)
-        let sassyTilt = sin(t * 1.9) * 2.4 + walkTilt
-        let subtle3DTurn = sin(t * 1.25) * 5.0
+        // Step 2: Turn around to face right & strut gracefully back off the right edge!
+        stage = .walkingOut
+        stageStartDate = Date()
+
+        let totalExit = turnDuration + walkOutDuration
+        DispatchQueue.main.asyncAfter(deadline: .now() + totalExit - 0.25) {
+            withAnimation(.easeOut(duration: 0.25)) {
+                backdropVisible = false
+            }
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + totalExit) {
+            if let completion {
+                completion()
+            } else {
+                onDismiss()
+            }
+        }
+    }
+
+    private func catwalkCharacterView(elapsed t: TimeInterval, screenWidth: CGFloat) -> some View {
+        let offscreenRightX = screenWidth * 0.76
+        let stepInterval: TimeInterval = 0.155
+
+        let spriteName: String
+        let posX: CGFloat
+        let facingMultiplier: CGFloat // +1 = facing left (natural walk frames), -1 = mirrored facing right
+        let bounceY: CGFloat
+        let catwalkRoll: Double
+        let hipTwistY: Double
+        let scaleX: CGFloat
+        let scaleY: CGFloat
+        let showSparkleTrail: Bool
+        let showMoodBadge: Bool
+        let nameTagOpacity: Double
+
+        switch stage {
+        case .walkingIn:
+            let p = min(1.0, t / walkInDuration)
+            // Smooth diva deceleration into center
+            let ease = 1.0 - pow(1.0 - p, 2.2)
+            posX = offscreenRightX * CGFloat(1.0 - ease)
+            facingMultiplier = 1.0
+
+            let stepIndex = Int(floor(t / stepInterval)) % walkFrames.count
+            spriteName = walkFrames[stepIndex]
+
+            let stepPhase = (t / stepInterval) * .pi
+            // Dramatic Syahrini high-heel strut bounce, hip sway & runway shoulder twist
+            let strideFade = min(1.0, (1.0 - p) * 5.0)
+            bounceY = -abs(sin(stepPhase)) * 13.0 * strideFade
+            catwalkRoll = sin(stepPhase) * 6.8 * strideFade
+            hipTwistY = sin(stepPhase) * 15.0 * strideFade
+            let plantSquash = max(0, cos(stepPhase * 2)) * 0.032 * strideFade
+            scaleX = 1.0 + plantSquash
+            scaleY = 1.0 - plantSquash
+            showSparkleTrail = true
+            showMoodBadge = false
+            nameTagOpacity = min(1.0, p * 2.2)
+
+        case .presenting:
+            posX = 0
+            facingMultiplier = 1.0
+            spriteName = mode.imageName
+
+            // Subtle stop-pivot settle into center pose + living diva idle sway
+            let settle = max(0.0, 1.0 - t / 0.35)
+            bounceY = -sin(settle * .pi) * 6.0
+            catwalkRoll = sin(t * 2.1) * 2.5 - settle * 4.0
+            hipTwistY = sin(t * 1.35) * 6.0 - settle * 24.0
+            scaleY = 1.0 + 0.016 * sin(t * 2.6)
+            scaleX = 1.0 - 0.010 * sin(t * 2.6)
+            showSparkleTrail = false
+            showMoodBadge = true
+            nameTagOpacity = 1.0
+
+        case .walkingOut:
+            if t < turnDuration {
+                // Quick sassy diva 180° spin-around on heels before walking right!
+                let tp = min(1.0, t / turnDuration)
+                posX = 0
+                spriteName = tp < 0.45 ? mode.imageName : walkFrames[0]
+                facingMultiplier = tp < 0.45 ? 1.0 : -1.0
+                bounceY = -sin(tp * .pi) * 11.0
+                catwalkRoll = sin(tp * .pi) * 7.5
+                hipTwistY = tp < 0.45 ? Double(tp / 0.45) * 85.0 : Double(1.0 - (tp - 0.45) / 0.55) * -85.0
+                scaleX = 1.0
+                scaleY = 1.0
+                showSparkleTrail = true
+                showMoodBadge = false
+                nameTagOpacity = 1.0
+            } else {
+                // Strutting back out to the right edge ("Balik Cantik"!)
+                let wt = t - turnDuration
+                let p = min(1.0, wt / walkOutDuration)
+                // Smooth ease-in acceleration off screen right
+                let ease = p * p * (3.0 - 2.0 * p)
+                posX = offscreenRightX * CGFloat(ease)
+                facingMultiplier = -1.0
+
+                let stepIndex = Int(floor(wt / stepInterval)) % walkFrames.count
+                spriteName = walkFrames[stepIndex]
+
+                let stepPhase = (wt / stepInterval) * .pi
+                bounceY = -abs(sin(stepPhase)) * 13.5
+                catwalkRoll = -sin(stepPhase) * 7.2
+                hipTwistY = -sin(stepPhase) * 15.0
+                let plantSquash = max(0, cos(stepPhase * 2)) * 0.032
+                scaleX = 1.0 + plantSquash
+                scaleY = 1.0 - plantSquash
+                showSparkleTrail = true
+                showMoodBadge = false
+                nameTagOpacity = max(0.0, 1.0 - p * 1.4)
+            }
+        }
+
         let floatAccentY = sin(t * 2.8) * 5.0
 
         return ZStack(alignment: .bottom) {
-            // Soft planted floor shadow beneath her heels
+            // Soft ground shadow moving right beneath her heels
             Ellipse()
                 .fill(Color.black.opacity(0.32))
-                .frame(width: 118, height: 15)
+                .frame(width: 112, height: 14)
                 .blur(radius: 3)
-                .offset(y: -20)
+                .offset(x: posX, y: -20)
 
-            // Floating contextual mood badge & chic sparkles drifting softly beside her
-            ZStack {
-                // Mood indicator pill (Wi-Fi slash / Alarm clock)
+            // Trailing diva golden sparkles fluttering behind her while strutting
+            if showSparkleTrail {
+                let trailDir: CGFloat = facingMultiplier // trailing behind her back (+right when walking left, -left when walking right)
                 ZStack {
-                    Circle()
-                        .fill(mode.badgeColor)
-                        .frame(width: 40, height: 40)
-                        .shadow(color: mode.badgeColor.opacity(0.45), radius: 8, y: 3)
-                    Image(systemName: mode == .offline ? "wifi.slash" : "alarm.fill")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Color(hex: 0xFDE68A))
+                        .scaleEffect(0.75 + 0.35 * abs(sin(t * 7.0)))
+                        .offset(x: posX + trailDir * 68, y: -185 + sin(t * 6.0) * 10)
+
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Color(hex: 0xFEF3C7))
+                        .scaleEffect(0.7 + 0.35 * abs(cos(t * 8.0)))
+                        .offset(x: posX + trailDir * 94, y: -135 + cos(t * 5.5) * 10)
+
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0xFBBF24))
+                        .opacity(0.7 + 0.3 * sin(t * 9.0))
+                        .offset(x: posX + trailDir * 78, y: -88 + sin(t * 7.5) * 8)
                 }
-                .offset(x: -78, y: -215 + floatAccentY)
-                .rotationEffect(.degrees(sin(t * 3.2) * 8))
-
-                // Delicate golden luxury sparkles around her handbag & sunglasses
-                Image(systemName: "sparkle")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Color(hex: 0xFDE68A))
-                    .scaleEffect(0.85 + 0.25 * sin(t * 3.6))
-                    .offset(x: 78, y: -195 - floatAccentY * 0.8)
-
-                Image(systemName: "sparkle")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Color(hex: 0xFEF3C7))
-                    .scaleEffect(0.8 + 0.25 * cos(t * 4.1))
-                    .offset(x: 84, y: -118 + floatAccentY * 0.6)
             }
 
-            // Chika Retno Sari Cartoon Character (anchored at bottom so heels stay planted smoothly)
-            Image(mode.imageName)
+            // Contextual Wi-Fi / Alarm badge & delicate sparkles when she pauses in center
+            if showMoodBadge {
+                ZStack {
+                    ZStack {
+                        Circle()
+                            .fill(mode.badgeColor)
+                            .frame(width: 40, height: 40)
+                            .shadow(color: mode.badgeColor.opacity(0.45), radius: 8, y: 3)
+                        Image(systemName: mode == .offline ? "wifi.slash" : "alarm.fill")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    .offset(x: -78, y: -215 + floatAccentY)
+                    .rotationEffect(.degrees(sin(t * 3.2) * 8))
+
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Color(hex: 0xFDE68A))
+                        .scaleEffect(0.85 + 0.25 * sin(t * 3.6))
+                        .offset(x: 78, y: -195 - floatAccentY * 0.8)
+
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color(hex: 0xFEF3C7))
+                        .scaleEffect(0.8 + 0.25 * cos(t * 4.1))
+                        .offset(x: 84, y: -118 + floatAccentY * 0.6)
+                }
+                .transition(.opacity)
+            }
+
+            // Animated Chika Character Sprite (moving legs + diva sway + mirror flip on walk-out)
+            Image(spriteName)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
                 .frame(height: 274)
-                .scaleEffect(x: breatheX, y: breatheY, anchor: .bottom)
-                .rotationEffect(.degrees(sassyTilt), anchor: .bottom)
-                .rotation3DEffect(.degrees(subtle3DTurn), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-                .offset(y: walkBounce - 22)
+                .scaleEffect(x: facingMultiplier * scaleX, y: scaleY, anchor: .bottom)
+                .rotationEffect(.degrees(catwalkRoll), anchor: .bottom)
+                .rotation3DEffect(.degrees(hipTwistY), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .offset(x: posX, y: bounceY - 22)
                 .shadow(color: Color.black.opacity(0.24), radius: 14, y: 8)
 
-            // Chic Luxury Gold-Trimmed Name Tag: "Chika Retno Sari"
+            // Chic Luxury Gold-Trimmed Name Tag following cleanly beneath her
             chikaNameTag
-                .offset(y: 4)
+                .offset(x: posX, y: 4)
+                .opacity(nameTagOpacity)
         }
+        .frame(maxWidth: .infinity)
         .frame(height: 300)
     }
 
@@ -273,7 +448,7 @@ struct ChikaMascotOverlay: View {
                 Spacer()
 
                 Button {
-                    dismissSmoothly()
+                    startWalkOutAndDismiss()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 11.5, weight: .bold))
@@ -304,7 +479,11 @@ struct ChikaMascotOverlay: View {
             HStack(spacing: 10) {
                 Button {
                     Haptics.medium()
-                    onPrimaryAction()
+                    if shouldExitOnPrimary {
+                        startWalkOutAndDismiss(completion: onPrimaryAction)
+                    } else {
+                        onPrimaryAction()
+                    }
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: mode.primaryIcon)
@@ -333,7 +512,7 @@ struct ChikaMascotOverlay: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    dismissSmoothly()
+                    startWalkOutAndDismiss()
                 } label: {
                     Text(mode.secondaryButtonTitle)
                         .font(.system(size: 13, weight: .semibold))
@@ -356,17 +535,6 @@ struct ChikaMascotOverlay: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(DS.border, lineWidth: 0.9)
         )
-    }
-
-    private func dismissSmoothly() {
-        Haptics.light()
-        withAnimation(.easeIn(duration: 0.20)) {
-            appeared = false
-            bubbleVisible = false
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-            onDismiss()
-        }
     }
 }
 
