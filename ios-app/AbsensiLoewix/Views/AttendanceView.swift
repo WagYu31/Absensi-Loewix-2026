@@ -19,7 +19,8 @@ struct AttendanceView: View {
     @State private var showConfirmSheet = false
     @State private var noticeText: String?
     @State private var noticeTone: InlineNotice.Tone = .info
-    @State private var mapFocusTarget: GeofenceMapFocus = .smart
+    @State private var isFollowingUser: Bool = true
+    @State private var mapFocusTarget: GeofenceMapFocus = .followUser
     @State private var mapFocusTrigger: Int = 0
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -133,16 +134,20 @@ struct AttendanceView: View {
         }()
 
         return ZStack {
-            // Real Apple Maps view with Office Pin, Geofence Radius Circle & Live Blue User Dot
+            // Real Apple Maps view with Animated Walking Person Pin, Compass Beam, Office Pin,
+            // Geofence Radius Circle & Google-Maps-style Live Auto-Follow Camera
             AttendanceGeofenceMapView(
                 officeCoordinate: officeCoordinate,
                 userCoordinate: locationManager.coordinate,
+                userHeading: locationManager.headingDegrees,
+                isUserMoving: locationManager.isMoving,
                 radiusMeters: radiusMeters,
                 isInRadius: isInRadius ?? false,
+                isFollowingUser: $isFollowingUser,
                 focusTarget: mapFocusTarget,
                 focusTrigger: mapFocusTrigger
             )
-            .frame(height: 248)
+            .frame(height: 262)
 
             // Subtle top & bottom gradient scrims for crisp floating HUD legibility
             VStack {
@@ -237,28 +242,33 @@ struct AttendanceView: View {
                     )
                     .shadow(color: Color.black.opacity(0.10), radius: 6, y: 2)
 
-                    // Vertical Apple-Maps-style floating action controls
+                    // Floating Apple-Maps / Google-Maps style controls
                     HStack(spacing: 6) {
                         mapControlButton(
                             icon: "building.2.fill",
-                            tint: DS.cerulean,
-                            accessibility: "Fokus Titik Kantor"
+                            tint: !isFollowingUser && mapFocusTarget == .office ? .white : DS.cerulean,
+                            isActive: !isFollowingUser && mapFocusTarget == .office,
+                            activeColor: DS.cerulean,
+                            accessibility: "Fokus Titik Kantor & Radius"
                         ) {
                             Haptics.light()
+                            isFollowingUser = false
                             mapFocusTarget = .office
                             mapFocusTrigger += 1
                         }
 
                         mapControlButton(
-                            icon: "location.fill",
-                            tint: DS.emerald,
-                            accessibility: "Fokus Posisi Saya"
+                            icon: isFollowingUser ? "location.fill" : "location",
+                            tint: isFollowingUser ? .white : DS.emerald,
+                            isActive: isFollowingUser,
+                            activeColor: DS.emerald,
+                            accessibility: "Ikuti Posisi Saya (Live)"
                         ) {
                             Haptics.light()
-                            if locationManager.coordinate != nil {
-                                mapFocusTarget = .user
-                                mapFocusTrigger += 1
-                            } else {
+                            isFollowingUser = true
+                            mapFocusTarget = .followUser
+                            mapFocusTrigger += 1
+                            if locationManager.coordinate == nil {
                                 locationManager.refreshOnce()
                             }
                         }
@@ -288,7 +298,7 @@ struct AttendanceView: View {
             }
             .padding(12)
         }
-        .frame(height: 248)
+        .frame(height: 262)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -300,6 +310,8 @@ struct AttendanceView: View {
     private func mapControlButton(
         icon: String,
         tint: Color,
+        isActive: Bool = false,
+        activeColor: Color = DS.cerulean,
         accessibility: String,
         action: @escaping () -> Void
     ) -> some View {
@@ -308,9 +320,15 @@ struct AttendanceView: View {
                 .font(.system(size: 12.5, weight: .bold))
                 .foregroundStyle(tint)
                 .frame(width: 34, height: 34)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.65), lineWidth: 0.8))
-                .shadow(color: Color.black.opacity(0.10), radius: 5, y: 2)
+                .background {
+                    if isActive {
+                        Circle().fill(activeColor)
+                    } else {
+                        Circle().fill(.ultraThinMaterial)
+                    }
+                }
+                .overlay(Circle().strokeBorder(Color.white.opacity(isActive ? 0.85 : 0.65), lineWidth: 0.8))
+                .shadow(color: (isActive ? activeColor : Color.black).opacity(isActive ? 0.30 : 0.10), radius: 6, y: 2)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibility)
@@ -724,12 +742,11 @@ struct AttendanceView: View {
     }
 }
 
-// MARK: - Interactive Apple Maps Geofence View (Office Pin + Radius Circle + Live User Dot)
+// MARK: - Live Google-Maps-Style Geofence Map (Animated Walking Person + Office Radius + Auto-Follow)
 
 private enum GeofenceMapFocus: Equatable {
-    case smart
+    case followUser
     case office
-    case user
 }
 
 private final class OfficePinAnnotation: NSObject, MKAnnotation {
@@ -744,37 +761,58 @@ private final class OfficePinAnnotation: NSObject, MKAnnotation {
     }
 }
 
+private final class UserWalkerAnnotation: NSObject, MKAnnotation {
+    @objc dynamic var coordinate: CLLocationCoordinate2D
+    var title: String? = "Posisi Anda"
+    var subtitle: String? = "GPS aktif"
+
+    init(coordinate: CLLocationCoordinate2D) {
+        self.coordinate = coordinate
+        super.init()
+    }
+}
+
 private struct AttendanceGeofenceMapView: UIViewRepresentable {
     let officeCoordinate: CLLocationCoordinate2D
     let userCoordinate: CLLocationCoordinate2D?
+    let userHeading: Double?
+    let isUserMoving: Bool
     let radiusMeters: Double
     let isInRadius: Bool
+    @Binding var isFollowingUser: Bool
     let focusTarget: GeofenceMapFocus
     let focusTrigger: Int
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(isInRadius: isInRadius)
+        Coordinator(isInRadius: isInRadius, isFollowingUser: $isFollowingUser)
     }
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
-        map.showsUserLocation = true
+        map.showsUserLocation = false // Replaced with our animated UserWalkerAnnotationView!
         map.showsCompass = false
         map.showsScale = false
         map.isRotateEnabled = false
         map.isPitchEnabled = false
         map.pointOfInterestFilter = .excludingAll
 
-        // Initial camera tightly framing the office pin & glowing geofence radius circle
-        let spanMeters = max(radiusMeters * 3.8, 420)
-        let region = MKCoordinateRegion(
-            center: officeCoordinate,
-            latitudinalMeters: spanMeters,
-            longitudinalMeters: spanMeters
+        // Detect manual finger pan to pause auto-follow cleanly (just like Google Maps!)
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleUserPan(_:)))
+        pan.delegate = context.coordinator
+        map.addGestureRecognizer(pan)
+
+        let initialCenter = userCoordinate ?? officeCoordinate
+        let spanMeters = max(radiusMeters * 3.6, 380)
+        map.setRegion(
+            MKCoordinateRegion(center: initialCenter, latitudinalMeters: spanMeters, longitudinalMeters: spanMeters),
+            animated: false
         )
-        map.setRegion(region, animated: false)
-        syncOverlaysAndPin(on: map, coordinator: context.coordinator)
+
+        syncOfficeAndRadius(on: map, coordinator: context.coordinator)
+        if let userCoord = userCoordinate {
+            syncWalkerAndGuideLine(on: map, userCoord: userCoord, coordinator: context.coordinator)
+        }
         return map
     }
 
@@ -786,56 +824,61 @@ private struct AttendanceGeofenceMapView: UIViewRepresentable {
         let statusChanged = coord.isInRadius != isInRadius
 
         coord.isInRadius = isInRadius
+        coord.isUserMoving = isUserMoving
+        coord.userHeading = userHeading
 
         if radiusChanged || officeChanged || statusChanged || coord.lastRadius == 0 {
-            syncOverlaysAndPin(on: map, coordinator: coord)
+            syncOfficeAndRadius(on: map, coordinator: coord)
         }
 
-        // Apply smart initial framing once user location arrives (if nearby) OR explicit focus button taps
-        let shouldRefocus = (coord.lastFocusTrigger != focusTrigger) || (!coord.didAutoFitUser && userCoordinate != nil)
-        guard shouldRefocus else { return }
-
-        coord.lastFocusTrigger = focusTrigger
-        if userCoordinate != nil {
-            coord.didAutoFitUser = true
-        }
-
-        switch focusTarget {
-        case .office:
-            focusOnOffice(map: map, animated: true)
-        case .user:
-            if let userCoord = userCoordinate {
-                let region = MKCoordinateRegion(
-                    center: userCoord,
-                    latitudinalMeters: 420,
-                    longitudinalMeters: 420
-                )
-                map.setRegion(region, animated: true)
+        // Update animated walking person pin smoothly on every GPS tick!
+        var userMovedSignificantly = false
+        if let userCoord = userCoordinate {
+            if let prev = coord.lastUserCoord {
+                let d = CLLocation(latitude: prev.latitude, longitude: prev.longitude)
+                    .distance(from: CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude))
+                userMovedSignificantly = d > 0.8
             } else {
-                focusOnOffice(map: map, animated: true)
+                userMovedSignificantly = true
             }
-        case .smart:
-            if let userCoord = userCoordinate {
-                let officeLoc = CLLocation(latitude: officeCoordinate.latitude, longitude: officeCoordinate.longitude)
-                let userLoc = CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude)
-                let dist = officeLoc.distance(from: userLoc)
-                // If user is within 1.5 km, frame BOTH the user dot and the full office radius circle!
-                if dist <= 1500 {
-                    let midLat = (officeCoordinate.latitude + userCoord.latitude) * 0.5
-                    let midLon = (officeCoordinate.longitude + userCoord.longitude) * 0.5
-                    let span = max(dist * 2.5 + radiusMeters * 2.2, radiusMeters * 3.8)
-                    let region = MKCoordinateRegion(
-                        center: CLLocationCoordinate2D(latitude: midLat, longitude: midLon),
-                        latitudinalMeters: span,
-                        longitudinalMeters: span
-                    )
-                    map.setRegion(region, animated: true)
+            syncWalkerAndGuideLine(on: map, userCoord: userCoord, coordinator: coord)
+        }
+
+        // Update walker pin live animation state (walking vs standing, compass heading cone, inside/outside color)
+        if let walkerAnn = coord.walkerAnnotation,
+           let walkerView = map.view(for: walkerAnn) as? UserWalkerAnnotationView {
+            walkerView.configure(
+                isMoving: isUserMoving,
+                isInRadius: isInRadius,
+                headingDegrees: userHeading
+            )
+        }
+
+        // Camera control: explicit button press OR live Google-Maps auto-follow on GPS movement!
+        let explicitTrigger = coord.lastFocusTrigger != focusTrigger
+        if explicitTrigger {
+            coord.lastFocusTrigger = focusTrigger
+            switch focusTarget {
+            case .office:
+                focusOnOffice(map: map, animated: true)
+                return
+            case .followUser:
+                if let userCoord = userCoordinate {
+                    focusOnWalker(map: map, userCoord: userCoord, initialFit: true, animated: true)
                 } else {
-                    // When far away (e.g. remote / Simulator), keep the crisp office radius circle prominently framed!
                     focusOnOffice(map: map, animated: true)
                 }
-            } else {
-                focusOnOffice(map: map, animated: false)
+                return
+            }
+        }
+
+        if isFollowingUser, let userCoord = userCoordinate {
+            if !coord.didInitialUserFocus {
+                coord.didInitialUserFocus = true
+                focusOnWalker(map: map, userCoord: userCoord, initialFit: true, animated: true)
+            } else if userMovedSignificantly {
+                // Smooth Google-Maps live camera tracking keeping user's current zoom level!
+                focusOnWalker(map: map, userCoord: userCoord, initialFit: false, animated: true)
             }
         }
     }
@@ -850,12 +893,47 @@ private struct AttendanceGeofenceMapView: UIViewRepresentable {
         map.setRegion(region, animated: animated)
     }
 
-    private func syncOverlaysAndPin(on map: MKMapView, coordinator: Coordinator) {
+    private func focusOnWalker(map: MKMapView, userCoord: CLLocationCoordinate2D, initialFit: Bool, animated: Bool) {
+        let officeLoc = CLLocation(latitude: officeCoordinate.latitude, longitude: officeCoordinate.longitude)
+        let userLoc = CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude)
+        let dist = officeLoc.distance(from: userLoc)
+
+        if initialFit {
+            if dist <= 650 {
+                // Close to the ruko! Frame BOTH the animated walking person and the full 150m ruko radius circle!
+                let midLat = (officeCoordinate.latitude + userCoord.latitude) * 0.5
+                let midLon = (officeCoordinate.longitude + userCoord.longitude) * 0.5
+                let span = max(dist * 2.4 + radiusMeters * 2.0, radiusMeters * 3.6)
+                map.setRegion(
+                    MKCoordinateRegion(
+                        center: CLLocationCoordinate2D(latitude: midLat, longitude: midLon),
+                        latitudinalMeters: span,
+                        longitudinalMeters: span
+                    ),
+                    animated: animated
+                )
+            } else {
+                // Street-level Google Maps zoom right on the animated walking person!
+                map.setRegion(
+                    MKCoordinateRegion(center: userCoord, latitudinalMeters: 340, longitudinalMeters: 340),
+                    animated: animated
+                )
+            }
+        } else {
+            // Preserve user's zoom level while smoothly gliding camera with each step!
+            map.setCenter(userCoord, animated: animated)
+        }
+    }
+
+    private func syncOfficeAndRadius(on map: MKMapView, coordinator: Coordinator) {
         coordinator.lastOffice = officeCoordinate
         coordinator.lastRadius = radiusMeters
 
-        map.removeOverlays(map.overlays)
+        if let existingCircle = coordinator.geofenceCircle {
+            map.removeOverlay(existingCircle)
+        }
         let circle = MKCircle(center: officeCoordinate, radius: radiusMeters)
+        coordinator.geofenceCircle = circle
         map.addOverlay(circle)
 
         let existingPins = map.annotations.compactMap { $0 as? OfficePinAnnotation }
@@ -864,42 +942,124 @@ private struct AttendanceGeofenceMapView: UIViewRepresentable {
         map.addAnnotation(pin)
     }
 
-    final class Coordinator: NSObject, MKMapViewDelegate {
+    private func syncWalkerAndGuideLine(on map: MKMapView, userCoord: CLLocationCoordinate2D, coordinator: Coordinator) {
+        coordinator.lastUserCoord = userCoord
+
+        if let existingWalker = coordinator.walkerAnnotation {
+            // Smoothly glide the walking person across the street (zero jarring teleport!)
+            UIView.animate(withDuration: 0.65, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                existingWalker.coordinate = userCoord
+            }
+        } else {
+            let walker = UserWalkerAnnotation(coordinate: userCoord)
+            coordinator.walkerAnnotation = walker
+            map.addAnnotation(walker)
+        }
+
+        // Update dotted guide line from walker -> ruko when within 25 km
+        if let existingLine = coordinator.guidePolyline {
+            map.removeOverlay(existingLine)
+            coordinator.guidePolyline = nil
+        }
+        let officeLoc = CLLocation(latitude: officeCoordinate.latitude, longitude: officeCoordinate.longitude)
+        let userLoc = CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude)
+        let dist = officeLoc.distance(from: userLoc)
+        if dist > radiusMeters && dist <= 25_000 {
+            var coords = [userCoord, officeCoordinate]
+            let line = MKPolyline(coordinates: &coords, count: 2)
+            coordinator.guidePolyline = line
+            map.addOverlay(line)
+        }
+    }
+
+    final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         var isInRadius: Bool
+        var isUserMoving: Bool = false
+        var userHeading: Double?
+        @Binding var isFollowingUser: Bool
+
         var lastOffice = CLLocationCoordinate2D(latitude: 0, longitude: 0)
         var lastRadius: Double = 0
+        var lastUserCoord: CLLocationCoordinate2D?
         var lastFocusTrigger: Int = 0
-        var didAutoFitUser = false
+        var didInitialUserFocus = false
 
-        init(isInRadius: Bool) {
+        var geofenceCircle: MKCircle?
+        var guidePolyline: MKPolyline?
+        var walkerAnnotation: UserWalkerAnnotation?
+
+        init(isInRadius: Bool, isFollowingUser: Binding<Bool>) {
             self.isInRadius = isInRadius
+            self._isFollowingUser = isFollowingUser
+        }
+
+        @objc func handleUserPan(_ gesture: UIPanGestureRecognizer) {
+            if gesture.state == .began && isFollowingUser {
+                DispatchQueue.main.async {
+                    self.isFollowingUser = false
+                }
+            }
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-            guard let circle = overlay as? MKCircle else {
-                return MKOverlayRenderer(overlay: overlay)
+            if let circle = overlay as? MKCircle {
+                let renderer = MKCircleRenderer(circle: circle)
+                let accent = isInRadius
+                    ? UIColor(red: 0.06, green: 0.72, blue: 0.49, alpha: 1.0)
+                    : UIColor(red: 0.09, green: 0.51, blue: 0.96, alpha: 1.0)
+                renderer.fillColor = accent.withAlphaComponent(0.18)
+                renderer.strokeColor = accent.withAlphaComponent(0.88)
+                renderer.lineWidth = 2.2
+                renderer.lineDashPattern = [6, 4]
+                return renderer
             }
-            let renderer = MKCircleRenderer(circle: circle)
-            let accent = isInRadius
-                ? UIColor(red: 0.06, green: 0.72, blue: 0.49, alpha: 1.0) // Vivid Emerald
-                : UIColor(red: 0.09, green: 0.51, blue: 0.96, alpha: 1.0) // Bright Loewix Azure
-            renderer.fillColor = accent.withAlphaComponent(0.18)
-            renderer.strokeColor = accent.withAlphaComponent(0.88)
-            renderer.lineWidth = 2.2
-            renderer.lineDashPattern = [6, 4]
-            return renderer
+            if let line = overlay as? MKPolyline {
+                let renderer = MKPolylineRenderer(polyline: line)
+                renderer.strokeColor = UIColor(red: 0.09, green: 0.51, blue: 0.96, alpha: 0.75)
+                renderer.lineWidth = 2.4
+                renderer.lineDashPattern = [5, 5]
+                renderer.lineCap = .round
+                return renderer
+            }
+            return MKOverlayRenderer(overlay: overlay)
         }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-            guard annotation is OfficePinAnnotation else { return nil }
-            let id = "LoewixOfficePin"
-            let view = mapView.dequeueReusableAnnotationView(withIdentifier: id)
-                ?? MKAnnotationView(annotation: annotation, reuseIdentifier: id)
-            view.annotation = annotation
-            view.canShowCallout = true
-            view.image = Self.makeOfficePinImage(isInRadius: isInRadius)
-            view.centerOffset = CGPoint(x: 0, y: -16)
-            return view
+            if annotation is OfficePinAnnotation {
+                let id = "LoewixOfficePin"
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: id)
+                    ?? MKAnnotationView(annotation: annotation, reuseIdentifier: id)
+                view.annotation = annotation
+                view.canShowCallout = true
+                view.image = Self.makeOfficePinImage(isInRadius: isInRadius)
+                view.centerOffset = CGPoint(x: 0, y: -16)
+                view.displayPriority = .required
+                return view
+            }
+
+            if annotation is UserWalkerAnnotation {
+                let id = "LoewixUserWalkerPin"
+                let view = (mapView.dequeueReusableAnnotationView(withIdentifier: id) as? UserWalkerAnnotationView)
+                    ?? UserWalkerAnnotationView(annotation: annotation, reuseIdentifier: id)
+                view.annotation = annotation
+                view.displayPriority = .required
+                view.zPriority = .max
+                view.configure(
+                    isMoving: isUserMoving,
+                    isInRadius: isInRadius,
+                    headingDegrees: userHeading
+                )
+                return view
+            }
+
+            return nil
         }
 
         private static func makeOfficePinImage(isInRadius: Bool) -> UIImage {
@@ -911,11 +1071,9 @@ private struct AttendanceGeofenceMapView: UIViewRepresentable {
 
             return renderer.image { ctx in
                 let cg = ctx.cgContext
-                // Soft ground shadow dot
                 cg.setFillColor(UIColor.black.withAlphaComponent(0.22).cgColor)
                 cg.fillEllipse(in: CGRect(x: 13, y: 39, width: 14, height: 5))
 
-                // Crisp teardrop pointer tail
                 let tail = UIBezierPath()
                 tail.move(to: CGPoint(x: 14, y: 30))
                 tail.addLine(to: CGPoint(x: 26, y: 30))
@@ -924,30 +1082,221 @@ private struct AttendanceGeofenceMapView: UIViewRepresentable {
                 accent.setFill()
                 tail.fill()
 
-                // Main circular badge with crisp white rim
                 let badgeRect = CGRect(x: 4, y: 2, width: 32, height: 32)
-                let badgePath = UIBezierPath(ovalIn: badgeRect)
                 UIColor.white.setFill()
-                badgePath.fill()
+                UIBezierPath(ovalIn: badgeRect).fill()
 
                 let innerRect = badgeRect.insetBy(dx: 2.5, dy: 2.5)
                 accent.setFill()
                 UIBezierPath(ovalIn: innerRect).fill()
 
-                // Crisp white SF Symbol building icon inside badge
                 let cfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)
                 if let sym = UIImage(systemName: "building.2.fill", withConfiguration: cfg)?
                     .withTintColor(.white, renderingMode: .alwaysOriginal) {
                     let symSize = sym.size
-                    let symRect = CGRect(
+                    sym.draw(in: CGRect(
                         x: innerRect.midX - symSize.width / 2,
                         y: innerRect.midY - symSize.height / 2,
                         width: symSize.width,
                         height: symSize.height
-                    )
-                    sym.draw(in: symRect)
+                    ))
                 }
             }
+        }
+    }
+}
+
+// MARK: - Animated Walking Person Pin View (Radar Pulse + Compass Heading Beam + Walk Bob)
+
+private final class UserWalkerAnnotationView: MKAnnotationView {
+    private let pulseLayer = CAShapeLayer()
+    private let headingContainer = UIView()
+    private let headingConeLayer = CAGradientLayer()
+    private let badgeView = UIView()
+    private let personIconView = UIImageView()
+    private let tagLabel = UILabel()
+
+    private var currentIsMoving: Bool?
+    private var currentIsInRadius: Bool?
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        setupView()
+    }
+
+    required init?(coder aDecoder: NSCoder) {
+        super.init(coder: aDecoder)
+        setupView()
+    }
+
+    private func setupView() {
+        frame = CGRect(x: 0, y: 0, width: 88, height: 88)
+        backgroundColor = .clear
+        canShowCallout = true
+        centerOffset = CGPoint(x: 0, y: 0)
+
+        let centerPt = CGPoint(x: bounds.midX, y: bounds.midY)
+
+        // 1. Directional Google-Maps-style compass heading cone
+        headingContainer.frame = bounds
+        headingContainer.backgroundColor = .clear
+        headingContainer.isUserInteractionEnabled = false
+        addSubview(headingContainer)
+
+        headingConeLayer.frame = bounds
+        headingConeLayer.type = .radial
+        headingConeLayer.startPoint = CGPoint(x: 0.5, y: 0.5)
+        headingConeLayer.endPoint = CGPoint(x: 0.5, y: 0.0)
+        let coneMask = CAShapeLayer()
+        let conePath = UIBezierPath()
+        conePath.move(to: centerPt)
+        conePath.addArc(
+            withCenter: centerPt,
+            radius: 42,
+            startAngle: -.pi / 2 - (.pi / 5.5),
+            endAngle: -.pi / 2 + (.pi / 5.5),
+            clockwise: true
+        )
+        conePath.close()
+        coneMask.path = conePath.cgPath
+        headingConeLayer.mask = coneMask
+        headingContainer.layer.addSublayer(headingConeLayer)
+        headingContainer.alpha = 0
+
+        // 2. Expanding GPS sonar radar pulse ring
+        let ringRect = CGRect(x: centerPt.x - 19, y: centerPt.y - 19, width: 38, height: 38)
+        pulseLayer.path = UIBezierPath(ovalIn: ringRect).cgPath
+        pulseLayer.frame = bounds
+        pulseLayer.fillColor = UIColor.systemBlue.withAlphaComponent(0.32).cgColor
+        pulseLayer.strokeColor = UIColor.systemBlue.withAlphaComponent(0.65).cgColor
+        pulseLayer.lineWidth = 1.5
+        layer.addSublayer(pulseLayer)
+        startRadarPulseAnimation()
+
+        // 3. Glossy circular walking-person badge
+        badgeView.frame = CGRect(x: centerPt.x - 18, y: centerPt.y - 18, width: 36, height: 36)
+        badgeView.layer.cornerRadius = 18
+        badgeView.layer.borderWidth = 3.0
+        badgeView.layer.borderColor = UIColor.white.cgColor
+        badgeView.layer.shadowColor = UIColor.black.cgColor
+        badgeView.layer.shadowOpacity = 0.28
+        badgeView.layer.shadowRadius = 6
+        badgeView.layer.shadowOffset = CGSize(width: 0, height: 3)
+        addSubview(badgeView)
+
+        personIconView.frame = CGRect(x: 7, y: 7, width: 22, height: 22)
+        personIconView.contentMode = .scaleAspectFit
+        personIconView.tintColor = .white
+        badgeView.addSubview(personIconView)
+
+        // 4. Crisp mini "Anda" pill right below the animated person badge
+        tagLabel.text = "Anda"
+        tagLabel.font = .systemFont(ofSize: 9.5, weight: .bold)
+        tagLabel.textColor = .white
+        tagLabel.textAlignment = .center
+        tagLabel.backgroundColor = UIColor(red: 0.05, green: 0.11, blue: 0.22, alpha: 0.86)
+        tagLabel.layer.cornerRadius = 7.5
+        tagLabel.layer.masksToBounds = true
+        tagLabel.layer.borderWidth = 0.8
+        tagLabel.layer.borderColor = UIColor.white.withAlphaComponent(0.75).cgColor
+        tagLabel.frame = CGRect(x: centerPt.x - 19, y: centerPt.y + 21, width: 38, height: 15)
+        addSubview(tagLabel)
+
+        configure(isMoving: false, isInRadius: false, headingDegrees: nil)
+    }
+
+    func configure(isMoving: Bool, isInRadius: Bool, headingDegrees: Double?) {
+        let accent = isInRadius
+            ? UIColor(red: 0.06, green: 0.76, blue: 0.52, alpha: 1.0) // Vivid Emerald
+            : UIColor(red: 0.09, green: 0.51, blue: 0.96, alpha: 1.0) // Bright Google-Maps Azure
+
+        if currentIsInRadius != isInRadius {
+            currentIsInRadius = isInRadius
+            badgeView.backgroundColor = accent
+            pulseLayer.fillColor = accent.withAlphaComponent(0.28).cgColor
+            pulseLayer.strokeColor = accent.withAlphaComponent(0.60).cgColor
+            headingConeLayer.colors = [
+                accent.withAlphaComponent(0.50).cgColor,
+                accent.withAlphaComponent(0.0).cgColor
+            ]
+        }
+
+        if currentIsMoving != isMoving {
+            currentIsMoving = isMoving
+            let symName = isMoving ? "figure.walk" : "figure.stand"
+            let cfg = UIImage.SymbolConfiguration(pointSize: 16, weight: .bold)
+            personIconView.image = UIImage(systemName: symName, withConfiguration: cfg)
+            updatePersonAnimation(isMoving: isMoving)
+        }
+
+        if let deg = headingDegrees {
+            let rad = CGFloat(deg * .pi / 180.0)
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                self.headingContainer.alpha = 1.0
+                self.headingContainer.transform = CGAffineTransform(rotationAngle: rad)
+            }
+        } else {
+            headingContainer.alpha = 0.0
+        }
+    }
+
+    private func startRadarPulseAnimation() {
+        pulseLayer.removeAnimation(forKey: "radarPulse")
+        let scale = CABasicAnimation(keyPath: "transform.scale")
+        scale.fromValue = 0.78
+        scale.toValue = 2.05
+
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0.65
+        fade.toValue = 0.0
+
+        let group = CAAnimationGroup()
+        group.animations = [scale, fade]
+        group.duration = 1.85
+        group.repeatCount = .infinity
+        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        group.isRemovedOnCompletion = false
+        pulseLayer.add(group, forKey: "radarPulse")
+    }
+
+    private func updatePersonAnimation(isMoving: Bool) {
+        personIconView.layer.removeAnimation(forKey: "walkStride")
+        badgeView.layer.removeAnimation(forKey: "walkBob")
+
+        if isMoving {
+            // Energetic smooth walking bounce + side-to-side stride sway when moving!
+            let bob = CAKeyframeAnimation(keyPath: "transform.translation.y")
+            bob.values = [0, -3.5, 0, -3.5, 0]
+            bob.duration = 0.68
+            bob.repeatCount = .infinity
+            bob.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            bob.isRemovedOnCompletion = false
+            badgeView.layer.add(bob, forKey: "walkBob")
+
+            let tilt = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+            tilt.values = [-0.16, 0.16, -0.16]
+            tilt.duration = 0.68
+            tilt.repeatCount = .infinity
+            tilt.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            tilt.isRemovedOnCompletion = false
+            personIconView.layer.add(tilt, forKey: "walkStride")
+        } else {
+            // Gentle alive idle step-bob even while standing so user clearly sees the animated person marker!
+            let idleBob = CAKeyframeAnimation(keyPath: "transform.translation.y")
+            idleBob.values = [0, -1.8, 0]
+            idleBob.duration = 1.6
+            idleBob.repeatCount = .infinity
+            idleBob.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            idleBob.isRemovedOnCompletion = false
+            badgeView.layer.add(idleBob, forKey: "walkBob")
+
+            let idleTilt = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+            idleTilt.values = [-0.06, 0.06, -0.06]
+            idleTilt.duration = 1.6
+            idleTilt.repeatCount = .infinity
+            idleTilt.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            idleTilt.isRemovedOnCompletion = false
+            personIconView.layer.add(idleTilt, forKey: "walkStride")
         }
     }
 }
