@@ -31,6 +31,9 @@
 		B10000230000000000000001 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000230000000000000001 /* DesignSystem.swift */; };
 		B10000240000000000000001 /* CalendarWorkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000240000000000000001 /* CalendarWorkView.swift */; };
 		B10000250000000000000001 /* PerformanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000250000000000000001 /* PerformanceView.swift */; };
+		B10000260000000000000001 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000260000000000000001 /* NetworkMonitor.swift */; };
+		B10000270000000000000001 /* CheckoutReminderManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000270000000000000001 /* CheckoutReminderManager.swift */; };
+		B10000280000000000000001 /* ChikaMascotOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000280000000000000001 /* ChikaMascotOverlay.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -60,6 +63,9 @@
 		A10000230000000000000001 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		A10000240000000000000001 /* CalendarWorkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarWorkView.swift; sourceTree = "<group>"; };
 		A10000250000000000000001 /* PerformanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceView.swift; sourceTree = "<group>"; };
+		A10000260000000000000001 /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
+		A10000270000000000000001 /* CheckoutReminderManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckoutReminderManager.swift; sourceTree = "<group>"; };
+		A10000280000000000000001 /* ChikaMascotOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChikaMascotOverlay.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -128,6 +134,8 @@
 				A10000050000000000000001 /* APIClient.swift */,
 				A10000060000000000000001 /* AuthStore.swift */,
 				A10000070000000000000001 /* LocationManager.swift */,
+				A10000260000000000000001 /* NetworkMonitor.swift */,
+				A10000270000000000000001 /* CheckoutReminderManager.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -145,6 +153,7 @@
 			children = (
 				A10000080000000000000001 /* CameraPicker.swift */,
 				A10000090000000000000001 /* StatusPill.swift */,
+				A10000280000000000000001 /* ChikaMascotOverlay.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -262,6 +271,9 @@
 				B10000230000000000000001 /* DesignSystem.swift in Sources */,
 				B10000240000000000000001 /* CalendarWorkView.swift in Sources */,
 				B10000250000000000000001 /* PerformanceView.swift in Sources */,
+				B10000260000000000000001 /* NetworkMonitor.swift in Sources */,
+				B10000270000000000000001 /* CheckoutReminderManager.swift in Sources */,
+				B10000280000000000000001 /* ChikaMascotOverlay.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

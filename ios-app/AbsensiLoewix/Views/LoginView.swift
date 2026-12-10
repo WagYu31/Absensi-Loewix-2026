@@ -9,6 +9,7 @@ private enum LoginLoadingStage: Equatable {
 
 struct LoginView: View {
     @EnvironmentObject private var authStore: AuthStore
+    @EnvironmentObject private var networkMonitor: NetworkMonitor
     @Environment(\.colorScheme) private var colorScheme
 
     enum Field { case username, password }
@@ -424,7 +425,11 @@ struct LoginView: View {
             phaseTask.cancel()
             Haptics.error()
             loadingStage = .idle
-            errorMessage = error.localizedDescription
+            if let apiErr = error as? APIError, case .network = apiErr {
+                networkMonitor.reportUnstableConnection()
+            } else {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }

@@ -2,6 +2,8 @@ import SwiftUI
 
 struct DashboardView: View {
     @EnvironmentObject private var authStore: AuthStore
+    @EnvironmentObject private var networkMonitor: NetworkMonitor
+    @EnvironmentObject private var checkoutReminder: CheckoutReminderManager
     @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
     @Environment(\.colorScheme) private var colorScheme
 
@@ -675,8 +677,12 @@ struct DashboardView: View {
             let data = try await APIClient.shared.fetchDashboard(token: token)
             dashboard = data
             authStore.employee = data.employee
+            checkoutReminder.syncTodayAttendance(today: data.today, shift: data.shift)
         } catch {
             authStore.handleUnauthorizedIfNeeded(error)
+            if let apiErr = error as? APIError, case .network = apiErr {
+                networkMonitor.reportUnstableConnection()
+            }
             errorMessage = error.localizedDescription
         }
     }

@@ -3,6 +3,8 @@ import SwiftUI
 @main
 struct AbsensiLoewixApp: App {
     @StateObject private var authStore = AuthStore()
+    @StateObject private var networkMonitor = NetworkMonitor()
+    @StateObject private var checkoutReminder = CheckoutReminderManager()
     @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
     @State private var splashMinElapsed = false
 
@@ -36,10 +38,28 @@ struct AbsensiLoewixApp: App {
                     LoginView()
                         .transition(.opacity)
                 }
+
+                // Global Chika Retno Sari offline / unstable network mascot warning
+                if !isShowingSplash && networkMonitor.showOfflineMascot {
+                    ChikaMascotOverlay(
+                        mode: .offline,
+                        onPrimaryAction: {
+                            _ = networkMonitor.recheckConnection()
+                        },
+                        onDismiss: {
+                            networkMonitor.dismissOfflineMascot()
+                        }
+                    )
+                    .transition(.opacity)
+                    .zIndex(50)
+                }
             }
             .animation(.easeInOut(duration: 0.38), value: isShowingSplash)
             .animation(.easeInOut(duration: 0.32), value: authStore.isAuthenticated)
+            .animation(.easeInOut(duration: 0.25), value: networkMonitor.showOfflineMascot)
             .environmentObject(authStore)
+            .environmentObject(networkMonitor)
+            .environmentObject(checkoutReminder)
             .tint(DS.cerulean)
             // Keep status bar crisp white on deep navy splash, restore user theme right after
             .preferredColorScheme(isShowingSplash ? .dark : themeMode.colorScheme)

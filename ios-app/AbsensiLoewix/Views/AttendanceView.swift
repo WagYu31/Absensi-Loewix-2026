@@ -4,6 +4,8 @@ import UIKit
 
 struct AttendanceView: View {
     @EnvironmentObject private var authStore: AuthStore
+    @EnvironmentObject private var networkMonitor: NetworkMonitor
+    @EnvironmentObject private var checkoutReminder: CheckoutReminderManager
     @StateObject private var locationManager = LocationManager()
 
     @State private var statusData: TodayStatusData?
@@ -518,8 +520,12 @@ struct AttendanceView: View {
                 lat: data.geofence.officeLat,
                 lon: data.geofence.officeLon
             )
+            checkoutReminder.syncTodayAttendance(today: data.today, shift: data.shift)
         } catch {
             authStore.handleUnauthorizedIfNeeded(error)
+            if let apiErr = error as? APIError, case .network = apiErr {
+                networkMonitor.reportUnstableConnection()
+            }
             noticeTone = .error
             noticeText = error.localizedDescription
         }
@@ -553,6 +559,9 @@ struct AttendanceView: View {
         } catch {
             Haptics.error()
             authStore.handleUnauthorizedIfNeeded(error)
+            if let apiErr = error as? APIError, case .network = apiErr {
+                networkMonitor.reportUnstableConnection()
+            }
             showConfirmSheet = false
             noticeTone = .error
             noticeText = error.localizedDescription

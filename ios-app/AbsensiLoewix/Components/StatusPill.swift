@@ -7,27 +7,27 @@ struct VerifBadge: View {
 
     private var label: String {
         switch normalized {
-        case "diterima": return "Terverifikasi"
+        case "diterima", "yes", "valid", "approved": return "Terverifikasi"
         case "pending": return "Menunggu"
-        case "ditolak": return "Ditolak"
+        case "ditolak", "no", "rejected": return "Ditolak"
         default: return status.isEmpty ? "-" : status.capitalized
         }
     }
 
     private var dotColor: Color {
         switch normalized {
-        case "diterima": return DS.emerald
+        case "diterima", "yes", "valid", "approved": return DS.emerald
         case "pending": return DS.warning
-        case "ditolak": return DS.danger
+        case "ditolak", "no", "rejected": return DS.danger
         default: return DS.inkTertiary
         }
     }
 
     private var tintBg: Color {
         switch normalized {
-        case "diterima": return DS.emeraldTint
+        case "diterima", "yes", "valid", "approved": return DS.emeraldTint
         case "pending": return DS.warningTint
-        case "ditolak": return DS.dangerTint
+        case "ditolak", "no", "rejected": return DS.dangerTint
         default: return DS.surfaceMuted
         }
     }

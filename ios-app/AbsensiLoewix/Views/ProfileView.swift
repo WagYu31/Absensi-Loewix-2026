@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ProfileView: View {
     @EnvironmentObject private var authStore: AuthStore
+    @EnvironmentObject private var networkMonitor: NetworkMonitor
+    @EnvironmentObject private var checkoutReminder: CheckoutReminderManager
     @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
 
     @State private var showEditSheet = false
@@ -24,6 +26,7 @@ struct ProfileView: View {
 
                     if let emp = employee {
                         employeeIDCard(emp)
+                        chikaAssistantCard
                         appearanceCard
                         securityCard
                         contactCard(emp)
@@ -164,6 +167,74 @@ struct ProfileView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(Capsule().fill(DS.surfaceMuted))
+    }
+
+    // MARK: - Asisten Presensi (Chika Retno Sari)
+
+    private var chikaAssistantCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LoewixSectionHeader(title: "Asisten Presensi", dotColor: DS.warning)
+
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    Image("ChikaMascotReminder")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(DS.warningTint))
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(DS.warning.opacity(0.35), lineWidth: 1))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Chika Retno Sari")
+                            .font(.system(size: 14.5, weight: .bold))
+                            .foregroundStyle(DS.ink)
+                        Text("Pengingat absen pulang otomatis & deteksi sinyal")
+                            .font(.system(size: 12))
+                            .foregroundStyle(DS.inkSecondary)
+                            .lineLimit(2)
+                    }
+                    Spacer()
+                }
+
+                HStack(spacing: 8) {
+                    Button {
+                        Haptics.light()
+                        networkMonitor.reportUnstableConnection()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "wifi.slash")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text("Preview Sinyal")
+                                .font(.system(size: 12.5, weight: .semibold))
+                        }
+                        .foregroundStyle(DS.danger)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 38)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(DS.dangerTint))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        Haptics.light()
+                        checkoutReminder.showCheckoutMascot = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "alarm.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text("Preview Pulang")
+                                .font(.system(size: 12.5, weight: .semibold))
+                        }
+                        .foregroundStyle(DS.cerulean)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 38)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(DS.ceruleanTint))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .loewixCard(padding: 14)
+        }
     }
 
     // MARK: - Appearance & Security
