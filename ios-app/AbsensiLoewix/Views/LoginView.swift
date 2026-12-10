@@ -206,11 +206,13 @@ struct LoginView: View {
                     }
                 }
             }
+            .blur(radius: isSubmitting ? 3.5 : 0)
+            .animation(.easeOut(duration: 0.28), value: isSubmitting)
 
-            // Animated Rp Golden Coin -> Emerald Payroll Wallet Loading Overlay
+            // Frameless Translucent Rp Golden Coin -> Emerald Payroll Wallet Loading Overlay
             if loadingStage != .idle {
                 PayrollCoinLoadingOverlay(stage: loadingStage)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    .transition(.opacity)
                     .zIndex(10)
             }
         }
@@ -416,7 +418,7 @@ struct LoginView: View {
             Haptics.success()
             loadingStage = .success(firstName: firstName)
 
-            try? await Task.sleep(nanoseconds: 720_000_000)
+            try? await Task.sleep(nanoseconds: 1_150_000_000)
             authStore.completeLogin(payload)
         } catch {
             phaseTask.cancel()
@@ -427,25 +429,25 @@ struct LoginView: View {
     }
 }
 
-// MARK: - Golden Rp Coin Into Emerald Payroll Wallet Loading Overlay
+// MARK: - Frameless Translucent Rp Coin Into Wallet Loading Overlay
 
 private struct PayrollCoinLoadingOverlay: View {
     let stage: LoginLoadingStage
-    @Environment(\.colorScheme) private var colorScheme
     @State private var startDate = Date()
     @State private var checkProgress: CGFloat = 0
     @State private var sparklePop = false
+    @State private var greetingLine1 = false
+    @State private var greetingLine2 = false
+    @State private var greetingLine3 = false
 
     var body: some View {
         ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    (colorScheme == .light ? Color.white.opacity(0.55) : Color.black.opacity(0.45))
-                )
+            // Subtle translucent navy veil so the Login page remains clearly visible behind
+            Color(hex: 0x0A1533, opacity: 0.44)
                 .ignoresSafeArea()
 
-            VStack(spacing: 16) {
+            // Frameless floating emblem & kinetic text — zero white box
+            VStack(spacing: 18) {
                 ZStack {
                     switch stage {
                     case .idle, .loading:
@@ -453,69 +455,105 @@ private struct PayrollCoinLoadingOverlay: View {
                             let elapsed = max(0, context.date.timeIntervalSince(startDate))
                             coinIntoWalletStage(elapsed: elapsed)
                         }
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                        .transition(.opacity.combined(with: .scale(scale: 0.88)))
 
                     case .success:
                         verifiedSuccessEmblem
-                            .transition(.opacity.combined(with: .scale(scale: 0.84)))
+                            .transition(.opacity.combined(with: .scale(scale: 0.80)))
                     }
                 }
-                .frame(width: 140, height: 112)
+                .frame(width: 148, height: 116)
 
-                VStack(spacing: 5) {
+                Group {
                     switch stage {
                     case .loading(let phaseText):
-                        Text("Masuk ke Loewix HR")
-                            .font(.system(size: 16.5, weight: .bold))
-                            .foregroundStyle(DS.ink)
-                        Text(phaseText)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(DS.inkSecondary)
-                            .id(phaseText)
-                            .transition(.opacity)
+                        VStack(spacing: 5) {
+                            Text("Masuk ke Loewix HR")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(.white)
+                                .shadow(color: Color.black.opacity(0.28), radius: 6, y: 2)
+
+                            Text(phaseText)
+                                .font(.system(size: 13.5, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.88))
+                                .shadow(color: Color.black.opacity(0.25), radius: 5, y: 1)
+                                .id(phaseText)
+                                .transition(.opacity.combined(with: .offset(y: 6)))
+                        }
+
                     case .success(let firstName):
-                        Text("Selamat Datang, \(firstName)!")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(DS.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Text("Berhasil masuk ke akun Anda")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(DS.emerald)
+                        // Cinematic Video-Style Masked Slide-Up + Blur-to-Focus Kinetic Reveal
+                        VStack(spacing: 4) {
+                            kineticText(
+                                "Selamat Datang,",
+                                font: .system(size: 15.5, weight: .semibold),
+                                color: Color.white.opacity(0.88),
+                                revealed: greetingLine1
+                            )
+
+                            kineticText(
+                                "\(firstName)!",
+                                font: .system(size: 30, weight: .bold, design: .rounded),
+                                color: .white,
+                                revealed: greetingLine2
+                            )
+
+                            kineticText(
+                                "Berhasil masuk ke Loewix HR",
+                                font: .system(size: 13.5, weight: .semibold),
+                                color: Color(hex: 0x86EFAC),
+                                revealed: greetingLine3
+                            )
+                            .padding(.top, 4)
+                        }
+                        .shadow(color: Color.black.opacity(0.32), radius: 8, y: 2)
+
                     case .idle:
                         EmptyView()
                     }
                 }
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
             }
-            .padding(.horizontal, 26)
-            .padding(.vertical, 26)
-            .frame(width: 268)
-            .background(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(DS.surface)
-                    .shadow(
-                        color: colorScheme == .light ? Color(hex: 0x0E1B3A, opacity: 0.12) : .clear,
-                        radius: 26, x: 0, y: 12
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .strokeBorder(DS.border, lineWidth: 0.85)
-            )
         }
         .onChange(of: stage) { newStage in
             if case .success = newStage {
                 checkProgress = 0
                 sparklePop = false
-                withAnimation(.easeOut(duration: 0.42)) {
+                greetingLine1 = false
+                greetingLine2 = false
+                greetingLine3 = false
+
+                withAnimation(.easeOut(duration: 0.40)) {
                     checkProgress = 1.0
                 }
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.62).delay(0.12)) {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.62).delay(0.10)) {
                     sparklePop = true
+                }
+                withAnimation(.spring(response: 0.52, dampingFraction: 0.82).delay(0.06)) {
+                    greetingLine1 = true
+                }
+                withAnimation(.spring(response: 0.56, dampingFraction: 0.80).delay(0.18)) {
+                    greetingLine2 = true
+                }
+                withAnimation(.easeOut(duration: 0.42).delay(0.34)) {
+                    greetingLine3 = true
                 }
             }
         }
+    }
+
+    /// Masked kinetic slide-up + blur-to-sharp text entrance (like video motion graphics).
+    private func kineticText(_ text: String, font: Font, color: Color, revealed: Bool) -> some View {
+        Text(text)
+            .font(font)
+            .foregroundStyle(color)
+            .padding(.vertical, 3)
+            .offset(y: revealed ? 0 : 28)
+            .scaleEffect(revealed ? 1.0 : 0.92)
+            .blur(radius: revealed ? 0 : 7)
+            .opacity(revealed ? 1.0 : 0.0)
+            .clipped()
     }
 
     private func coinIntoWalletStage(elapsed: TimeInterval) -> some View {
