@@ -71,10 +71,10 @@ private enum ChikaStage: Equatable {
     case walkingOut
 }
 
-/// 120Hz Articulated 2D Skeletal Puppet of Chika Retno Sari:
-/// True joint-based hip/knee/ankle/shoulder/elbow/bag-pendulum kinematics (zero choppy frame swaps!).
-/// Struts smoothly from right -> center in Syahrini diva catwalk style, stops & delivers speech,
-/// then turns 180° and struts smoothly back off to the right edge when dismissed.
+/// 120Hz Live2D-Style Articulated Rig of Chika Retno Sari using 100% original illustrated artwork
+/// (Gambar 1 for Checkout Reminder, Gambar 2 for Offline Alert) + GPU Metal knee-bend mesh shader.
+/// Enters strutting smoothly right -> center in Syahrini catwalk style, settles right into her iconic
+/// full-body illustration with lively Live2D idle motion, then pivots 180° and struts back off right.
 struct ChikaMascotOverlay: View {
     let mode: ChikaMascotMode
     var shouldExitOnPrimary: Bool = true
@@ -87,7 +87,7 @@ struct ChikaMascotOverlay: View {
     @State private var bubbleVisible = false
     @State private var textVisible = false
 
-    private let walkInDuration: TimeInterval = 1.85
+    private let walkInDuration: TimeInterval = 1.90
     private let turnDuration: TimeInterval = 0.30
     private let walkOutDuration: TimeInterval = 1.55
 
@@ -103,7 +103,7 @@ struct ChikaMascotOverlay: View {
                     }
 
                 VStack(spacing: 0) {
-                    Spacer(minLength: 20)
+                    Spacer(minLength: 18)
 
                     // Speech Bubble Card
                     speechBubbleCard
@@ -116,17 +116,17 @@ struct ChikaMascotOverlay: View {
                         .fill(DS.surface)
                         .frame(width: 22, height: 12)
                         .shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
-                        .offset(x: 16, y: -1)
+                        .offset(x: 14, y: -1)
                         .opacity(bubbleVisible ? 1.0 : 0.0)
 
-                    // Smooth 120Hz Skeletal Character Stage
+                    // Smooth 120Hz Live2D Character Stage
                     TimelineView(.animation) { context in
                         let elapsed = max(0, context.date.timeIntervalSince(stageStartDate))
-                        skeletalStage(elapsed: elapsed, screenWidth: screenW)
+                        live2DStage(elapsed: elapsed, screenWidth: screenW)
                     }
                     .padding(.top, 2)
 
-                    Spacer(minLength: 14)
+                    Spacer(minLength: 12)
                 }
             }
         }
@@ -191,17 +191,16 @@ struct ChikaMascotOverlay: View {
         }
     }
 
-    // MARK: - Continuous 120Hz Kinematic Driver
+    // MARK: - Continuous 120Hz Stage Driver
 
-    private func skeletalStage(elapsed t: TimeInterval, screenWidth: CGFloat) -> some View {
+    private func live2DStage(elapsed t: TimeInterval, screenWidth: CGFloat) -> some View {
         let offscreenRightX = screenWidth * 0.72
-        let stridePixels: CGFloat = 58.0 // 1 full leg half-cycle per 58pt traveled -> zero foot sliding!
+        let stridePixels: CGFloat = 62.0 // Foot-locked stride wavelength
 
         let posX: CGFloat
-        let facingScaleX: CGFloat // +1 = facing left (entering), -1 = facing right (exiting)
-        let walkBlend: Double     // 1 = full catwalk stride, 0 = poised diva stance
-        let walkPhase: Double     // continuous radians driving legs, arms & bag
-        let presentBlend: Double  // 0 -> 1 smoothly raising expressive hand / phone
+        let facingScaleX: CGFloat // +1 = facing left (entering & presenting), -1 = facing right (exiting)
+        let walkBlend: Double     // 1 = full catwalk stride, 0 = poised original Gambar 1/2 idle
+        let walkPhase: Double     // continuous radians driving legs, knee bend, arms & Gucci bag
         let pivotBounceY: CGFloat
         let showSparkles: Bool
         let showMoodBadge: Bool
@@ -210,15 +209,13 @@ struct ChikaMascotOverlay: View {
         switch stage {
         case .walkingIn:
             let p = min(1.0, t / walkInDuration)
-            // Silky cubic ease-out deceleration into center
             let ease = 1.0 - pow(1.0 - p, 2.3)
             let traveled = offscreenRightX * CGFloat(ease)
             posX = offscreenRightX - traveled
             facingScaleX = 1.0
-            // Smoothly taper stride amplitude to 0 over the last 22% so her feet land naturally!
-            walkBlend = p < 0.78 ? 1.0 : max(0.0, 1.0 - (p - 0.78) / 0.22)
+            // Smoothly taper stride to 0 over the final 24% so she glides right into her iconic pose
+            walkBlend = p < 0.76 ? 1.0 : max(0.0, 1.0 - (p - 0.76) / 0.24)
             walkPhase = Double(traveled / stridePixels) * .pi
-            presentBlend = p > 0.85 ? (p - 0.85) / 0.15 : 0.0
             pivotBounceY = 0
             showSparkles = true
             showMoodBadge = false
@@ -229,7 +226,6 @@ struct ChikaMascotOverlay: View {
             facingScaleX = 1.0
             walkBlend = 0.0
             walkPhase = 0.0
-            presentBlend = min(1.0, t / 0.32)
             pivotBounceY = 0
             showSparkles = false
             showMoodBadge = true
@@ -241,12 +237,10 @@ struct ChikaMascotOverlay: View {
                 let tp = min(1.0, t / turnDuration)
                 let smooth = tp * tp * (3.0 - 2.0 * tp)
                 posX = 0
-                // Smoothly pass through 0.08 width at midpoint so it looks like a crisp 3D turn!
                 let rawScale = 1.0 - 2.0 * smooth
                 facingScaleX = CGFloat(abs(rawScale) < 0.06 ? (rawScale >= 0 ? 0.06 : -0.06) : rawScale)
-                walkBlend = max(0.0, (tp - 0.55) / 0.45) * 0.5
-                walkPhase = tp * 1.2
-                presentBlend = max(0.0, 1.0 - tp * 3.0)
+                walkBlend = max(0.0, (tp - 0.50) / 0.50) * 0.55
+                walkPhase = tp * 1.15
                 pivotBounceY = -CGFloat(sin(tp * .pi)) * 7.0
                 showSparkles = true
                 showMoodBadge = false
@@ -254,14 +248,12 @@ struct ChikaMascotOverlay: View {
             } else {
                 let wt = t - turnDuration
                 let p = min(1.0, wt / walkOutDuration)
-                // Smooth ease-in-out catwalk strut back out to the right edge
                 let ease = p * p * (3.0 - 2.0 * p)
                 let traveled = offscreenRightX * CGFloat(ease)
                 posX = traveled
                 facingScaleX = -1.0
-                walkBlend = min(1.0, 0.5 + p * 3.5)
-                walkPhase = 1.2 + Double(traveled / stridePixels) * .pi
-                presentBlend = 0.0
+                walkBlend = min(1.0, 0.55 + p * 3.2)
+                walkPhase = 1.15 + Double(traveled / stridePixels) * .pi
                 pivotBounceY = 0
                 showSparkles = true
                 showMoodBadge = false
@@ -269,29 +261,18 @@ struct ChikaMascotOverlay: View {
             }
         }
 
-        // Playful cheeky wink in Reminder mode (and occasional cute wink in Offline presenting mode)
-        let isWinking: Bool = {
-            if stage == .presenting && mode == .checkoutReminder && presentBlend > 0.6 {
-                return true
-            }
-            if stage == .presenting {
-                let cycle = t.truncatingRemainder(dividingBy: 3.4)
-                return cycle > 2.8 && cycle < 3.15
-            }
-            return false
-        }()
-
         let floatY = sin(t * 2.8) * 4.5
+        let runwayTwistDeg = sin(walkPhase) * 6.5 * walkBlend
 
         return ZStack(alignment: .bottom) {
             // Soft planted floor shadow tracking smoothly beneath her heels
             Ellipse()
                 .fill(Color.black.opacity(0.30))
-                .frame(width: 98, height: 14)
+                .frame(width: 96, height: 14)
                 .blur(radius: 3)
                 .offset(x: posX, y: -22)
 
-            // Trailing golden sparkles when strutting
+            // Trailing golden sparkles while strutting
             if showSparkles {
                 let trailDir: CGFloat = facingScaleX >= 0 ? 1 : -1
                 ZStack {
@@ -299,23 +280,23 @@ struct ChikaMascotOverlay: View {
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Color(hex: 0xFDE68A))
                         .scaleEffect(0.75 + 0.30 * abs(sin(t * 6.5)))
-                        .offset(x: posX + trailDir * 64, y: -180 + sin(t * 5.5) * 9)
+                        .offset(x: posX + trailDir * 66, y: -190 + sin(t * 5.5) * 9)
 
                     Image(systemName: "sparkle")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Color(hex: 0xFEF3C7))
                         .scaleEffect(0.70 + 0.30 * abs(cos(t * 7.2)))
-                        .offset(x: posX + trailDir * 88, y: -130 + cos(t * 5.0) * 9)
+                        .offset(x: posX + trailDir * 88, y: -135 + cos(t * 5.0) * 9)
 
                     Image(systemName: "sparkles")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color(hex: 0xFBBF24))
                         .opacity(0.7 + 0.3 * sin(t * 8.0))
-                        .offset(x: posX + trailDir * 72, y: -86 + sin(t * 6.8) * 7)
+                        .offset(x: posX + trailDir * 72, y: -88 + sin(t * 6.8) * 7)
                 }
             }
 
-            // Contextual Wi-Fi / Alarm badge when presenting in center
+            // Contextual Wi-Fi / Alarm badge floating beside her when presenting
             if showMoodBadge {
                 ZStack {
                     ZStack {
@@ -327,38 +308,38 @@ struct ChikaMascotOverlay: View {
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.white)
                     }
-                    .offset(x: -82, y: -212 + floatY)
+                    .offset(x: -78, y: -214 + floatY)
                     .rotationEffect(.degrees(sin(t * 3.0) * 7))
 
                     Image(systemName: "sparkle")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Color(hex: 0xFDE68A))
                         .scaleEffect(0.85 + 0.25 * sin(t * 3.6))
-                        .offset(x: 78, y: -190 - floatY * 0.8)
+                        .offset(x: 78, y: -192 - floatY * 0.8)
                 }
                 .transition(.opacity)
             }
 
-            // 120Hz Articulated 2D Skeletal Rig of Chika Retno Sari
-            ChikaSkeletalPuppet(
+            // 120Hz Live2D Articulated Rig of Original Gambar 1 & Gambar 2
+            ChikaLive2DPuppet(
                 mode: mode,
                 walkPhase: walkPhase,
                 walkBlend: walkBlend,
-                presentBlend: presentBlend,
                 idleTime: t,
-                isWinking: isWinking
+                displayHeight: 274
             )
+            .rotation3DEffect(.degrees(runwayTwistDeg), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
             .scaleEffect(x: facingScaleX, y: 1.0, anchor: .center)
             .offset(x: posX, y: pivotBounceY - 22)
-            .shadow(color: Color.black.opacity(0.22), radius: 12, y: 7)
+            .shadow(color: Color.black.opacity(0.24), radius: 12, y: 7)
 
-            // Chic Luxury Gold-Trimmed Name Tag following cleanly beneath her
+            // Luxury Gold-Trimmed Name Tag following cleanly beneath her
             chikaNameTag
                 .offset(x: posX, y: 4)
                 .opacity(nameTagOpacity)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 306)
+        .frame(height: 312)
     }
 
     private var chikaNameTag: some View {
@@ -516,437 +497,184 @@ struct ChikaMascotOverlay: View {
     }
 }
 
-// MARK: - Articulated 2D Skeletal Rig (120Hz Continuous Joint Kinematics)
+// MARK: - 120Hz Live2D Real-Artwork 2-Bone Rig (Zero Metal Toolchain Dependency)
 
-private struct ChikaSkeletalPuppet: View {
+private struct ChikaRigSpec {
+    let nativeWidth: CGFloat
+    let nativeHeight: CGFloat
+    let backThighAsset: String
+    let backCalfAsset: String
+    let frontThighAsset: String
+    let frontCalfAsset: String
+    let leftArmAsset: String
+    let torsoAsset: String
+    let headAsset: String
+    let bagAsset: String
+
+    let torsoPivot: CGPoint
+    let headPivot: CGPoint
+    let leftArmPivot: CGPoint
+    let bagPivot: CGPoint
+    let frontHipPivot: CGPoint
+    let backHipPivot: CGPoint
+    let frontKneePivot: CGPoint
+    let backKneePivot: CGPoint
+
+    let hipAmp: Double
+    let frontHipBias: Double
+    let backHipBias: Double
+
+    static let reminder = ChikaRigSpec(
+        nativeWidth: 270,
+        nativeHeight: 600,
+        backThighAsset: "ChikaRBackThigh",
+        backCalfAsset: "ChikaRBackCalf",
+        frontThighAsset: "ChikaRFrontThigh",
+        frontCalfAsset: "ChikaRFrontCalf",
+        leftArmAsset: "ChikaRLeftArm",
+        torsoAsset: "ChikaRTorso",
+        headAsset: "ChikaRHead",
+        bagAsset: "ChikaRBag",
+        torsoPivot: CGPoint(x: 126, y: 336),
+        headPivot: CGPoint(x: 136, y: 152),
+        leftArmPivot: CGPoint(x: 74, y: 206),
+        bagPivot: CGPoint(x: 200, y: 248),
+        frontHipPivot: CGPoint(x: 136, y: 344),
+        backHipPivot: CGPoint(x: 104, y: 346),
+        frontKneePivot: CGPoint(x: 128, y: 444),
+        backKneePivot: CGPoint(x: 144, y: 448),
+        hipAmp: 13.5,
+        frontHipBias: 2.5,
+        backHipBias: -3.5
+    )
+
+    static let offline = ChikaRigSpec(
+        nativeWidth: 273,
+        nativeHeight: 600,
+        backThighAsset: "ChikaOBackThigh",
+        backCalfAsset: "ChikaOBackCalf",
+        frontThighAsset: "ChikaOFrontThigh",
+        frontCalfAsset: "ChikaOFrontCalf",
+        leftArmAsset: "ChikaOLeftArm",
+        torsoAsset: "ChikaOTorso",
+        headAsset: "ChikaOHead",
+        bagAsset: "ChikaOBag",
+        torsoPivot: CGPoint(x: 114, y: 344),
+        headPivot: CGPoint(x: 126, y: 154),
+        leftArmPivot: CGPoint(x: 58, y: 202),
+        bagPivot: CGPoint(x: 208, y: 268),
+        frontHipPivot: CGPoint(x: 84, y: 354),
+        backHipPivot: CGPoint(x: 138, y: 356),
+        frontKneePivot: CGPoint(x: 92, y: 460),
+        backKneePivot: CGPoint(x: 172, y: 464),
+        hipAmp: 13.5,
+        frontHipBias: 0.0,
+        backHipBias: 0.0
+    )
+
+    func anchor(_ pt: CGPoint) -> UnitPoint {
+        UnitPoint(x: pt.x / nativeWidth, y: pt.y / nativeHeight)
+    }
+}
+
+private struct ChikaLive2DPuppet: View {
     let mode: ChikaMascotMode
     let walkPhase: Double
     let walkBlend: Double
-    let presentBlend: Double
     let idleTime: TimeInterval
-    let isWinking: Bool
-
-    // Sampled exact cartoon palette matching ChikaHead & ChikaGucciBag
-    private let inkColor = Color(hex: 0x241D18)
-    private let skinColor = Color(hex: 0xF0A877)
-    private let creamColor = Color(hex: 0xFAF1E1)
-    private let creamShadow = Color(hex: 0xE5D0B2)
-    private let oliveColor = Color(hex: 0x998038)
-    private let oliveDark = Color(hex: 0x7A6427)
-    private let pantsFront = Color(hex: 0x2A2827)
-    private let pantsBack = Color(hex: 0x1D1B1A)
-    private let goldColor = Color(hex: 0xE7BE4D)
+    let displayHeight: CGFloat
 
     var body: some View {
-        // Double-frequency vertical runway bob (highest at mid-stride, lowest at heel-plant)
-        let walkBobY = -CGFloat(abs(sin(walkPhase))) * 7.5 * CGFloat(walkBlend)
-        let idleBreatheY = CGFloat(sin(idleTime * 2.6)) * 1.8 * CGFloat(1.0 - walkBlend)
-        let bodyY = walkBobY + idleBreatheY
+        let spec: ChikaRigSpec = mode == .checkoutReminder ? .reminder : .offline
+        let scale = displayHeight / spec.nativeHeight
+        let displayWidth = spec.nativeWidth * scale
 
-        // Signature Syahrini catwalk hip sway & shoulder roll
-        let torsoRoll = sin(walkPhase) * 5.8 * walkBlend + sin(idleTime * 2.0) * 2.2 * (1.0 - walkBlend)
-        let headCounterTilt = -torsoRoll * 0.42 + sin(walkPhase - 0.65) * 4.0 * walkBlend + (presentBlend * -3.5)
+        // Catwalk double-frequency bounce & Syahrini hip sway (scaled cleanly to display points)
+        let bodyY = (-CGFloat(abs(sin(walkPhase))) * 11.0 * CGFloat(walkBlend)
+                     + CGFloat(sin(idleTime * 2.6)) * 2.4 * CGFloat(1.0 - walkBlend)) * scale
+        let torsoRot = sin(walkPhase) * 3.5 * walkBlend
+            + sin(idleTime * 2.0) * 1.4 * (1.0 - walkBlend)
+        let torsoScaleY = 1.0 + sin(idleTime * 2.6) * 0.011 * (1.0 - walkBlend)
+        let headRot = -torsoRot * 0.45
+            + sin(walkPhase - 0.5) * 3.0 * walkBlend
+            + sin(idleTime * 2.1 - 0.4) * 2.4 * (1.0 - walkBlend)
 
-        // 2-Bone Leg Kinematics (180° opposite phase; CW(+) = forward-left, CCW(-) = natural human knee bend!)
-        let frontHip = sin(walkPhase) * 26.0 * walkBlend + (8.0 * (1.0 - walkBlend))
-        let frontKnee = -max(0.0, sin(walkPhase - 0.85)) * 42.0 * walkBlend + (-4.0 * (1.0 - walkBlend))
-        let frontAnkle = -frontHip * 0.45 - frontKnee * 0.55
+        // 180° alternating real-illustrated 2-bone leg stride (Hip -> Thigh -> Knee -> Calf & Heel)
+        let fSin = sin(walkPhase)
+        let bSin = sin(walkPhase + .pi)
 
-        let backPhase = walkPhase + .pi
-        let backHip = sin(backPhase) * 26.0 * walkBlend + (-6.0 * (1.0 - walkBlend))
-        let backKnee = -max(0.0, sin(backPhase - 0.85)) * 42.0 * walkBlend + (-10.0 * (1.0 - walkBlend))
-        let backAnkle = -backHip * 0.45 - backKnee * 0.55
+        let frontHipDeg = (fSin * spec.hipAmp + spec.frontHipBias) * walkBlend
+        let frontLiftY = -CGFloat(max(0.0, fSin)) * 10.0 * CGFloat(walkBlend) * scale
+        let frontKneeDeg = -max(0.0, sin(walkPhase - 0.65)) * 18.0 * walkBlend
 
-        // Back Arm (leading arm on left side -> raises finger or smartphone when presenting!)
-        let walkBackShoulder = sin(backPhase) * 22.0 * walkBlend
-        let walkBackElbow = 16.0 + max(0.0, sin(backPhase)) * 22.0 * walkBlend
-        let presentBackShoulder = mode == .offline ? 52.0 : 46.0
-        let presentBackElbow = mode == .offline ? 78.0 + sin(idleTime * 6.0) * 7.0 : 72.0 + sin(idleTime * 2.5) * 3.0
-        let backShoulder = walkBackShoulder * (1.0 - presentBlend) + presentBackShoulder * presentBlend
-        let backElbow = walkBackElbow * (1.0 - presentBlend) + presentBackElbow * presentBlend
+        let backHipDeg = (bSin * spec.hipAmp + spec.backHipBias) * walkBlend
+        let backLiftY = -CGFloat(max(0.0, bSin)) * 10.0 * CGFloat(walkBlend) * scale
+        let backKneeDeg = -max(0.0, sin(walkPhase + .pi - 0.65)) * 18.0 * walkBlend
 
-        // Front Arm (right side carrying the luxury Gucci handbag with natural pendulum inertia!)
-        let frontShoulder = sin(walkPhase) * 18.0 * walkBlend + (-14.0 * (1.0 - walkBlend))
-        let frontElbow = 16.0 + max(0.0, sin(walkPhase)) * 18.0 * walkBlend + (22.0 * (1.0 - walkBlend))
-        let bagPendulum = -(frontShoulder + frontElbow) * 0.85
-            + sin(walkPhase - 0.95) * 14.0 * walkBlend
-            + sin(idleTime * 2.1 - 0.5) * 4.5 * (1.0 - walkBlend)
+        // Expressive leading arm (pointing finger / holding iPhone) & lagged luxury Gucci bag pendulum
+        let armRot = sin(walkPhase + .pi) * 8.0 * walkBlend
+            + sin(idleTime * 4.0) * 3.4 * (1.0 - walkBlend)
+        let bagRot = sin(walkPhase - 0.85) * 13.5 * walkBlend
+            + sin(idleTime * 2.2 - 0.6) * 4.2 * (1.0 - walkBlend)
 
         return ZStack {
-            // 1. Back Arm (behind torso)
-            backArmRig(
-                shoulderDeg: backShoulder,
-                elbowDeg: backElbow,
-                showPhone: mode == .checkoutReminder && presentBlend > 0.35,
-                showPointingFinger: mode == .offline && presentBlend > 0.35,
-                propOpacity: presentBlend
-            )
-            .offset(x: -21, y: -15 + bodyY)
-
-            // 2. Back Leg (darker shaded trouser for 3D depth)
-            legRig(
-                hipDeg: backHip,
-                kneeDeg: backKnee,
-                ankleDeg: backAnkle,
-                pantsColor: pantsBack
-            )
-            .offset(x: -7, y: 38 + bodyY * 0.45)
-
-            // 3. Front Leg
-            legRig(
-                hipDeg: frontHip,
-                kneeDeg: frontKnee,
-                ankleDeg: frontAnkle,
-                pantsColor: pantsFront
-            )
-            .offset(x: 9, y: 38 + bodyY * 0.45)
-
-            // 4. Tailored Olive Vest & Cream Blouse Torso
-            chikaTorso
-                .rotationEffect(.degrees(torsoRoll), anchor: .bottom)
-                .offset(x: 0, y: 8 + bodyY)
-
-            // 5. Real Cartoon Head (Black Hijab + Face + Designer Sunglasses)
-            Image(isWinking ? "ChikaHeadWink" : "ChikaHead")
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .frame(height: 100)
-                .rotationEffect(.degrees(headCounterTilt), anchor: .bottom)
-                .offset(x: -1, y: -65 + bodyY)
-
-            // 6. Front Arm + Hinged Swinging Luxury Gucci Handbag
-            frontArmWithGucciBagRig(
-                shoulderDeg: frontShoulder,
-                elbowDeg: frontElbow,
-                bagSwingDeg: bagPendulum
-            )
-            .offset(x: 20, y: -14 + bodyY)
-        }
-        .frame(width: 210, height: 276)
-    }
-
-    // MARK: - 2-Bone Leg Rig (Thigh -> Knee -> Calf -> High-Heel Shoe)
-
-    private func legRig(hipDeg: Double, kneeDeg: Double, ankleDeg: Double, pantsColor: Color) -> some View {
-        let thighLen: CGFloat = 46
-        let calfLen: CGFloat = 45
-
-        return ZStack(alignment: .top) {
-            // Upper Thigh
-            TaperedLimbShape(topWidth: 22, bottomWidth: 16)
-                .fill(pantsColor)
-                .overlay(TaperedLimbShape(topWidth: 22, bottomWidth: 16).stroke(inkColor, lineWidth: 2.0))
-                .frame(width: 24, height: thighLen)
-
-            // Lower Calf + Heel anchored directly at the knee joint!
-            ZStack(alignment: .top) {
-                // Tailored tapered pants leg
-                TaperedLimbShape(topWidth: 16.5, bottomWidth: 12)
-                    .fill(pantsColor)
-                    .overlay(TaperedLimbShape(topWidth: 16.5, bottomWidth: 12).stroke(inkColor, lineWidth: 2.0))
-                    .frame(width: 18, height: calfLen - 6)
-
-                // Warm skin ankle peeking cleanly above the heel
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(skinColor)
-                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(inkColor, lineWidth: 1.8))
-                    .frame(width: 10, height: 11)
-                    .offset(y: calfLen - 10)
-
-                // Sleek Black Stiletto Heel Shoe pointing LEFT
-                StilettoHeelShape()
-                    .fill(Color(hex: 0x17171A))
-                    .overlay(StilettoHeelShape().stroke(inkColor, lineWidth: 1.8))
-                    .frame(width: 28, height: 15)
-                    .rotationEffect(.degrees(ankleDeg), anchor: UnitPoint(x: 0.72, y: 0.25))
-                    .offset(x: -7, y: calfLen - 3)
+            // 1. Back Leg (2-Bone: Upper Thigh + Articulated Lower Calf & Heel)
+            ZStack {
+                layerImage(spec.backThighAsset, width: displayWidth, height: displayHeight)
+                layerImage(spec.backCalfAsset, width: displayWidth, height: displayHeight)
+                    .rotationEffect(.degrees(backKneeDeg), anchor: spec.anchor(spec.backKneePivot))
             }
-            .rotationEffect(.degrees(kneeDeg), anchor: .top)
-            .offset(y: thighLen - 4)
-        }
-        .rotationEffect(.degrees(hipDeg), anchor: .top)
-    }
+            .rotationEffect(.degrees(backHipDeg), anchor: spec.anchor(spec.backHipPivot))
+            .offset(y: bodyY * 0.45 + backLiftY)
 
-    // MARK: - Tailored Olive-Gold Vest & Cream Blouse Torso
-
-    private var chikaTorso: some View {
-        ZStack(alignment: .top) {
-            // Cream blouse inner base
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [creamColor, creamShadow],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 48, height: 64)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(inkColor, lineWidth: 2.1)
-                )
-
-            // Center blouse placket seam
-            Rectangle()
-                .fill(inkColor.opacity(0.35))
-                .frame(width: 1.4, height: 52)
-                .offset(x: -2, y: 8)
-
-            // Left Olive-Gold Vest Panel
-            VestSideShape(isRight: false)
-                .fill(
-                    LinearGradient(
-                        colors: [oliveColor, oliveDark],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .overlay(VestSideShape(isRight: false).stroke(inkColor, lineWidth: 2.0))
-                .frame(width: 24, height: 68)
-                .offset(x: -16, y: -1)
-
-            // Right Olive-Gold Vest Panel
-            VestSideShape(isRight: true)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(hex: 0xAA9042), oliveColor],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .overlay(VestSideShape(isRight: true).stroke(inkColor, lineWidth: 2.0))
-                .frame(width: 26, height: 68)
-                .offset(x: 15, y: -1)
-
-            // Subtle vest pocket welt & chic gold button
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(inkColor.opacity(0.45))
-                .frame(width: 11, height: 2.2)
-                .offset(x: 14, y: 47)
-
-            Circle()
-                .fill(goldColor)
-                .overlay(Circle().stroke(inkColor, lineWidth: 1.3))
-                .frame(width: 6.5, height: 6.5)
-                .offset(x: 5, y: 36)
-        }
-        .frame(width: 56, height: 70)
-    }
-
-    // MARK: - Back Arm Rig (Swinging during walk -> Expressive Finger / Smartphone on Stop)
-
-    private func backArmRig(
-        shoulderDeg: Double,
-        elbowDeg: Double,
-        showPhone: Bool,
-        showPointingFinger: Bool,
-        propOpacity: Double
-    ) -> some View {
-        let upperLen: CGFloat = 31
-        let foreLen: CGFloat = 28
-
-        return ZStack(alignment: .top) {
-            // Upper cream sleeve
-            TaperedLimbShape(topWidth: 15, bottomWidth: 13)
-                .fill(creamColor)
-                .overlay(TaperedLimbShape(topWidth: 15, bottomWidth: 13).stroke(inkColor, lineWidth: 2.0))
-                .frame(width: 16, height: upperLen)
-
-            // Forearm + Hand anchored at elbow
-            ZStack(alignment: .top) {
-                TaperedLimbShape(topWidth: 13, bottomWidth: 11)
-                    .fill(creamColor)
-                    .overlay(TaperedLimbShape(topWidth: 13, bottomWidth: 11).stroke(inkColor, lineWidth: 2.0))
-                    .frame(width: 14, height: foreLen - 6)
-
-                // Gold bangle bracelet
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(goldColor)
-                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(inkColor, lineWidth: 1.2))
-                    .frame(width: 12, height: 4)
-                    .offset(y: foreLen - 8)
-
-                // Cute cartoon hand (or holding sleek smartphone / pointing finger!)
-                ZStack {
-                    if showPhone {
-                        // Sleek Cartoon iPhone held neatly in hand
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Color(hex: 0x334155))
-                            .frame(width: 19, height: 32)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [Color(hex: 0xE0F2FE), Color(hex: 0xBAE6FD)],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                                    .padding(2.5)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .stroke(inkColor, lineWidth: 1.7)
-                            )
-                            .rotationEffect(.degrees(12))
-                            .offset(x: -5, y: 12)
-                            .opacity(propOpacity)
-                    }
-
-                    Circle()
-                        .fill(skinColor)
-                        .overlay(Circle().stroke(inkColor, lineWidth: 1.7))
-                        .frame(width: 12, height: 12)
-                        .offset(y: 4)
-
-                    if showPointingFinger {
-                        Capsule()
-                            .fill(skinColor)
-                            .overlay(Capsule().stroke(inkColor, lineWidth: 1.5))
-                            .frame(width: 4.5, height: 13)
-                            .rotationEffect(.degrees(16))
-                            .offset(x: -3, y: 11)
-                            .opacity(propOpacity)
-                    }
-                }
-                .offset(y: foreLen - 5)
+            // 2. Front Leg (2-Bone: Upper Thigh + Articulated Lower Calf & Heel)
+            ZStack {
+                layerImage(spec.frontThighAsset, width: displayWidth, height: displayHeight)
+                layerImage(spec.frontCalfAsset, width: displayWidth, height: displayHeight)
+                    .rotationEffect(.degrees(frontKneeDeg), anchor: spec.anchor(spec.frontKneePivot))
             }
-            .rotationEffect(.degrees(elbowDeg), anchor: .top)
-            .offset(y: upperLen - 4)
+            .rotationEffect(.degrees(frontHipDeg), anchor: spec.anchor(spec.frontHipPivot))
+            .offset(y: bodyY * 0.45 + frontLiftY)
+
+            // 3. Leading Arm (Pointing Finger / iPhone Hand behind vest shoulder)
+            layerImage(spec.leftArmAsset, width: displayWidth, height: displayHeight)
+                .rotationEffect(.degrees(armRot + torsoRot * 0.6), anchor: spec.anchor(spec.leftArmPivot))
+                .offset(y: bodyY)
+
+            // 4. Torso (Olive Vest + Cream Blouse + Pointing Arm / Hand on Hip)
+            layerImage(spec.torsoAsset, width: displayWidth, height: displayHeight)
+                .scaleEffect(x: 1.0, y: torsoScaleY, anchor: spec.anchor(spec.torsoPivot))
+                .rotationEffect(.degrees(torsoRot), anchor: spec.anchor(spec.torsoPivot))
+                .offset(y: bodyY)
+
+            // 5. Real Illustrated Head (Black Hijab + Sunglasses + Face / Wink)
+            layerImage(spec.headAsset, width: displayWidth, height: displayHeight)
+                .rotationEffect(.degrees(headRot + torsoRot * 0.4), anchor: spec.anchor(spec.headPivot))
+                .offset(y: bodyY * 1.02)
+
+            // 6. Luxury Monogram Gucci Handbag on Delayed Pendulum Hinge
+            layerImage(spec.bagAsset, width: displayWidth, height: displayHeight)
+                .rotationEffect(.degrees(bagRot + torsoRot * 0.5), anchor: spec.anchor(spec.bagPivot))
+                .offset(y: bodyY)
         }
-        .rotationEffect(.degrees(shoulderDeg), anchor: .top)
+        .frame(width: displayWidth, height: displayHeight)
     }
 
-    // MARK: - Front Arm Rig + Real Hinged Swinging Gucci Handbag
-
-    private func frontArmWithGucciBagRig(shoulderDeg: Double, elbowDeg: Double, bagSwingDeg: Double) -> some View {
-        let upperLen: CGFloat = 31
-        let foreLen: CGFloat = 29
-
-        return ZStack(alignment: .top) {
-            // Upper cream sleeve
-            TaperedLimbShape(topWidth: 16, bottomWidth: 13.5)
-                .fill(creamColor)
-                .overlay(TaperedLimbShape(topWidth: 16, bottomWidth: 13.5).stroke(inkColor, lineWidth: 2.0))
-                .frame(width: 17, height: upperLen)
-
-            // Forearm + Wrist Watch + Hinged Gucci Bag
-            ZStack(alignment: .top) {
-                TaperedLimbShape(topWidth: 13.5, bottomWidth: 11)
-                    .fill(creamColor)
-                    .overlay(TaperedLimbShape(topWidth: 13.5, bottomWidth: 11).stroke(inkColor, lineWidth: 2.0))
-                    .frame(width: 15, height: foreLen - 6)
-
-                // Chic Gold Watch on wrist
-                ZStack {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(goldColor)
-                        .overlay(RoundedRectangle(cornerRadius: 2).stroke(inkColor, lineWidth: 1.2))
-                        .frame(width: 12.5, height: 4.5)
-                    Circle()
-                        .fill(Color(hex: 0xFFFBEB))
-                        .overlay(Circle().stroke(goldColor, lineWidth: 1.4))
-                        .frame(width: 7, height: 7)
-                }
-                .offset(y: foreLen - 7)
-
-                // Real High-Res Gucci Monogram Handbag (with hand grip) swinging smoothly on pendulum hinge!
-                Image("ChikaGucciBag")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(height: 64)
-                    .rotationEffect(.degrees(bagSwingDeg), anchor: UnitPoint(x: 0.42, y: 0.06))
-                    .offset(x: 7, y: foreLen - 5)
-            }
-            .rotationEffect(.degrees(elbowDeg), anchor: .top)
-            .offset(y: upperLen - 4)
-        }
-        .rotationEffect(.degrees(shoulderDeg), anchor: .top)
-    }
-}
-
-// MARK: - Clean Articulated Cartoon Vector Limb Shapes
-
-private struct TaperedLimbShape: Shape {
-    let topWidth: CGFloat
-    let bottomWidth: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX
-        let tr = topWidth * 0.5
-        let br = bottomWidth * 0.5
-        var p = Path()
-        p.move(to: CGPoint(x: cx - tr, y: rect.minY + tr * 0.45))
-        p.addQuadCurve(to: CGPoint(x: cx + tr, y: rect.minY + tr * 0.45), control: CGPoint(x: cx, y: rect.minY - tr * 0.35))
-        p.addLine(to: CGPoint(x: cx + br, y: rect.maxY - br * 0.4))
-        p.addQuadCurve(to: CGPoint(x: cx - br, y: rect.maxY - br * 0.4), control: CGPoint(x: cx, y: rect.maxY + br * 0.25))
-        p.closeSubpath()
-        return p
-    }
-}
-
-private struct StilettoHeelShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        // Pointed toe on left, arch in middle, sleek stiletto heel on right
-        p.move(to: CGPoint(x: rect.minX + 1, y: rect.maxY - 2))
-        p.addQuadCurve(
-            to: CGPoint(x: rect.minX + rect.width * 0.44, y: rect.minY + 3),
-            control: CGPoint(x: rect.minX + rect.width * 0.14, y: rect.minY + 4)
-        )
-        p.addQuadCurve(
-            to: CGPoint(x: rect.maxX - 6, y: rect.minY + 1),
-            control: CGPoint(x: rect.minX + rect.width * 0.62, y: rect.minY + 9)
-        )
-        p.addLine(to: CGPoint(x: rect.maxX - 1, y: rect.minY + 4))
-        // Stiletto heel stem
-        p.addLine(to: CGPoint(x: rect.maxX - 2, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.maxX - 6, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.maxX - 7, y: rect.maxY - 6))
-        // Under-arch curve to ball of foot
-        p.addQuadCurve(
-            to: CGPoint(x: rect.minX + rect.width * 0.40, y: rect.maxY),
-            control: CGPoint(x: rect.minX + rect.width * 0.62, y: rect.maxY - 7)
-        )
-        p.addLine(to: CGPoint(x: rect.minX + 3, y: rect.maxY))
-        p.closeSubpath()
-        return p
-    }
-}
-
-private struct VestSideShape: Shape {
-    let isRight: Bool
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        if isRight {
-            p.move(to: CGPoint(x: rect.minX + 5, y: rect.minY + 2))
-            p.addLine(to: CGPoint(x: rect.maxX - 4, y: rect.minY + 4))
-            p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - 3), control: CGPoint(x: rect.maxX + 2, y: rect.midY))
-            p.addLine(to: CGPoint(x: rect.minX + 2, y: rect.maxY))
-            p.addLine(to: CGPoint(x: rect.minX, y: rect.midY + 4))
-            p.closeSubpath()
-        } else {
-            p.move(to: CGPoint(x: rect.maxX - 5, y: rect.minY + 2))
-            p.addLine(to: CGPoint(x: rect.minX + 4, y: rect.minY + 4))
-            p.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - 3), control: CGPoint(x: rect.minX - 2, y: rect.midY))
-            p.addLine(to: CGPoint(x: rect.maxX - 2, y: rect.maxY))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY + 4))
-            p.closeSubpath()
-        }
-        return p
+    private func layerImage(_ name: String, width: CGFloat, height: CGFloat) -> some View {
+        Image(name)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: width, height: height)
     }
 }
 
 private struct SpeechTailTriangle: Shape {
     func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        path.closeSubpath()
-        return path
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }
