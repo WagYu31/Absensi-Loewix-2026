@@ -128,19 +128,6 @@ struct LoewixWordmark: View {
     }
 }
 
-struct LoewixMascotView: View {
-    var height: CGFloat = 120
-
-    var body: some View {
-        Image("LoewixMascot")
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .frame(height: height)
-            .accessibilityHidden(true)
-    }
-}
-
 /// Crisp geometric concentric optical rings inspired by Loewix smart camera optics.
 struct OpticalRingsPattern: View {
     var color: Color = .white

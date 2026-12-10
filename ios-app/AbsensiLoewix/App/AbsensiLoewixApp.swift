@@ -35,9 +35,8 @@ private struct SplashLoadingView: View {
     var body: some View {
         ZStack {
             DS.canvasPure.ignoresSafeArea()
-            VStack(spacing: 16) {
-                LoewixMascotView(height: 120)
-                LoewixWordmark(height: 36)
+            VStack(spacing: 14) {
+                LoewixWordmark(height: 40)
                 Text("ATTENDANCE")
                     .font(.system(size: 11, weight: .bold))
                     .tracking(4.5)
