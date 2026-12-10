@@ -554,7 +554,6 @@ struct ChikaMascotOverlay: View {
         let pivotBounceY: CGFloat
         let showSparkles: Bool
         let showMoodBadge: Bool
-        let nameTagOpacity: Double
 
         switch stage {
         case .walkingIn:
@@ -570,7 +569,6 @@ struct ChikaMascotOverlay: View {
             pivotBounceY = 0
             showSparkles = true
             showMoodBadge = false
-            nameTagOpacity = MotionCurve.easeInOut(min(1.0, p * 2.1))
 
         case .presenting:
             posX = 0
@@ -580,7 +578,6 @@ struct ChikaMascotOverlay: View {
             pivotBounceY = 0
             showSparkles = false
             showMoodBadge = true
-            nameTagOpacity = 1.0
 
         case .walkingOut:
             if t < turnDuration {
@@ -595,7 +592,6 @@ struct ChikaMascotOverlay: View {
                 pivotBounceY = -CGFloat(sin(MotionCurve.easeInOut(tp) * .pi)) * 6.5
                 showSparkles = true
                 showMoodBadge = false
-                nameTagOpacity = 1.0
             } else {
                 let wt = t - turnDuration
                 let p = min(1.0, wt / walkOutDuration)
@@ -608,7 +604,6 @@ struct ChikaMascotOverlay: View {
                 pivotBounceY = 0
                 showSparkles = true
                 showMoodBadge = false
-                nameTagOpacity = 1.0 - MotionCurve.easeInOut(min(1.0, p * 1.45))
             }
         }
 
@@ -656,7 +651,7 @@ struct ChikaMascotOverlay: View {
                 .fill(Color.black.opacity(0.28))
                 .frame(width: 96 * shadowScale, height: 13.5 * shadowScale)
                 .blur(radius: 3)
-                .offset(x: posX, y: -22)
+                .offset(x: posX, y: -4)
 
             // Trailing golden sparkles while strutting
             if showSparkles {
@@ -666,19 +661,19 @@ struct ChikaMascotOverlay: View {
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Color(hex: 0xFDE68A))
                         .scaleEffect(0.75 + 0.30 * abs(sin(t * 6.0)))
-                        .offset(x: posX + trailDir * 66, y: -190 + sin(t * 5.2) * 8)
+                        .offset(x: posX + trailDir * 66, y: -172 + sin(t * 5.2) * 8)
 
                     Image(systemName: "sparkle")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Color(hex: 0xFEF3C7))
                         .scaleEffect(0.70 + 0.30 * abs(cos(t * 6.8)))
-                        .offset(x: posX + trailDir * 88, y: -135 + cos(t * 4.8) * 8)
+                        .offset(x: posX + trailDir * 88, y: -118 + cos(t * 4.8) * 8)
 
                     Image(systemName: "sparkles")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color(hex: 0xFBBF24))
                         .opacity(0.7 + 0.3 * sin(t * 7.5))
-                        .offset(x: posX + trailDir * 72, y: -88 + sin(t * 6.4) * 6)
+                        .offset(x: posX + trailDir * 72, y: -70 + sin(t * 6.4) * 6)
                 }
             }
 
@@ -694,14 +689,14 @@ struct ChikaMascotOverlay: View {
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.white)
                     }
-                    .offset(x: -78, y: -214 + floatY)
+                    .offset(x: -78, y: -196 + floatY)
                     .rotationEffect(.degrees(sin(t * 2.8) * 6.5))
 
                     Image(systemName: "sparkle")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Color(hex: 0xFDE68A))
                         .scaleEffect(0.85 + 0.25 * sin(t * 3.4))
-                        .offset(x: 78, y: -192 - floatY * 0.8)
+                        .offset(x: 78, y: -174 - floatY * 0.8)
                 }
                 .transition(.opacity)
             }
@@ -720,60 +715,11 @@ struct ChikaMascotOverlay: View {
                 displayHeight: displayHeight
             )
             .scaleEffect(x: facingScaleX, y: 1.0, anchor: .center)
-            .offset(x: posX, y: pivotBounceY - 22)
+            .offset(x: posX, y: pivotBounceY - 4)
             .shadow(color: Color.black.opacity(0.24), radius: 12, y: 7)
-
-            // Luxury Gold-Trimmed Name Tag
-            chikaNameTag
-                .offset(x: posX, y: 4)
-                .opacity(nameTagOpacity)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 312)
-    }
-
-    private var chikaNameTag: some View {
-        let goldGradient = LinearGradient(
-            colors: [Color(hex: 0xFEF3C7), Color(hex: 0xE5B94C), Color(hex: 0xC6921E)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-
-        return HStack(spacing: 7) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(Color(hex: 0xFDE68A))
-
-            Text("Chika Retno Sari")
-                .font(.system(size: 13.5, weight: .bold))
-                .tracking(0.2)
-                .foregroundStyle(.white)
-
-            Text("HR")
-                .font(.system(size: 9.5, weight: .heavy))
-                .tracking(0.8)
-                .foregroundStyle(Color(hex: 0x1F1607))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(goldGradient))
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(
-            Capsule()
-                .fill(
-                    LinearGradient(
-                        colors: [Color(hex: 0x1B1D24), Color(hex: 0x0E1015)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(goldGradient, lineWidth: 1.2)
-        )
-        .shadow(color: Color.black.opacity(0.35), radius: 10, y: 4)
+        .frame(height: 290)
     }
 
     // MARK: - Speech Bubble Card

@@ -84,7 +84,7 @@ final class CheckoutReminderManager: ObservableObject {
             id: Self.primaryNotifID,
             hour: primaryTotalMin / 60,
             minute: primaryTotalMin % 60,
-            title: "Chika Retno Sari · Jangan Lupa Absen Pulang!",
+            title: "Jangan Lupa Absen Pulang!",
             body: "Hayo bestie, sebentar lagi jam pulang nih! Jangan langsung cabut sebelum Absen Pulang di Absensi Loewix ya.",
             calendar: cal,
             timeZone: wib
@@ -94,7 +94,7 @@ final class CheckoutReminderManager: ObservableObject {
             id: Self.backupNotifID,
             hour: backupTotalMin / 60,
             minute: backupTotalMin % 60,
-            title: "Chika Retno Sari · Udah Absen Pulang Belum?",
+            title: "Udah Absen Pulang Belum?",
             body: "Eits, kelihatannya kamu belum tercatat Absen Pulang hari ini. Yuk absen sekarang biar kehadiranmu lengkap!",
             calendar: cal,
             timeZone: wib

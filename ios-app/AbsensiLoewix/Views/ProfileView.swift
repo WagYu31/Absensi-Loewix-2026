@@ -186,7 +186,7 @@ struct ProfileView: View {
                         .overlay(Circle().strokeBorder(DS.warning.opacity(0.35), lineWidth: 1))
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Chika Retno Sari")
+                        Text("Asisten Loewix")
                             .font(.system(size: 14.5, weight: .bold))
                             .foregroundStyle(DS.ink)
                         Text("Pengingat absen pulang otomatis & deteksi sinyal")
