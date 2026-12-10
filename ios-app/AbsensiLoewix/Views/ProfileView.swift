@@ -92,7 +92,7 @@ struct ProfileView: View {
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 LinearGradient(
-                    colors: [Color(hex: 0x1D74CC), Color(hex: 0x0F4782)],
+                    colors: [Color(hex: 0x2FA0FF), Color(hex: 0x1273EA)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )

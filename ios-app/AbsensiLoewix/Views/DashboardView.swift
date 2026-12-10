@@ -33,7 +33,7 @@ struct DashboardView: View {
                     }
 
                     if let data = dashboard {
-                        emeraldPayrollCard(data.payrollEstimate)
+                        brightPayrollCard(data.payrollEstimate)
                         quickShortcutsRow
                         todayTimelineSection(data)
                         attendanceRingSection(data.attendanceSummary)
@@ -78,8 +78,8 @@ struct DashboardView: View {
                     .font(.system(size: 10, weight: .heavy))
                     .tracking(1)
                     .foregroundStyle(DS.cerulean)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
                     .background(Capsule().fill(DS.ceruleanTint))
             }
 
@@ -92,10 +92,10 @@ struct DashboardView: View {
                 } label: {
                     Image(systemName: colorScheme == .dark ? "sun.max.fill" : "moon.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(DS.inkSecondary)
+                        .foregroundStyle(DS.cerulean)
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(DS.surface))
-                        .overlay(Circle().strokeBorder(DS.border, lineWidth: 0.75))
+                        .overlay(Circle().strokeBorder(DS.border, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Ganti Tema")
@@ -106,15 +106,15 @@ struct DashboardView: View {
                     ZStack(alignment: .topTrailing) {
                         Image(systemName: "bell.fill")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(DS.inkSecondary)
+                            .foregroundStyle(DS.cerulean)
                             .frame(width: 36, height: 36)
                             .background(Circle().fill(DS.surface))
-                            .overlay(Circle().strokeBorder(DS.border, lineWidth: 0.75))
+                            .overlay(Circle().strokeBorder(DS.border, lineWidth: 0.8))
 
                         if dashboard?.latestAnnouncement != nil {
                             Circle()
                                 .fill(DS.danger)
-                                .frame(width: 8, height: 8)
+                                .frame(width: 8.5, height: 8.5)
                                 .overlay(Circle().strokeBorder(DS.surface, lineWidth: 1.5))
                                 .offset(x: -1, y: 1)
                         }
@@ -132,7 +132,7 @@ struct DashboardView: View {
                 photoURL: employee?.photoURL ?? "",
                 initials: employee?.initials ?? "LW",
                 size: 48,
-                liveRingColor: dashboard?.today.masuk != nil ? DS.emerald : nil
+                liveRingColor: dashboard?.today.masuk != nil ? DS.emerald : DS.cerulean
             )
 
             VStack(alignment: .leading, spacing: 2) {
@@ -151,7 +151,7 @@ struct DashboardView: View {
                             .foregroundStyle(DS.inkTertiary)
                         Text(role)
                             .font(.system(size: 12.5))
-                            .foregroundStyle(DS.inkTertiary)
+                            .foregroundStyle(DS.cerulean)
                             .lineLimit(1)
                     }
                 }
@@ -161,29 +161,29 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Emerald Signature Payroll Card
+    // MARK: - Bright Fresh Emerald Payroll Card
 
-    private func emeraldPayrollCard(_ payroll: PayrollEstimate) -> some View {
+    private func brightPayrollCard(_ payroll: PayrollEstimate) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center) {
                 HStack(spacing: 6) {
-                    Image(systemName: "creditcard.fill")
+                    Image(systemName: "wallet.pass.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(DS.champagne)
+                        .foregroundStyle(.white)
                     Text("ESTIMASI GAJI")
                         .font(.system(size: 10.5, weight: .bold))
                         .tracking(1.1)
-                        .foregroundStyle(DS.champagne)
+                        .foregroundStyle(.white)
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Color.white.opacity(0.09)))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4.5)
+                .background(Capsule().fill(Color.white.opacity(0.18)))
 
                 Spacer()
 
                 Text(payroll.periode)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.72))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.88))
 
                 Button {
                     Haptics.light()
@@ -193,60 +193,60 @@ struct DashboardView: View {
                 } label: {
                     Image(systemName: showSalary ? "eye.fill" : "eye.slash.fill")
                         .font(.system(size: 13.5))
-                        .foregroundStyle(Color.white.opacity(0.78))
+                        .foregroundStyle(.white)
                         .frame(width: 30, height: 30)
-                        .background(Circle().fill(Color.white.opacity(0.09)))
+                        .background(Circle().fill(Color.white.opacity(0.18)))
                 }
                 .buttonStyle(.plain)
             }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(showSalary ? payroll.gajiBersihFormatted : "Rp ••••••••")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(size: 33, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
                 Text("Gaji pokok \(showSalary ? payroll.gajiPokokFormatted : "••••••••")  ·  Bayar \(payroll.tanggalBayar)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color.white.opacity(0.66))
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.84))
                     .lineLimit(1)
             }
 
             if showSalaryDetails && showSalary {
                 VStack(spacing: 7) {
                     Rectangle()
-                        .fill(DS.champagne.opacity(0.24))
-                        .frame(height: 0.75)
+                        .fill(Color.white.opacity(0.24))
+                        .frame(height: 0.8)
                         .padding(.bottom, 2)
 
                     payrollDetailRow("Gaji Pokok", FormatHelper.rupiah(payroll.gajiPokok), valueColor: .white)
                     if payroll.tunjanganJabatan > 0 {
-                        payrollDetailRow("Tunjangan Jabatan", "+\(FormatHelper.rupiah(payroll.tunjanganJabatan))", valueColor: Color(hex: 0x7CE6BE))
+                        payrollDetailRow("Tunjangan Jabatan", "+\(FormatHelper.rupiah(payroll.tunjanganJabatan))", valueColor: DS.champagne)
                     }
                     if payroll.tunjanganMasaKerja > 0 {
-                        payrollDetailRow("Tunjangan Masa Kerja", "+\(FormatHelper.rupiah(payroll.tunjanganMasaKerja))", valueColor: Color(hex: 0x7CE6BE))
+                        payrollDetailRow("Tunjangan Masa Kerja", "+\(FormatHelper.rupiah(payroll.tunjanganMasaKerja))", valueColor: DS.champagne)
                     }
                     if payroll.tunjanganLainnya > 0 {
-                        payrollDetailRow("Tunjangan Lainnya", "+\(FormatHelper.rupiah(payroll.tunjanganLainnya))", valueColor: Color(hex: 0x7CE6BE))
+                        payrollDetailRow("Tunjangan Lainnya", "+\(FormatHelper.rupiah(payroll.tunjanganLainnya))", valueColor: DS.champagne)
                     }
                     if payroll.totalDenda > 0 {
-                        payrollDetailRow("Denda Keterlambatan", "-\(FormatHelper.rupiah(payroll.totalDenda))", valueColor: Color(hex: 0xFFB0A8))
+                        payrollDetailRow("Denda Keterlambatan", "-\(FormatHelper.rupiah(payroll.totalDenda))", valueColor: Color(hex: 0xFFE4E6))
                     }
                     if payroll.dendaCuti > 0 {
-                        payrollDetailRow("Potongan Cuti", "-\(FormatHelper.rupiah(payroll.dendaCuti))", valueColor: Color(hex: 0xFFB0A8))
+                        payrollDetailRow("Potongan Cuti", "-\(FormatHelper.rupiah(payroll.dendaCuti))", valueColor: Color(hex: 0xFFE4E6))
                     }
                     if payroll.totalCashbon > 0 {
-                        payrollDetailRow("Cicilan Cashbon", "-\(FormatHelper.rupiah(payroll.totalCashbon))", valueColor: Color(hex: 0xFFB0A8))
+                        payrollDetailRow("Cicilan Cashbon", "-\(FormatHelper.rupiah(payroll.totalCashbon))", valueColor: Color(hex: 0xFFE4E6))
                     }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             Rectangle()
-                .fill(Color.white.opacity(0.11))
-                .frame(height: 0.75)
+                .fill(Color.white.opacity(0.20))
+                .frame(height: 0.8)
 
             HStack {
                 Button {
@@ -256,12 +256,12 @@ struct DashboardView: View {
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        Text(showSalaryDetails ? "Sembunyikan Rincian" : "Lihat Rincian")
+                        Text(showSalaryDetails ? "Sembunyikan" : "Lihat Rincian")
                             .font(.system(size: 12.5, weight: .semibold))
                         Image(systemName: showSalaryDetails ? "chevron.up" : "chevron.down")
                             .font(.system(size: 10, weight: .bold))
                     }
-                    .foregroundStyle(Color.white.opacity(0.82))
+                    .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
 
@@ -270,13 +270,16 @@ struct DashboardView: View {
                 NavigationLink {
                     PayslipView()
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         Text("Detail Slip Gaji")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(.system(size: 12.5, weight: .bold))
                         Image(systemName: "arrow.right")
                             .font(.system(size: 10.5, weight: .bold))
                     }
-                    .foregroundStyle(DS.champagne)
+                    .foregroundStyle(Color(hex: 0x056B47))
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(.white))
                 }
                 .buttonStyle(.plain)
             }
@@ -290,20 +293,16 @@ struct DashboardView: View {
                     endPoint: .bottomTrailing
                 )
                 OpticalRingsPattern(
-                    color: DS.champagne,
-                    lineOpacity: 0.14,
+                    color: .white,
+                    lineOpacity: 0.16,
                     centerOffset: UnitPoint(x: 0.90, y: 0.18)
                 )
             }
         )
         .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
-                .strokeBorder(DS.champagne.opacity(0.24), lineWidth: 0.9)
-        )
         .shadow(
-            color: colorScheme == .light ? Color(hex: 0x062D24, opacity: 0.18) : .clear,
-            radius: 14, x: 0, y: 6
+            color: colorScheme == .light ? Color(hex: 0x0FA968, opacity: 0.24) : .clear,
+            radius: 16, x: 0, y: 7
         )
     }
 
@@ -311,16 +310,16 @@ struct DashboardView: View {
         HStack {
             Text(label)
                 .font(.system(size: 12.5))
-                .foregroundStyle(Color.white.opacity(0.68))
+                .foregroundStyle(Color.white.opacity(0.84))
             Spacer()
             Text(value)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: 12.5, weight: .bold))
                 .foregroundStyle(valueColor)
                 .monospacedDigit()
         }
     }
 
-    // MARK: - Quick Shortcuts
+    // MARK: - Bright Quick Shortcuts
 
     private var quickShortcutsRow: some View {
         HStack(spacing: 10) {
@@ -333,7 +332,7 @@ struct DashboardView: View {
             quickShortcutItem(title: "Cashbon", icon: "banknote.fill", tint: DS.cerulean, bg: DS.ceruleanTint) {
                 CashbonView()
             }
-            quickShortcutItem(title: "Kinerja", icon: "chart.bar.xaxis", tint: DS.ink, bg: DS.surfaceMuted) {
+            quickShortcutItem(title: "Kinerja", icon: "chart.bar.xaxis", tint: DS.indigo, bg: DS.indigoTint) {
                 PerformanceView()
             }
         }
@@ -347,29 +346,33 @@ struct DashboardView: View {
         @ViewBuilder destination: () -> Dest
     ) -> some View {
         NavigationLink(destination: destination) {
-            VStack(spacing: 7) {
+            VStack(spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
                         .fill(bg)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 44, height: 44)
                     Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(tint)
                 }
                 Text(title)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DS.ink)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
+            .padding(.vertical, 12)
             .background(
-                RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
+                RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
                     .fill(DS.surface)
+                    .shadow(
+                        color: colorScheme == .light ? Color(hex: 0x1864C8, opacity: 0.055) : .clear,
+                        radius: 10, x: 0, y: 4
+                    )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
-                    .strokeBorder(DS.border, lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                    .strokeBorder(DS.border, lineWidth: 0.8)
             )
         }
         .buttonStyle(.plain)
@@ -416,7 +419,7 @@ struct DashboardView: View {
                         Text("Lengkap")
                             .font(.system(size: 11.5, weight: .bold))
                             .foregroundStyle(DS.emerald)
-                            .padding(.horizontal, 9)
+                            .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(Capsule().fill(DS.emeraldTint))
                     }
@@ -436,32 +439,41 @@ struct DashboardView: View {
                     punchColumn(title: "Masuk", punch: data.today.masuk, accent: DS.cerulean)
                     Rectangle()
                         .fill(DS.border)
-                        .frame(width: 0.75)
+                        .frame(width: 0.8)
                         .padding(.vertical, 4)
                     punchColumn(title: "Pulang", punch: data.today.pulang, accent: DS.emerald)
                         .padding(.leading, 14)
                 }
 
                 if !bothDone {
+                    let isCheckIn = data.today.masuk == nil
                     Button {
                         Haptics.light()
                         onOpenAttendance()
                     } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: data.today.masuk == nil ? "camera.viewfinder" : "rectangle.portrait.and.arrow.right")
+                            Image(systemName: isCheckIn ? "camera.viewfinder" : "rectangle.portrait.and.arrow.right")
                                 .font(.system(size: 14, weight: .semibold))
-                            Text(data.today.masuk == nil ? "Absen Masuk Sekarang" : "Absen Pulang Sekarang")
-                                .font(.system(size: 14, weight: .semibold))
+                            Text(isCheckIn ? "Absen Masuk Sekarang" : "Absen Pulang Sekarang")
+                                .font(.system(size: 14, weight: .bold))
                             Spacer()
                             Image(systemName: "arrow.right")
                                 .font(.system(size: 12, weight: .bold))
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 11)
+                        .padding(.vertical, 12)
                         .background(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(data.today.masuk == nil ? DS.cerulean : DS.emerald)
+                                .fill(
+                                    LinearGradient(
+                                        colors: isCheckIn
+                                            ? [Color(hex: 0x2FA0FF), Color(hex: 0x1277EB)]
+                                            : [Color(hex: 0x16C17F), Color(hex: 0x079361)],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
                         )
                     }
                     .buttonStyle(.plain)
@@ -476,7 +488,7 @@ struct DashboardView: View {
             HStack(spacing: 5) {
                 Circle()
                     .fill(punch != nil ? accent : DS.border)
-                    .frame(width: 6, height: 6)
+                    .frame(width: 6.5, height: 6.5)
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DS.inkSecondary)
@@ -566,7 +578,7 @@ struct DashboardView: View {
 
     private func metricLine(dot: Color, label: String, value: String, valueColor: Color) -> some View {
         HStack {
-            Circle().fill(dot).frame(width: 6, height: 6)
+            Circle().fill(dot).frame(width: 6.5, height: 6.5)
             Text(label)
                 .font(.system(size: 13))
                 .foregroundStyle(DS.inkSecondary)
@@ -593,7 +605,7 @@ struct DashboardView: View {
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(barColor)
-                        .frame(width: 3.5)
+                        .frame(width: 4)
                         .padding(.vertical, 2)
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -602,7 +614,7 @@ struct DashboardView: View {
                                 .font(.system(size: 10, weight: .heavy))
                                 .tracking(0.7)
                                 .foregroundStyle(barColor)
-                                .padding(.horizontal, 7)
+                                .padding(.horizontal, 8)
                                 .padding(.vertical, 2.5)
                                 .background(
                                     Capsule().fill(isUrgent ? DS.dangerTint : DS.ceruleanTint)
@@ -645,15 +657,13 @@ struct DashboardView: View {
             RoundedRectangle(cornerRadius: DS.radiusXL).fill(DS.surfaceMuted).frame(height: 156)
             HStack(spacing: 10) {
                 ForEach(0..<4, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: DS.radiusControl).fill(DS.surfaceMuted).frame(height: 78)
+                    RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 82)
                 }
             }
             RoundedRectangle(cornerRadius: DS.radiusCard).fill(DS.surfaceMuted).frame(height: 160)
         }
         .redacted(reason: .placeholder)
     }
-
-    // MARK: - Data Loading
 
     private func loadDashboard(force: Bool) async {
         guard let token = authStore.token else { return }

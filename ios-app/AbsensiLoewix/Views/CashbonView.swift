@@ -85,10 +85,10 @@ struct CashbonView: View {
                 Spacer()
                 Text(data.eligibleTenure ? "Memenuhi Syarat" : "Belum Eligible")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(data.eligibleTenure ? Color(hex: 0x8CF0CA) : DS.champagne)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3.5)
-                    .background(Capsule().fill(Color.white.opacity(0.11)))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.white.opacity(0.20)))
             }
 
             Text(data.maxLimitFormatted)
@@ -98,7 +98,7 @@ struct CashbonView: View {
 
             Text("Cicilan dipotong otomatis melalui slip gaji bulanan.")
                 .font(.system(size: 12))
-                .foregroundStyle(Color.white.opacity(0.68))
+                .foregroundStyle(Color.white.opacity(0.84))
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)

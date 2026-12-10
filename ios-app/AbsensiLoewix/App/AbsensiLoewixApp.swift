@@ -34,18 +34,17 @@ struct AbsensiLoewixApp: App {
 private struct SplashLoadingView: View {
     var body: some View {
         ZStack {
-            DS.canvas.ignoresSafeArea()
-            OpticalRingsPattern(color: DS.cerulean, lineOpacity: 0.08, centerOffset: UnitPoint(x: 0.5, y: 0.45))
-                .ignoresSafeArea()
-            VStack(spacing: 14) {
+            DS.canvasPure.ignoresSafeArea()
+            VStack(spacing: 16) {
+                LoewixMascotView(height: 120)
                 LoewixWordmark(height: 36)
                 Text("ATTENDANCE")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 11, weight: .bold))
                     .tracking(4.5)
-                    .foregroundStyle(DS.inkSecondary)
+                    .foregroundStyle(DS.cerulean)
                 ProgressView()
                     .tint(DS.cerulean)
-                    .padding(.top, 10)
+                    .padding(.top, 8)
             }
         }
     }
@@ -57,23 +56,23 @@ private struct BiometricLockView: View {
 
     var body: some View {
         ZStack {
-            DS.canvas.ignoresSafeArea()
+            DS.canvasPure.ignoresSafeArea()
             VStack(spacing: 22) {
-                LoewixWordmark(height: 30)
+                LoewixWordmark(height: 32)
 
                 ZStack {
                     Circle()
                         .fill(DS.ceruleanTint)
-                        .frame(width: 76, height: 76)
+                        .frame(width: 82, height: 82)
                     Image(systemName: "faceid")
-                        .font(.system(size: 34, weight: .regular))
+                        .font(.system(size: 36, weight: .regular))
                         .foregroundStyle(DS.cerulean)
                 }
                 .padding(.top, 8)
 
                 VStack(spacing: 6) {
                     Text("Aplikasi Terkunci")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 21, weight: .bold))
                         .foregroundStyle(DS.ink)
                     Text("Gunakan Face ID untuk membuka Absensi Loewix.")
                         .font(.system(size: 14))

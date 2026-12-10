@@ -151,9 +151,14 @@ struct AttendanceView: View {
             }
         )
         .overlay(alignment: .top) {
-            Rectangle()
-                .fill(hasMasuk && hasPulang ? DS.emerald : DS.cerulean)
-                .frame(height: 3.5)
+            LinearGradient(
+                colors: (hasMasuk && hasPulang)
+                    ? [Color(hex: 0x16C17F), Color(hex: 0x079361)]
+                    : [Color(hex: 0x35A7FF), Color(hex: 0x1882F5)],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(height: 4)
         }
         .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
         .overlay(

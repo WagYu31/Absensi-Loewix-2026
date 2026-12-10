@@ -133,16 +133,16 @@ struct PayslipView: View {
                         .foregroundStyle(.white)
                     Text("\(slip.jabatan) · NIK \(slip.nik)")
                         .font(.system(size: 11.5))
-                        .foregroundStyle(Color.white.opacity(0.68))
+                        .foregroundStyle(Color.white.opacity(0.84))
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("Tanggal Bayar")
                         .font(.system(size: 10.5))
-                        .foregroundStyle(Color.white.opacity(0.62))
+                        .foregroundStyle(Color.white.opacity(0.78))
                     Text(slip.tanggalBayar)
                         .font(.system(size: 12.5, weight: .bold))
-                        .foregroundStyle(DS.champagne)
+                        .foregroundStyle(.white)
                 }
             }
         }

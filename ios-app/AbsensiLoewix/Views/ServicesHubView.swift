@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ServicesHubView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
@@ -79,9 +81,9 @@ struct ServicesHubView: View {
                     title: "Slip Gaji",
                     subtitle: "Rincian & potongan",
                     icon: "doc.text.fill",
-                    topColor: DS.emeraldCardTop,
-                    bottomColor: DS.emeraldCardBottom,
-                    accentColor: DS.champagne
+                    topColor: Color(hex: 0x15BD7B),
+                    bottomColor: Color(hex: 0x07895C),
+                    shadowTint: Color(hex: 0x0FA968)
                 )
             }
             .buttonStyle(.plain)
@@ -94,9 +96,9 @@ struct ServicesHubView: View {
                     title: "Kinerja Saya",
                     subtitle: "Skor & peringkat tim",
                     icon: "chart.bar.xaxis",
-                    topColor: Color(hex: 0x1B6DC1),
-                    bottomColor: Color(hex: 0x0E3D73),
-                    accentColor: Color(hex: 0xB8DCFF)
+                    topColor: Color(hex: 0x2FA0FF),
+                    bottomColor: Color(hex: 0x1271E5),
+                    shadowTint: Color(hex: 0x1882F5)
                 )
             }
             .buttonStyle(.plain)
@@ -110,32 +112,32 @@ struct ServicesHubView: View {
         icon: String,
         topColor: Color,
         bottomColor: Color,
-        accentColor: Color
+        shadowTint: Color
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Image(systemName: icon)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(accentColor)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.white.opacity(0.12)))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Color.white.opacity(0.20)))
                 Spacer()
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.white.opacity(0.7))
+                    .foregroundStyle(Color.white.opacity(0.85))
             }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(eyebrow)
-                    .font(.system(size: 9.5, weight: .bold))
+                    .font(.system(size: 9.5, weight: .heavy))
                     .tracking(1)
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(Color.white.opacity(0.85))
                 Text(title)
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(.white)
                 Text(subtitle)
                     .font(.system(size: 12))
-                    .foregroundStyle(Color.white.opacity(0.72))
+                    .foregroundStyle(Color.white.opacity(0.82))
                     .lineLimit(1)
             }
         }
@@ -144,13 +146,13 @@ struct ServicesHubView: View {
         .background(
             ZStack {
                 LinearGradient(colors: [topColor, bottomColor], startPoint: .topLeading, endPoint: .bottomTrailing)
-                OpticalRingsPattern(color: accentColor, lineOpacity: 0.14, centerOffset: UnitPoint(x: 0.92, y: 0.15))
+                OpticalRingsPattern(color: .white, lineOpacity: 0.16, centerOffset: UnitPoint(x: 0.92, y: 0.15))
             }
         )
         .clipShape(RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
-                .strokeBorder(accentColor.opacity(0.22), lineWidth: 0.8)
+        .shadow(
+            color: colorScheme == .light ? shadowTint.opacity(0.22) : .clear,
+            radius: 12, x: 0, y: 6
         )
     }
 
@@ -169,11 +171,11 @@ struct ServicesHubView: View {
         NavigationLink(destination: destination) {
             HStack(spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(bg)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 42, height: 42)
                     Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(tint)
                 }
 

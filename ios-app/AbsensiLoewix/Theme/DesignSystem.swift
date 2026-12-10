@@ -35,38 +35,42 @@ enum AppThemeMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// Loewix Signature Design Tokens — Cerulean brand blue, Emerald finance card, Warm Sand canvas.
+/// Loewix Bright White Design System — Pure crisp white canvas with vivid Azure, Mint Emerald, Sunny Amber & Coral accents.
 enum DS {
-    // MARK: Surfaces
-    static let canvas = adaptive(light: 0xF6F5F1, dark: 0x0D1117)
-    static let surface = adaptive(light: 0xFFFFFF, dark: 0x161C24)
-    static let surfaceMuted = adaptive(light: 0xEFECE4, dark: 0x1F2733)
-    static let border = adaptive(light: 0xE5E0D6, dark: 0x293342)
+    // MARK: Surfaces (Pure Crisp White & Airy Snow)
+    static let canvas = adaptive(light: 0xF7FAFF, dark: 0x0C121D)
+    static let canvasPure = adaptive(light: 0xFFFFFF, dark: 0x0C121D)
+    static let surface = adaptive(light: 0xFFFFFF, dark: 0x151E2D)
+    static let surfaceMuted = adaptive(light: 0xF1F6FD, dark: 0x1E293B)
+    static let border = adaptive(light: 0xE3ECF8, dark: 0x263449)
 
-    // MARK: Ink Hierarchy
-    static let ink = adaptive(light: 0x0E1B2A, dark: 0xF3F6FA)
-    static let inkSecondary = adaptive(light: 0x556475, dark: 0x9AA8BA)
-    static let inkTertiary = adaptive(light: 0x8A96A5, dark: 0x627082)
+    // MARK: Ink Hierarchy (Crisp Clean Navy-Slate)
+    static let ink = adaptive(light: 0x0B1B33, dark: 0xF8FAFC)
+    static let inkSecondary = adaptive(light: 0x51647E, dark: 0x9FB0C8)
+    static let inkTertiary = adaptive(light: 0x8C9CB3, dark: 0x64748B)
 
-    // MARK: Loewix Brand Cerulean (derived directly from the Loewix wordmark)
-    static let cerulean = adaptive(light: 0x1D74CC, dark: 0x56A6F2)
-    static let ceruleanDeep = Color(hex: 0x114E8E)
-    static let ceruleanTint = adaptive(light: 0xEBF4FD, dark: 0x15283C)
+    // MARK: Bright Brand Azure (Loewix Signature Sky Blue)
+    static let cerulean = adaptive(light: 0x1882F5, dark: 0x4EA7FF)
+    static let ceruleanBright = Color(hex: 0x35A7FF)
+    static let ceruleanDeep = Color(hex: 0x0E67D8)
+    static let ceruleanTint = adaptive(light: 0xEBF5FF, dark: 0x142A45)
     static let accent = cerulean
 
-    // MARK: Finance Emerald & Champagne Gold
-    static let emerald = adaptive(light: 0x0C5D49, dark: 0x2DC496)
-    static let emeraldCardTop = Color(hex: 0x0D5947)
-    static let emeraldCardBottom = Color(hex: 0x062D24)
-    static let emeraldTint = adaptive(light: 0xE7F4EF, dark: 0x112B24)
-    static let champagne = Color(hex: 0xD9C08F)
+    // MARK: Bright Fresh Emerald (Payroll & Finance)
+    static let emerald = adaptive(light: 0x0FA968, dark: 0x34D399)
+    static let emeraldCardTop = Color(hex: 0x14BA7A)
+    static let emeraldCardBottom = Color(hex: 0x06865A)
+    static let emeraldTint = adaptive(light: 0xE8FBF2, dark: 0x0F2D24)
+    static let champagne = Color(hex: 0xD7FCEB)
 
-    // MARK: Semantic Accents
+    // MARK: Bright Semantic Accents
+    static let indigo = adaptive(light: 0x4F6BFF, dark: 0x818CF8)
+    static let indigoTint = adaptive(light: 0xEEF2FF, dark: 0x1D2240)
     static let positive = emerald
-    static let warning = adaptive(light: 0xC67A0D, dark: 0xF2B44B)
-    static let warningTint = adaptive(light: 0xFDF4E4, dark: 0x2E2414)
-    static let danger = adaptive(light: 0xC83B35, dark: 0xF06A63)
-    static let dangerTint = adaptive(light: 0xFCECEB, dark: 0x2F191A)
+    static let warning = adaptive(light: 0xF59E0B, dark: 0xFBBF24)
+    static let warningTint = adaptive(light: 0xFFFBEB, dark: 0x2F2411)
+    static let danger = adaptive(light: 0xF43F5E, dark: 0xFB7185)
+    static let dangerTint = adaptive(light: 0xFFF1F2, dark: 0x311820)
 
     // MARK: Radii & Spacing
     static let radiusXL: CGFloat = 22
@@ -109,7 +113,7 @@ enum Haptics {
     static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
 }
 
-// MARK: - Brand Wordmark & Signature Optical Lens Pattern
+// MARK: - Brand Wordmark, Mascot & Optical Rings
 
 struct LoewixWordmark: View {
     var height: CGFloat = 24
@@ -124,41 +128,53 @@ struct LoewixWordmark: View {
     }
 }
 
-/// Crisp geometric concentric optical rings inspired by Loewix smart camera optics (zero blurred glow blobs).
+struct LoewixMascotView: View {
+    var height: CGFloat = 120
+
+    var body: some View {
+        Image("LoewixMascot")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Crisp geometric concentric optical rings inspired by Loewix smart camera optics.
 struct OpticalRingsPattern: View {
     var color: Color = .white
-    var lineOpacity: Double = 0.11
-    var centerOffset: UnitPoint = UnitPoint(x: 0.92, y: 0.15)
+    var lineOpacity: Double = 0.14
+    var centerOffset: UnitPoint = UnitPoint(x: 0.90, y: 0.16)
 
     var body: some View {
         GeometryReader { geo in
             let cx = geo.size.width * centerOffset.x
             let cy = geo.size.height * centerOffset.y
             ZStack {
-                ForEach([76.0, 124.0, 176.0, 232.0], id: \.self) { diameter in
+                ForEach([76.0, 126.0, 180.0, 236.0], id: \.self) { diameter in
                     Circle()
                         .stroke(
                             color.opacity(lineOpacity),
-                            style: StrokeStyle(lineWidth: diameter == 124 ? 1.1 : 0.75)
+                            style: StrokeStyle(lineWidth: diameter == 126 ? 1.2 : 0.8)
                         )
                         .frame(width: diameter, height: diameter)
                         .position(x: cx, y: cy)
                 }
-                // Subtle optical reticle ticks
                 Path { path in
                     path.move(to: CGPoint(x: cx - 10, y: cy))
                     path.addLine(to: CGPoint(x: cx + 10, y: cy))
                     path.move(to: CGPoint(x: cx, y: cy - 10))
                     path.addLine(to: CGPoint(x: cx, y: cy + 10))
                 }
-                .stroke(color.opacity(lineOpacity * 1.4), lineWidth: 0.8)
+                .stroke(color.opacity(lineOpacity * 1.4), lineWidth: 0.85)
             }
         }
         .allowsHitTesting(false)
     }
 }
 
-// MARK: - Card Surface Modifier
+// MARK: - Crisp Floating White Card Modifier
 
 struct LoewixCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var scheme
@@ -173,13 +189,13 @@ struct LoewixCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(background)
                     .shadow(
-                        color: scheme == .light ? Color(hex: 0x0E1B2A, opacity: 0.045) : .clear,
-                        radius: 10, x: 0, y: 4
+                        color: scheme == .light ? Color(hex: 0x1864C8, opacity: 0.065) : .clear,
+                        radius: 14, x: 0, y: 5
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(DS.border, lineWidth: 0.75)
+                    .strokeBorder(DS.border, lineWidth: 0.8)
             )
     }
 }
@@ -189,13 +205,12 @@ extension View {
         modifier(LoewixCardModifier(padding: padding, radius: radius, background: background))
     }
 
-    /// Backwards-compatible alias
     func hairlineCard(padding: CGFloat = 16, radius: CGFloat = DS.radiusCard) -> some View {
         modifier(LoewixCardModifier(padding: padding, radius: radius, background: DS.surface))
     }
 }
 
-// MARK: - Signature Primary Button Style
+// MARK: - Bright Tactile Primary Button Style
 
 enum LoewixButtonTone {
     case cerulean
@@ -206,40 +221,72 @@ enum LoewixButtonTone {
 struct LoewixPrimaryButtonStyle: ButtonStyle {
     var tone: LoewixButtonTone = .cerulean
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
 
     func makeBody(configuration: Configuration) -> some View {
-        let bg: Color = {
-            if !isEnabled { return DS.surfaceMuted }
+        let gradient: LinearGradient = {
+            if !isEnabled {
+                return LinearGradient(
+                    colors: [DS.ceruleanTint, DS.ceruleanTint],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
             switch tone {
-            case .cerulean: return DS.cerulean
-            case .emerald: return DS.emerald
-            case .ink: return DS.ink
+            case .cerulean:
+                return LinearGradient(
+                    colors: [Color(hex: 0x2FA0FF), Color(hex: 0x1277EB)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            case .emerald:
+                return LinearGradient(
+                    colors: [Color(hex: 0x16C17F), Color(hex: 0x079361)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            case .ink:
+                return LinearGradient(
+                    colors: [DS.ink, DS.ink],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
         }()
 
         let fg: Color = {
-            if !isEnabled { return DS.inkTertiary }
+            if !isEnabled { return DS.cerulean.opacity(0.6) }
             switch tone {
             case .cerulean, .emerald: return .white
             case .ink: return DS.surface
             }
         }()
 
+        let shadowColor: Color = {
+            guard isEnabled && scheme == .light else { return .clear }
+            switch tone {
+            case .cerulean: return Color(hex: 0x1882F5, opacity: 0.28)
+            case .emerald: return Color(hex: 0x0FA968, opacity: 0.26)
+            case .ink: return Color(hex: 0x0B1B33, opacity: 0.16)
+            }
+        }()
+
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 16, weight: .bold))
             .foregroundStyle(fg)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .background(
                 RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
-                    .fill(bg)
+                    .fill(gradient)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
-                    .strokeBorder(Color.white.opacity(isEnabled ? 0.16 : 0), lineWidth: 0.8)
+                    .strokeBorder(Color.white.opacity(isEnabled ? 0.22 : 0), lineWidth: 0.9)
             )
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .opacity(configuration.isPressed ? 0.9 : 1.0)
+            .shadow(color: shadowColor, radius: 10, x: 0, y: 5)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .opacity(configuration.isPressed ? 0.92 : 1.0)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -254,14 +301,13 @@ struct LoewixSectionHeader: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 7) {
-            Circle()
+            Capsule()
                 .fill(dotColor)
-                .frame(width: 6, height: 6)
+                .frame(width: 4, height: 14)
 
-            Text(title.uppercased())
-                .font(.system(size: 11.5, weight: .bold))
-                .tracking(0.8)
-                .foregroundStyle(DS.inkSecondary)
+            Text(title)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(DS.ink)
 
             Spacer()
 
@@ -279,8 +325,8 @@ struct LoewixSectionHeader: View {
                     .buttonStyle(.plain)
                 } else {
                     Text(trailingText)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(DS.inkTertiary)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(DS.inkSecondary)
                 }
             }
         }
@@ -293,7 +339,7 @@ struct LoewixSectionHeader: View {
 struct LoewixProgressRing: View {
     let progress: Double
     let color: Color
-    var lineWidth: CGFloat = 9
+    var lineWidth: CGFloat = 9.5
     var size: CGFloat = 86
     var trackColor: Color = DS.surfaceMuted
 
@@ -356,47 +402,47 @@ struct ShiftTimelineBar: View {
     }
 
     var body: some View {
+        let barGradient = (hasMasuk && hasPulang)
+            ? LinearGradient(colors: [Color(hex: 0x16C17F), Color(hex: 0x079361)], startPoint: .leading, endPoint: .trailing)
+            : LinearGradient(colors: [Color(hex: 0x35A7FF), Color(hex: 0x1882F5)], startPoint: .leading, endPoint: .trailing)
         let activeColor = (hasMasuk && hasPulang) ? DS.emerald : DS.cerulean
+
         VStack(spacing: 8) {
             GeometryReader { geo in
                 let w = geo.size.width
                 let fillW = max(0, w * fillFraction)
                 ZStack(alignment: .leading) {
-                    // Track
                     Capsule()
                         .fill(DS.surfaceMuted)
-                        .frame(height: 6)
+                        .frame(height: 7)
 
-                    // Active fill
                     if fillW > 0 {
                         Capsule()
-                            .fill(activeColor)
-                            .frame(width: fillW, height: 6)
+                            .fill(barGradient)
+                            .frame(width: fillW, height: 7)
                             .animation(.easeOut(duration: 0.35), value: fillFraction)
                     }
 
-                    // Start Pin (Masuk)
                     Circle()
                         .fill(hasMasuk ? activeColor : DS.surface)
-                        .frame(width: 12, height: 12)
+                        .frame(width: 13, height: 13)
                         .overlay(
                             Circle()
-                                .strokeBorder(hasMasuk ? DS.surface : DS.border, lineWidth: 2)
+                                .strokeBorder(hasMasuk ? DS.surface : DS.border, lineWidth: 2.2)
                         )
                         .offset(x: 0)
 
-                    // End Pin (Pulang)
                     Circle()
                         .fill(hasPulang ? DS.emerald : DS.surface)
-                        .frame(width: 12, height: 12)
+                        .frame(width: 13, height: 13)
                         .overlay(
                             Circle()
-                                .strokeBorder(hasPulang ? DS.surface : DS.border, lineWidth: 2)
+                                .strokeBorder(hasPulang ? DS.surface : DS.border, lineWidth: 2.2)
                         )
-                        .offset(x: max(0, w - 12))
+                        .offset(x: max(0, w - 13))
                 }
             }
-            .frame(height: 12)
+            .frame(height: 13)
 
             HStack {
                 Text(masukJam.map { "Masuk \(FormatHelper.shortTime($0))" } ?? "Jadwal \(endpoints.startLabel)")
@@ -448,7 +494,7 @@ struct FaceThumbnail: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(DS.border, lineWidth: 0.75)
+                .strokeBorder(DS.border, lineWidth: 0.8)
         )
     }
 
@@ -516,7 +562,7 @@ struct InlineNotice: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: DS.radiusControl, style: .continuous)
-                .strokeBorder(accentColor.opacity(0.22), lineWidth: 0.75)
+                .strokeBorder(accentColor.opacity(0.24), lineWidth: 0.8)
         )
     }
 }
@@ -531,10 +577,10 @@ struct EmptyStateView: View {
         VStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(tint.opacity(0.10))
-                    .frame(width: 56, height: 56)
+                    .fill(tint.opacity(0.11))
+                    .frame(width: 58, height: 58)
                 Image(systemName: icon)
-                    .font(.system(size: 24, weight: .medium))
+                    .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(tint)
             }
             Text(title)
