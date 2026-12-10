@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct LoginView: View {
     @EnvironmentObject private var authStore: AuthStore
@@ -7,197 +8,253 @@ struct LoginView: View {
     enum Field { case username, password }
     @FocusState private var focusedField: Field?
 
+    @AppStorage("loewix_remember_username") private var rememberedUsername: String = ""
+    @AppStorage("loewix_remember_enabled") private var rememberMe: Bool = true
+
     @State private var username = ""
     @State private var password = ""
     @State private var isPasswordVisible = false
     @State private var isSubmitting = false
     @State private var errorMessage: String?
+    @State private var showForgotSheet = false
     @State private var showServerSheet = false
     @State private var serverInput = AppConfig.apiBaseURL
 
+    private let royalBlueStart = Color(hex: 0x162F8A)
+    private let royalBlueEnd = Color(hex: 0x2563EB)
+
     var body: some View {
-        ZStack(alignment: .top) {
-            DS.canvasPure.ignoresSafeArea()
+        GeometryReader { geo in
+            let heroHeight = max(290, min(geo.size.height * 0.41, 370))
 
-            // Crisp luminous sky-blue top wash fading cleanly into pure white
-            LinearGradient(
-                colors: [
-                    colorScheme == .light ? Color(hex: 0xE6F3FF) : Color(hex: 0x132740),
-                    DS.canvasPure
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 310)
-            .overlay(
-                OpticalRingsPattern(
-                    color: DS.cerulean,
-                    lineOpacity: colorScheme == .light ? 0.12 : 0.16,
-                    centerOffset: UnitPoint(x: 0.5, y: 0.42)
-                )
-            )
-            .ignoresSafeArea(edges: .top)
+            ZStack(alignment: .top) {
+                // Base pure white surface below sheet
+                DS.canvasPure.ignoresSafeArea()
 
-            GeometryReader { geo in
+                // Full-bleed daylight sky illustration at top (edge-to-edge under Dynamic Island)
+                Image("LoginHeroIllustration")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: geo.size.width, height: heroHeight + geo.safeAreaInsets.top + 36)
+                    .clipped()
+                    .ignoresSafeArea(edges: .top)
+
+                // Scrollable white bottom sheet overlapping the lower edge of the illustration
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 28) {
-                        Spacer(minLength: 36)
+                    VStack(spacing: 0) {
+                        Color.clear
+                            .frame(height: heroHeight - 28)
 
-                        // Single crisp Loewix Wordmark Hero
-                        VStack(spacing: 12) {
-                            LoewixWordmark(height: 44)
-
-                            Text("ATTENDANCE & PAYROLL")
-                                .font(.system(size: 11, weight: .heavy))
-                                .tracking(2.8)
-                                .foregroundStyle(DS.cerulean)
-                                .padding(.horizontal, 13)
-                                .padding(.vertical, 5.5)
-                                .background(Capsule().fill(DS.ceruleanTint))
-                        }
-
-                        if let errorMessage {
-                            InlineNotice(text: errorMessage, tone: .error)
-                        }
-
-                        // Crisp Pure-White Form Card
-                        VStack(alignment: .leading, spacing: 16) {
-                            VStack(alignment: .leading, spacing: 3) {
+                        VStack(spacing: 18) {
+                            // Centered editorial greeting
+                            VStack(spacing: 6) {
                                 Text("Selamat Datang")
-                                    .font(.system(size: 21, weight: .bold))
+                                    .font(.system(size: 25, weight: .bold))
                                     .foregroundStyle(DS.ink)
-                                Text("Masuk dengan akun karyawan Loewix Anda.")
-                                    .font(.system(size: 13.5))
+
+                                Text("Presensi & slip gaji Loewix siap diakses")
+                                    .font(.system(size: 13.5, weight: .regular))
                                     .foregroundStyle(DS.inkSecondary)
                             }
+                            .padding(.top, 26)
+                            .padding(.bottom, 4)
 
-                            VStack(alignment: .leading, spacing: 7) {
-                                Text("NIP / Email / Nama")
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(DS.ink)
-
-                                HStack(spacing: 10) {
-                                    Image(systemName: "person.fill")
-                                        .font(.system(size: 14.5))
-                                        .foregroundStyle(focusedField == .username ? DS.cerulean : DS.inkTertiary)
-                                    TextField("Masukkan NIP atau email", text: $username)
-                                        .focused($focusedField, equals: .username)
-                                        .submitLabel(.next)
-                                        .onSubmit { focusedField = .password }
-                                        .textInputAutocapitalization(.never)
-                                        .autocorrectionDisabled()
-                                        .font(.system(size: 15.5))
-                                        .foregroundStyle(DS.ink)
-                                }
-                                .padding(.horizontal, 14)
-                                .frame(height: 52)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .fill(focusedField == .username ? DS.surface : DS.surfaceMuted)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .strokeBorder(
-                                            focusedField == .username ? DS.cerulean : DS.border,
-                                            lineWidth: focusedField == .username ? 1.5 : 0.9
-                                        )
-                                )
+                            if let errorMessage {
+                                InlineNotice(text: errorMessage, tone: .error)
                             }
 
-                            VStack(alignment: .leading, spacing: 7) {
-                                Text("Kata Sandi")
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(DS.ink)
+                            // Pill Inputs (clean, airy, zero stacked clutter)
+                            VStack(spacing: 13) {
+                                pillTextField(
+                                    icon: "envelope",
+                                    placeholder: "NIP, email, atau nama",
+                                    text: $username,
+                                    field: .username
+                                )
 
-                                HStack(spacing: 10) {
-                                    Image(systemName: "lock.fill")
-                                        .font(.system(size: 14.5))
-                                        .foregroundStyle(focusedField == .password ? DS.cerulean : DS.inkTertiary)
+                                pillPasswordField
+                            }
 
-                                    Group {
-                                        if isPasswordVisible {
-                                            TextField("Masukkan kata sandi", text: $password)
-                                        } else {
-                                            SecureField("Masukkan kata sandi", text: $password)
+                            // Remember me & Forgot password row
+                            HStack(alignment: .center) {
+                                Button {
+                                    Haptics.light()
+                                    rememberMe.toggle()
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                                .fill(rememberMe ? royalBlueEnd : DS.surfaceMuted)
+                                                .frame(width: 20, height: 20)
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                                        .strokeBorder(rememberMe ? royalBlueEnd : DS.border, lineWidth: 1)
+                                                )
+                                            if rememberMe {
+                                                Image(systemName: "checkmark")
+                                                    .font(.system(size: 11, weight: .bold))
+                                                    .foregroundStyle(.white)
+                                            }
                                         }
+                                        Text("Ingat saya")
+                                            .font(.system(size: 13, weight: .medium))
+                                            .foregroundStyle(DS.inkSecondary)
                                     }
-                                    .focused($focusedField, equals: .password)
-                                    .submitLabel(.go)
-                                    .onSubmit { Task { await performLogin() } }
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .font(.system(size: 15.5))
-                                    .foregroundStyle(DS.ink)
-
-                                    Button {
-                                        isPasswordVisible.toggle()
-                                    } label: {
-                                        Image(systemName: isPasswordVisible ? "eye.slash.fill" : "eye.fill")
-                                            .font(.system(size: 14.5))
-                                            .foregroundStyle(DS.inkTertiary)
-                                    }
-                                    .buttonStyle(.plain)
                                 }
-                                .padding(.horizontal, 14)
-                                .frame(height: 52)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .fill(focusedField == .password ? DS.surface : DS.surfaceMuted)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .strokeBorder(
-                                            focusedField == .password ? DS.cerulean : DS.border,
-                                            lineWidth: focusedField == .password ? 1.5 : 0.9
-                                        )
-                                )
-                            }
+                                .buttonStyle(.plain)
 
+                                Spacer()
+
+                                Button {
+                                    Haptics.light()
+                                    showForgotSheet = true
+                                } label: {
+                                    Text("Lupa kata sandi?")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(royalBlueEnd)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.horizontal, 4)
+                            .padding(.top, -2)
+
+                            // Full-width Royal-Blue Pill Login CTA
                             Button {
                                 focusedField = nil
                                 Task { await performLogin() }
                             } label: {
-                                if isSubmitting {
-                                    ProgressView().tint(.white)
-                                } else {
-                                    HStack(spacing: 8) {
+                                Group {
+                                    if isSubmitting {
+                                        ProgressView().tint(.white)
+                                    } else {
                                         Text("Masuk")
-                                        Image(systemName: "arrow.right")
-                                            .font(.system(size: 14, weight: .bold))
+                                            .font(.system(size: 16.5, weight: .bold))
+                                            .foregroundStyle(.white)
                                     }
                                 }
-                            }
-                            .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
-                            .disabled(isSubmitting)
-                            .padding(.top, 4)
-                        }
-                        .loewixCard(padding: 20, radius: DS.radiusXL)
-
-                        Spacer(minLength: 24)
-
-                        VStack(spacing: 8) {
-                            Text("Gravitti Technology · Loewix HR")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(DS.inkTertiary)
-
-                            #if DEBUG
-                            Button {
-                                serverInput = AppConfig.apiBaseURL
-                                showServerSheet = true
-                            } label: {
-                                Text("Pengaturan Server")
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .foregroundStyle(DS.cerulean.opacity(0.85))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 54)
+                                .background(
+                                    Capsule()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [royalBlueStart, royalBlueEnd],
+                                                startPoint: .leading,
+                                                endPoint: .trailing
+                                            )
+                                        )
+                                )
+                                .shadow(
+                                    color: colorScheme == .light ? Color(hex: 0x1D4ED8, opacity: 0.28) : .clear,
+                                    radius: 12, x: 0, y: 6
+                                )
                             }
                             .buttonStyle(.plain)
-                            #endif
+                            .disabled(isSubmitting)
+                            .padding(.top, 4)
+
+                            // Subtle brand divider + official Loewix signature footer
+                            HStack(spacing: 12) {
+                                Rectangle().fill(DS.border).frame(height: 0.8)
+                                Text("PORTAL KARYAWAN")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .tracking(1.4)
+                                    .foregroundStyle(DS.inkTertiary)
+                                    .fixedSize()
+                                Rectangle().fill(DS.border).frame(height: 0.8)
+                            }
+                            .padding(.top, 8)
+
+                            VStack(spacing: 8) {
+                                LoewixWordmark(height: 22)
+
+                                Text("Gravitti Technology · Loewix HR")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(DS.inkTertiary)
+
+                                #if DEBUG
+                                Button {
+                                    serverInput = AppConfig.apiBaseURL
+                                    showServerSheet = true
+                                } label: {
+                                    Text("Pengaturan Server")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(royalBlueEnd)
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.top, 2)
+                                #endif
+                            }
+                            .padding(.top, 4)
+
+                            Spacer(minLength: 26)
                         }
-                        .padding(.bottom, 18)
+                        .padding(.horizontal, 24)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: max(420, geo.size.height - heroHeight + 28))
+                        .background(
+                            TopRoundedShape(radius: 32)
+                                .fill(DS.canvasPure)
+                                .shadow(
+                                    color: Color(hex: 0x0E1B3A, opacity: 0.08),
+                                    radius: 18, x: 0, y: -6
+                                )
+                        )
                     }
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: geo.size.height)
                 }
             }
+        }
+        .onAppear {
+            if rememberMe && !rememberedUsername.isEmpty && username.isEmpty {
+                username = rememberedUsername
+            }
+        }
+        .sheet(isPresented: $showForgotSheet) {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 18) {
+                    ZStack {
+                        Circle()
+                            .fill(DS.ceruleanTint)
+                            .frame(width: 58, height: 58)
+                        Image(systemName: "key.fill")
+                            .font(.system(size: 24, weight: .semibold))
+                            .foregroundStyle(DS.cerulean)
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Lupa Kata Sandi?")
+                            .font(.system(size: 21, weight: .bold))
+                            .foregroundStyle(DS.ink)
+                        Text("Demi keamanan data absensi & penggajian, reset kata sandi akun karyawan dilakukan melalui HR / Admin Loewix.")
+                            .font(.system(size: 14.5))
+                            .foregroundStyle(DS.inkSecondary)
+                            .lineSpacing(4)
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Hubungi Admin HR untuk reset kata sandi", systemImage: "person.badge.shield.checkmark.fill")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(DS.ink)
+                        Label("Sebutkan NIP atau NIK karyawan Anda", systemImage: "number.circle.fill")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(DS.ink)
+                    }
+                    .loewixCard(padding: 15)
+
+                    Spacer()
+
+                    Button("Mengerti") {
+                        showForgotSheet = false
+                    }
+                    .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
+                }
+                .padding(22)
+                .background(DS.canvasPure.ignoresSafeArea())
+                .navigationTitle("Bantuan Login")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium])
         }
         .sheet(isPresented: $showServerSheet) {
             NavigationStack {
@@ -234,12 +291,91 @@ struct LoginView: View {
         }
     }
 
+    private func pillTextField(icon: String, placeholder: String, text: Binding<String>, field: Field) -> some View {
+        let isFocused = focusedField == field
+        return HStack(spacing: 11) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(isFocused ? royalBlueEnd : DS.inkTertiary)
+                .frame(width: 20)
+
+            TextField(placeholder, text: text)
+                .focused($focusedField, equals: field)
+                .submitLabel(.next)
+                .onSubmit { focusedField = .password }
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.system(size: 15))
+                .foregroundStyle(DS.ink)
+        }
+        .padding(.horizontal, 18)
+        .frame(height: 52)
+        .background(
+            Capsule()
+                .fill(isFocused ? DS.canvasPure : DS.surfaceMuted)
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(isFocused ? royalBlueEnd : DS.border, lineWidth: isFocused ? 1.5 : 0.8)
+        )
+    }
+
+    private var pillPasswordField: some View {
+        let isFocused = focusedField == .password
+        return HStack(spacing: 11) {
+            Image(systemName: "lock")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(isFocused ? royalBlueEnd : DS.inkTertiary)
+                .frame(width: 20)
+
+            Group {
+                if isPasswordVisible {
+                    TextField("Kata sandi", text: $password)
+                } else {
+                    SecureField("Kata sandi", text: $password)
+                }
+            }
+            .focused($focusedField, equals: .password)
+            .submitLabel(.go)
+            .onSubmit { Task { await performLogin() } }
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .font(.system(size: 15))
+            .foregroundStyle(DS.ink)
+
+            Button {
+                isPasswordVisible.toggle()
+            } label: {
+                Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
+                    .font(.system(size: 15))
+                    .foregroundStyle(DS.inkTertiary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 18)
+        .frame(height: 52)
+        .background(
+            Capsule()
+                .fill(isFocused ? DS.canvasPure : DS.surfaceMuted)
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(isFocused ? royalBlueEnd : DS.border, lineWidth: isFocused ? 1.5 : 0.8)
+        )
+    }
+
     private func performLogin() async {
         let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedUser.isEmpty, !password.isEmpty else {
             Haptics.warning()
             errorMessage = "Masukkan NIP/Email dan kata sandi terlebih dahulu."
             return
+        }
+
+        if rememberMe {
+            rememberedUsername = trimmedUser
+        } else {
+            rememberedUsername = ""
         }
 
         isSubmitting = true
@@ -252,5 +388,18 @@ struct LoginView: View {
             Haptics.error()
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+private struct TopRoundedShape: Shape {
+    var radius: CGFloat = 32
+
+    func path(in rect: CGRect) -> Path {
+        let path = UIBezierPath(
+            roundedRect: rect,
+            byRoundingCorners: [.topLeft, .topRight],
+            cornerRadii: CGSize(width: radius, height: radius)
+        )
+        return Path(path.cgPath)
     }
 }
