@@ -12,7 +12,7 @@ struct DashboardView: View {
     @State private var dashboard: DashboardData?
     @State private var isLoading = false
     @State private var errorMessage: String?
-    @State private var showSalary = true
+    @State private var showSalary = false
     @State private var showSalaryDetails = false
 
     private var employee: Employee? {
@@ -214,7 +214,6 @@ struct DashboardView: View {
                 Button {
                     Haptics.light()
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-                        if !showSalary { showSalary = true }
                         showSalaryDetails.toggle()
                     }
                 } label: {
@@ -269,26 +268,54 @@ struct DashboardView: View {
             .padding(.top, 2)
 
             // Expandable Frosted Breakdown Drawer
-            if showSalaryDetails && showSalary {
+            if showSalaryDetails {
                 VStack(spacing: 7) {
-                    payrollDetailRow("Gaji Pokok", FormatHelper.rupiah(payroll.gajiPokok), valueColor: .white)
+                    payrollDetailRow(
+                        "Gaji Pokok",
+                        showSalary ? FormatHelper.rupiah(payroll.gajiPokok) : "Rp ••••••••",
+                        valueColor: .white
+                    )
                     if payroll.tunjanganJabatan > 0 {
-                        payrollDetailRow("Tunjangan Jabatan", "+\(FormatHelper.rupiah(payroll.tunjanganJabatan))", valueColor: DS.champagne)
+                        payrollDetailRow(
+                            "Tunjangan Jabatan",
+                            showSalary ? "+\(FormatHelper.rupiah(payroll.tunjanganJabatan))" : "••••••••",
+                            valueColor: DS.champagne
+                        )
                     }
                     if payroll.tunjanganMasaKerja > 0 {
-                        payrollDetailRow("Tunjangan Masa Kerja", "+\(FormatHelper.rupiah(payroll.tunjanganMasaKerja))", valueColor: DS.champagne)
+                        payrollDetailRow(
+                            "Tunjangan Masa Kerja",
+                            showSalary ? "+\(FormatHelper.rupiah(payroll.tunjanganMasaKerja))" : "••••••••",
+                            valueColor: DS.champagne
+                        )
                     }
                     if payroll.tunjanganLainnya > 0 {
-                        payrollDetailRow("Tunjangan Lainnya", "+\(FormatHelper.rupiah(payroll.tunjanganLainnya))", valueColor: DS.champagne)
+                        payrollDetailRow(
+                            "Tunjangan Lainnya",
+                            showSalary ? "+\(FormatHelper.rupiah(payroll.tunjanganLainnya))" : "••••••••",
+                            valueColor: DS.champagne
+                        )
                     }
                     if payroll.totalDenda > 0 {
-                        payrollDetailRow("Denda Keterlambatan", "-\(FormatHelper.rupiah(payroll.totalDenda))", valueColor: Color(hex: 0xFFE4E6))
+                        payrollDetailRow(
+                            "Denda Keterlambatan",
+                            showSalary ? "-\(FormatHelper.rupiah(payroll.totalDenda))" : "••••••••",
+                            valueColor: Color(hex: 0xFFE4E6)
+                        )
                     }
                     if payroll.dendaCuti > 0 {
-                        payrollDetailRow("Potongan Cuti", "-\(FormatHelper.rupiah(payroll.dendaCuti))", valueColor: Color(hex: 0xFFE4E6))
+                        payrollDetailRow(
+                            "Potongan Cuti",
+                            showSalary ? "-\(FormatHelper.rupiah(payroll.dendaCuti))" : "••••••••",
+                            valueColor: Color(hex: 0xFFE4E6)
+                        )
                     }
                     if payroll.totalCashbon > 0 {
-                        payrollDetailRow("Cicilan Cashbon", "-\(FormatHelper.rupiah(payroll.totalCashbon))", valueColor: Color(hex: 0xFFE4E6))
+                        payrollDetailRow(
+                            "Cicilan Cashbon",
+                            showSalary ? "-\(FormatHelper.rupiah(payroll.totalCashbon))" : "••••••••",
+                            valueColor: Color(hex: 0xFFE4E6)
+                        )
                     }
                 }
                 .padding(12)

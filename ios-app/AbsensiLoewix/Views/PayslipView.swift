@@ -8,6 +8,7 @@ struct PayslipView: View {
     @State private var slip: PayslipData?
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var showSalary = false
 
     init() {
         let cal = Calendar.current
@@ -119,6 +120,21 @@ struct PayslipView: View {
                 Text(slip.periodeLabel)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.white.opacity(0.92))
+
+                Button {
+                    Haptics.light()
+                    withAnimation(.easeInOut(duration: 0.20)) {
+                        showSalary.toggle()
+                    }
+                } label: {
+                    Image(systemName: showSalary ? "eye.fill" : "eye.slash.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Color.white.opacity(0.22)))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.75))
+                }
+                .buttonStyle(.plain)
             }
 
             HStack(alignment: .center, spacing: 10) {
@@ -139,7 +155,7 @@ struct PayslipView: View {
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.30), lineWidth: 0.75))
             }
 
-            Text(slip.gajiBersihFormatted)
+            Text(showSalary ? slip.gajiBersihFormatted : "Rp ••••••••")
                 .font(.system(size: 31, weight: .bold, design: .rounded))
                 .tracking(0.8)
                 .foregroundStyle(.white)
@@ -246,7 +262,7 @@ struct PayslipView: View {
                                 .font(.system(size: 13.5))
                                 .foregroundStyle(DS.ink)
                             Spacer()
-                            Text(item.jumlahFormatted)
+                            Text(showSalary ? item.jumlahFormatted : "Rp ••••••••")
                                 .font(.system(size: 13.5, weight: .semibold, design: .rounded))
                                 .foregroundStyle(DS.ink)
                                 .monospacedDigit()
@@ -261,7 +277,7 @@ struct PayslipView: View {
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(DS.ink)
                     Spacer()
-                    Text(totalValue)
+                    Text(showSalary ? totalValue : "Rp ••••••••")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(valueColor)
                         .monospacedDigit()
