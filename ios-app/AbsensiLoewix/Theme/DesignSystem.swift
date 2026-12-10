@@ -56,12 +56,12 @@ enum DS {
     static let ceruleanTint = adaptive(light: 0xEBF5FF, dark: 0x142A45)
     static let accent = cerulean
 
-    // MARK: Bright Fresh Emerald (Payroll & Finance)
-    static let emerald = adaptive(light: 0x0FA968, dark: 0x34D399)
-    static let emeraldCardTop = Color(hex: 0x14BA7A)
-    static let emeraldCardBottom = Color(hex: 0x06865A)
-    static let emeraldTint = adaptive(light: 0xE8FBF2, dark: 0x0F2D24)
-    static let champagne = Color(hex: 0xD7FCEB)
+    // MARK: Bright Luminous Mint-Emerald (Payroll & Finance)
+    static let emerald = adaptive(light: 0x0FB87E, dark: 0x34D399)
+    static let emeraldCardTop = Color(hex: 0x26E2A3)
+    static let emeraldCardBottom = Color(hex: 0x09B382)
+    static let emeraldTint = adaptive(light: 0xE8FBF4, dark: 0x0F2D24)
+    static let champagne = Color(hex: 0xE6FFF5)
 
     // MARK: Bright Semantic Accents
     static let indigo = adaptive(light: 0x4F6BFF, dark: 0x818CF8)
@@ -158,6 +158,172 @@ struct OpticalRingsPattern: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Bright Luminous Fintech Virtual Card Primitives
+
+/// Bright, vibrant mint-emerald & aqua studio-lit virtual card background (zero radar rings).
+struct BrightFintechCardSurface: View {
+    var body: some View {
+        ZStack {
+            // Vivid bright luminous emerald -> electric mint -> radiant turquoise base
+            LinearGradient(
+                colors: [
+                    Color(hex: 0x08B281),
+                    Color(hex: 0x16D296),
+                    Color(hex: 0x2CE6AE)
+                ],
+                startPoint: .bottomLeading,
+                endPoint: .topTrailing
+            )
+
+            // Signature top-right luminous studio glow (matching modern fintech metal/glass cards)
+            RadialGradient(
+                colors: [
+                    Color(hex: 0xA8FFE6, opacity: 0.65),
+                    Color(hex: 0x5EF3C8, opacity: 0.25),
+                    Color.clear
+                ],
+                center: UnitPoint(x: 0.94, y: 0.12),
+                startRadius: 8,
+                endRadius: 210
+            )
+
+            // Fresh bright aqua-sky sheen sweeping the bottom-right corner
+            RadialGradient(
+                colors: [
+                    Color(hex: 0x35D8FA, opacity: 0.42),
+                    Color(hex: 0x26C9EB, opacity: 0.12),
+                    Color.clear
+                ],
+                center: UnitPoint(x: 0.88, y: 0.95),
+                startRadius: 10,
+                endRadius: 200
+            )
+
+            // Delicate top-left satin glass specular highlight
+            RadialGradient(
+                colors: [
+                    Color.white.opacity(0.18),
+                    Color.clear
+                ],
+                center: UnitPoint(x: 0.10, y: 0.06),
+                startRadius: 4,
+                endRadius: 150
+            )
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Realistic brushed metallic silver EMV smart-chip badge for virtual fintech payroll cards.
+struct EMVSmartChipView: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0xFFFFFF),
+                            Color(hex: 0xD8E2EE),
+                            Color(hex: 0xF3F7FB),
+                            Color(hex: 0xBDC9D8)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+            // Precision etched EMV contact pad geometry
+            GeometryReader { geo in
+                let w = geo.size.width
+                let h = geo.size.height
+                let lineColor = Color(hex: 0x64748B, opacity: 0.50)
+
+                Path { p in
+                    // Horizontal split grooves left & right
+                    p.move(to: CGPoint(x: 0, y: h * 0.34))
+                    p.addLine(to: CGPoint(x: w * 0.34, y: h * 0.34))
+                    p.move(to: CGPoint(x: 0, y: h * 0.66))
+                    p.addLine(to: CGPoint(x: w * 0.34, y: h * 0.66))
+
+                    p.move(to: CGPoint(x: w * 0.66, y: h * 0.34))
+                    p.addLine(to: CGPoint(x: w, y: h * 0.34))
+                    p.move(to: CGPoint(x: w * 0.66, y: h * 0.66))
+                    p.addLine(to: CGPoint(x: w, y: h * 0.66))
+
+                    // Vertical top & bottom connector traces
+                    p.move(to: CGPoint(x: w * 0.50, y: 0))
+                    p.addLine(to: CGPoint(x: w * 0.50, y: h * 0.22))
+                    p.move(to: CGPoint(x: w * 0.50, y: h * 0.78))
+                    p.addLine(to: CGPoint(x: w * 0.50, y: h))
+                }
+                .stroke(lineColor, lineWidth: 0.9)
+
+                // Center rounded contact island
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .stroke(lineColor, lineWidth: 0.9)
+                    .frame(width: w * 0.34, height: h * 0.56)
+                    .position(x: w * 0.50, y: h * 0.50)
+            }
+        }
+        .frame(width: 42, height: 30)
+        .clipShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.85), lineWidth: 0.85)
+        )
+        .shadow(color: Color.black.opacity(0.14), radius: 3, y: 1.5)
+    }
+}
+
+/// Iridescent pearl-white geometric Loewix emblem for top-left of fintech virtual cards.
+struct FintechBrandGlyph: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.95),
+                            Color(hex: 0xD4FBF0, opacity: 0.88),
+                            Color(hex: 0xB8F0FF, opacity: 0.92)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: 28, height: 24)
+                .shadow(color: Color.black.opacity(0.10), radius: 3, y: 1)
+
+            Text("L")
+                .font(.system(size: 14.5, weight: .black, design: .rounded))
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [Color(hex: 0x059669), Color(hex: 0x0EA5E9)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        }
+    }
+}
+
+/// Iconic overlapping dual-circle card network emblem (bright coral-red + sunny amber).
+struct DualCircleCardMark: View {
+    var size: CGFloat = 24
+
+    var body: some View {
+        HStack(spacing: -size * 0.36) {
+            Circle()
+                .fill(Color(hex: 0xFF3B30))
+                .frame(width: size, height: size)
+            Circle()
+                .fill(Color(hex: 0xFFAC00, opacity: 0.90))
+                .frame(width: size, height: size)
+        }
+        .shadow(color: Color.black.opacity(0.14), radius: 3, y: 1.5)
     }
 }
 

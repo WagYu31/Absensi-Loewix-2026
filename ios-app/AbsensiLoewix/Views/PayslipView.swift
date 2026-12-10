@@ -105,59 +105,120 @@ struct PayslipView: View {
     }
 
     private func emeraldHeroCard(_ slip: PayslipData) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(alignment: .center, spacing: 8) {
+                FintechBrandGlyph()
+
                 Text("TAKE HOME PAY")
-                    .font(.system(size: 10.5, weight: .bold))
-                    .tracking(1.1)
-                    .foregroundStyle(DS.champagne)
+                    .font(.system(size: 10.5, weight: .heavy))
+                    .tracking(1.2)
+                    .foregroundStyle(Color.white.opacity(0.94))
+
                 Spacer()
+
                 Text(slip.periodeLabel)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.76))
+                    .foregroundStyle(Color.white.opacity(0.92))
+            }
+
+            HStack(alignment: .center, spacing: 10) {
+                EMVSmartChipView()
+
+                Image(systemName: "wave.3.right")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.88))
+
+                Spacer()
+
+                Text("NIK \(slip.nik)")
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.white.opacity(0.20)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.30), lineWidth: 0.75))
             }
 
             Text(slip.gajiBersihFormatted)
-                .font(.system(size: 33, weight: .bold, design: .rounded))
+                .font(.system(size: 31, weight: .bold, design: .rounded))
+                .tracking(0.8)
                 .foregroundStyle(.white)
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.72)
+                .shadow(color: Color(hex: 0x045B40, opacity: 0.24), radius: 2, y: 1)
 
-            Rectangle().fill(DS.champagne.opacity(0.24)).frame(height: 0.75)
-
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(slip.nama)
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("\(slip.jabatan) · NIK \(slip.nik)")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.white.opacity(0.84))
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Tanggal Bayar")
-                        .font(.system(size: 10.5))
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Text(slip.jabatan.uppercased())
+                        .font(.system(size: 8.5, weight: .bold))
+                        .tracking(0.9)
                         .foregroundStyle(Color.white.opacity(0.78))
-                    Text(slip.tanggalBayar)
-                        .font(.system(size: 12.5, weight: .bold))
+                        .lineLimit(1)
+                    Text(slip.nama.uppercased())
+                        .font(.system(size: 12, weight: .bold))
+                        .tracking(0.5)
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7.5)
+                .frame(maxWidth: 172, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Color.white.opacity(0.17))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                        )
+                )
+
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Text("TGL BAYAR")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .tracking(1.0)
+                        .foregroundStyle(Color.white.opacity(0.78))
+                    Text(compactIndonesianDate(slip.tanggalBayar))
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                DualCircleCardMark(size: 25)
             }
         }
         .padding(19)
-        .background(
-            ZStack {
-                LinearGradient(colors: [DS.emeraldCardTop, DS.emeraldCardBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
-                OpticalRingsPattern(color: DS.champagne, lineOpacity: 0.14, centerOffset: UnitPoint(x: 0.90, y: 0.18))
-            }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+        .background(BrightFintechCardSurface())
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
-                .strokeBorder(DS.champagne.opacity(0.24), lineWidth: 0.9)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.55), Color.white.opacity(0.16)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.0
+                )
         )
+        .shadow(color: Color(hex: 0x10C990, opacity: 0.26), radius: 18, x: 0, y: 9)
+    }
+
+    private func compactIndonesianDate(_ raw: String) -> String {
+        let months: [(String, String)] = [
+            ("Januari", "Jan"), ("Februari", "Feb"), ("Maret", "Mar"),
+            ("April", "Apr"), ("Agustus", "Agu"), ("September", "Sep"),
+            ("Oktober", "Okt"), ("November", "Nov"), ("Desember", "Des")
+        ]
+        var result = raw
+        for (full, short) in months {
+            result = result.replacingOccurrences(of: full, with: short)
+        }
+        return result
     }
 
     private func breakdownCard(

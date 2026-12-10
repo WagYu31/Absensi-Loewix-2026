@@ -163,66 +163,114 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Bright Fresh Emerald Payroll Card
+    // MARK: - Bright Luminous Fintech Payroll Card
 
     private func brightPayrollCard(_ payroll: PayrollEstimate) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
-                HStack(spacing: 6) {
-                    Image(systemName: "wallet.pass.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("ESTIMASI GAJI")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .tracking(1.1)
-                        .foregroundStyle(.white)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4.5)
-                .background(Capsule().fill(Color.white.opacity(0.18)))
+        let holderName = (employee?.nama ?? "Karyawan").uppercased()
+
+        return VStack(alignment: .leading, spacing: 15) {
+            // Row 1: Top-left iridescent brand mark + title, top-right period + eye toggle
+            HStack(alignment: .center, spacing: 8) {
+                FintechBrandGlyph()
+
+                Text("ESTIMASI GAJI")
+                    .font(.system(size: 10.5, weight: .heavy))
+                    .tracking(1.2)
+                    .foregroundStyle(Color.white.opacity(0.94))
 
                 Spacer()
 
                 Text(payroll.periode)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.88))
+                    .foregroundStyle(Color.white.opacity(0.92))
 
                 Button {
                     Haptics.light()
-                    withAnimation(.easeInOut(duration: 0.18)) {
+                    withAnimation(.easeInOut(duration: 0.20)) {
                         showSalary.toggle()
+                        if !showSalary { showSalaryDetails = false }
                     }
                 } label: {
                     Image(systemName: showSalary ? "eye.fill" : "eye.slash.fill")
-                        .font(.system(size: 13.5))
+                        .font(.system(size: 13))
                         .foregroundStyle(.white)
                         .frame(width: 30, height: 30)
-                        .background(Circle().fill(Color.white.opacity(0.18)))
+                        .background(Circle().fill(Color.white.opacity(0.22)))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.75))
                 }
                 .buttonStyle(.plain)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            // Row 2: Metallic Silver EMV Chip + Contactless NFC Waves + Quick Actions
+            HStack(alignment: .center, spacing: 10) {
+                EMVSmartChipView()
+
+                Image(systemName: "wave.3.right")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.88))
+
+                Spacer(minLength: 6)
+
+                Button {
+                    Haptics.light()
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                        if !showSalary { showSalary = true }
+                        showSalaryDetails.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(showSalaryDetails ? "Tutup" : "Rincian")
+                            .font(.system(size: 11.5, weight: .bold))
+                        Image(systemName: showSalaryDetails ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9.5, weight: .heavy))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.white.opacity(0.20)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.30), lineWidth: 0.75))
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink {
+                    PayslipView()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Slip")
+                            .font(.system(size: 11.5, weight: .bold))
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 9.5, weight: .heavy))
+                    }
+                    .foregroundStyle(Color(hex: 0x047857))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(.white))
+                    .shadow(color: Color.black.opacity(0.08), radius: 3, y: 1)
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Row 3: Center Hero Embossed-Style Amount
+            VStack(alignment: .leading, spacing: 3) {
                 Text(showSalary ? payroll.gajiBersihFormatted : "Rp ••••••••")
-                    .font(.system(size: 33, weight: .bold, design: .rounded))
+                    .font(.system(size: 31, weight: .bold, design: .rounded))
+                    .tracking(0.8)
                     .foregroundStyle(.white)
                     .monospacedDigit()
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.72)
+                    .shadow(color: Color(hex: 0x045B40, opacity: 0.24), radius: 2, y: 1)
 
-                Text("Gaji pokok \(showSalary ? payroll.gajiPokokFormatted : "••••••••")  ·  Bayar \(payroll.tanggalBayar)")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.84))
+                Text("Gaji pokok \(showSalary ? payroll.gajiPokokFormatted : "••••••••")")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.88))
                     .lineLimit(1)
             }
+            .padding(.top, 2)
 
+            // Expandable Frosted Breakdown Drawer
             if showSalaryDetails && showSalary {
                 VStack(spacing: 7) {
-                    Rectangle()
-                        .fill(Color.white.opacity(0.24))
-                        .frame(height: 0.8)
-                        .padding(.bottom, 2)
-
                     payrollDetailRow("Gaji Pokok", FormatHelper.rupiah(payroll.gajiPokok), valueColor: .white)
                     if payroll.tunjanganJabatan > 0 {
                         payrollDetailRow("Tunjangan Jabatan", "+\(FormatHelper.rupiah(payroll.tunjanganJabatan))", valueColor: DS.champagne)
@@ -243,69 +291,98 @@ struct DashboardView: View {
                         payrollDetailRow("Cicilan Cashbon", "-\(FormatHelper.rupiah(payroll.totalCashbon))", valueColor: Color(hex: 0xFFE4E6))
                     }
                 }
+                .padding(12)
+                .background(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(Color.white.opacity(0.16))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
+                        )
+                )
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
-            Rectangle()
-                .fill(Color.white.opacity(0.20))
-                .frame(height: 0.8)
-
-            HStack {
-                Button {
-                    Haptics.light()
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        showSalaryDetails.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(showSalaryDetails ? "Sembunyikan" : "Lihat Rincian")
-                            .font(.system(size: 12.5, weight: .semibold))
-                        Image(systemName: showSalaryDetails ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
-                    }
-                    .foregroundStyle(.white)
+            // Row 4: Fintech Card Footer — Frosted Cardholder Pill + Pay Date + Dual Circles Emblem
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Text("KARYAWAN")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .tracking(1.0)
+                        .foregroundStyle(Color.white.opacity(0.78))
+                    Text(holderName)
+                        .font(.system(size: 12, weight: .bold))
+                        .tracking(0.5)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7.5)
+                .frame(maxWidth: 168, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Color.white.opacity(0.17))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                        )
+                )
 
-                Spacer()
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Text("TGL BAYAR")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .tracking(1.0)
+                        .foregroundStyle(Color.white.opacity(0.78))
+                    Text(compactIndonesianDate(payroll.tanggalBayar))
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+
+                Spacer(minLength: 4)
 
                 NavigationLink {
                     PayslipView()
                 } label: {
-                    HStack(spacing: 5) {
-                        Text("Detail Slip Gaji")
-                            .font(.system(size: 12.5, weight: .bold))
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 10.5, weight: .bold))
-                    }
-                    .foregroundStyle(Color(hex: 0x056B47))
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(.white))
+                    DualCircleCardMark(size: 25)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(19)
-        .background(
-            ZStack {
-                LinearGradient(
-                    colors: [DS.emeraldCardTop, DS.emeraldCardBottom],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+        .background(BrightFintechCardSurface())
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.55), Color.white.opacity(0.16)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.0
                 )
-                OpticalRingsPattern(
-                    color: .white,
-                    lineOpacity: 0.16,
-                    centerOffset: UnitPoint(x: 0.90, y: 0.18)
-                )
-            }
         )
-        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
         .shadow(
-            color: colorScheme == .light ? Color(hex: 0x0FA968, opacity: 0.24) : .clear,
-            radius: 16, x: 0, y: 7
+            color: colorScheme == .light ? Color(hex: 0x10C990, opacity: 0.28) : Color.black.opacity(0.32),
+            radius: 18, x: 0, y: 9
         )
+    }
+
+    private func compactIndonesianDate(_ raw: String) -> String {
+        let months: [(String, String)] = [
+            ("Januari", "Jan"), ("Februari", "Feb"), ("Maret", "Mar"),
+            ("April", "Apr"), ("Agustus", "Agu"), ("September", "Sep"),
+            ("Oktober", "Okt"), ("November", "Nov"), ("Desember", "Des")
+        ]
+        var result = raw
+        for (full, short) in months {
+            result = result.replacingOccurrences(of: full, with: short)
+        }
+        return result
     }
 
     private func payrollDetailRow(_ label: String, _ value: String, valueColor: Color) -> some View {
