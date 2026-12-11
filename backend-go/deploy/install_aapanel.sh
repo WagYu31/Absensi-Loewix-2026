@@ -25,6 +25,28 @@ echo "==> 1. Menyiapkan folder ${TARGET_DIR}..."
 mkdir -p "${TARGET_DIR}"
 mkdir -p "${WEBROOT}/uploads/attendance"
 mkdir -p "${WEBROOT}/uploads/bukti_cuti"
+mkdir -p "${WEBROOT}/uploads/face_profiles"
+
+# Sinkronkan file PHP Verifikasi Wajah dari subfolder git ssll.id-giti.com ke webroot aktif jika ada
+SUB_WEB="${WEBROOT}/ssll.id-giti.com"
+if [[ -d "${SUB_WEB}/staff" ]]; then
+  echo "==> 1b. Menyinkronkan file Web Admin & Verifikasi Wajah ke webroot aktif..."
+  cp -f "${SUB_WEB}/staff/face_schema.php" "${WEBROOT}/staff/face_schema.php"
+  cp -f "${SUB_WEB}/staff/api_face_verif.php" "${WEBROOT}/staff/api_face_verif.php"
+  cp -f "${SUB_WEB}/staff/verifikasi-wajah.php" "${WEBROOT}/staff/verifikasi-wajah.php"
+  cp -f "${SUB_WEB}/staff/nav/sidebar.php" "${WEBROOT}/staff/nav/sidebar.php"
+  cp -f "${SUB_WEB}/staff/data-absensi.php" "${WEBROOT}/staff/data-absensi.php"
+  cp -f "${SUB_WEB}/karyawan/process_attendance.php" "${WEBROOT}/karyawan/process_attendance.php"
+  if id -u www >/dev/null 2>&1; then
+    chown www:www "${WEBROOT}/staff/face_schema.php" "${WEBROOT}/staff/api_face_verif.php" "${WEBROOT}/staff/verifikasi-wajah.php" "${WEBROOT}/staff/nav/sidebar.php" "${WEBROOT}/staff/data-absensi.php" "${WEBROOT}/karyawan/process_attendance.php"
+  fi
+fi
+
+# Install / update Face Recognition Service (YuNet + SFace pada 127.0.0.1:8091)
+if [[ -f "${WEBROOT}/face-service/install_aapanel.sh" ]]; then
+  echo "==> 1c. Memasang / memperbarui Face Recognition Service (YuNet + SFace)..."
+  bash "${WEBROOT}/face-service/install_aapanel.sh"
+fi
 
 echo "==> 2. Memasang binary Go API..."
 systemctl stop absensi-api 2>/dev/null || true
@@ -70,6 +92,7 @@ if id -u www >/dev/null 2>&1; then
   chown -R www:www "${TARGET_DIR}"
   chown -R www:www "${WEBROOT}/uploads/attendance"
   chown -R www:www "${WEBROOT}/uploads/bukti_cuti"
+  chown -R www:www "${WEBROOT}/uploads/face_profiles"
 fi
 
 echo "==> 4. Memasang & menjalankan systemd service absensi-api..."

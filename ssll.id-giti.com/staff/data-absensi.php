@@ -652,6 +652,15 @@ $asset_version = time();
                                                                     <?php echo ($item['verif'] === 'Yes') ? 'APPROVED' : (($item['verif'] === 'No') ? 'REJECTED' : 'PENDING'); ?>
                                                                 </span>
                                                             </span>
+                                                            <?php if (!empty($item['face_status'])):
+                                                                $fs = $item['face_status'];
+                                                                $fScoreTxt = ($item['face_score'] !== null && $item['face_score'] !== '') ? (round((float)$item['face_score']) . '%') : '';
+                                                                $fBadgeCls = in_array($fs, ['matched', 'trial_matched'], true) ? 'bg-info text-dark' : (in_array($fs, ['mismatch', 'trial_mismatch'], true) ? 'bg-danger' : 'bg-secondary');
+                                                            ?>
+                                                                <span class="badge status-badge-3d <?php echo $fBadgeCls; ?>" title="Status Wajah: <?php echo htmlspecialchars($fs); ?>">
+                                                                    <i class="fa-solid fa-face-viewfinder me-1"></i><?php echo $fScoreTxt !== '' ? $fScoreTxt : htmlspecialchars($fs); ?>
+                                                                </span>
+                                                            <?php endif; ?>
                                                         </div>
                                                     </div>
 

@@ -163,6 +163,34 @@ struct PayrollEstimate: Decodable {
     }
 }
 
+struct FaceVerificationInfo: Decodable, Equatable {
+    let mode: String           // off, trial, strict
+    let profileState: String   // unregistered, pending, approved, rejected
+    let rejectReason: String?
+    let photoFront: String?
+    let enrolledAt: String?
+    let canPunchNow: Bool
+    let mustEnroll: Bool
+    let notice: String?
+
+    enum CodingKeys: String, CodingKey {
+        case mode, notice
+        case profileState = "profile_state"
+        case rejectReason = "reject_reason"
+        case photoFront = "photo_front"
+        case enrolledAt = "enrolled_at"
+        case canPunchNow = "can_punch_now"
+        case mustEnroll = "must_enroll"
+    }
+
+    var isActive: Bool { mode == "trial" || mode == "strict" }
+    var isTrial: Bool { mode == "trial" }
+    var isStrict: Bool { mode == "strict" }
+    var isApproved: Bool { profileState == "approved" }
+    var isPending: Bool { profileState == "pending" }
+    var isRejected: Bool { profileState == "rejected" }
+}
+
 struct DashboardData: Decodable {
     let serverTimeWIB: String
     let serverDateLabel: String
@@ -173,6 +201,7 @@ struct DashboardData: Decodable {
     let attendanceSummary: AttendanceSummary
     let payrollEstimate: PayrollEstimate
     let latestAnnouncement: AnnouncementItem?
+    let faceVerification: FaceVerificationInfo?
 
     enum CodingKeys: String, CodingKey {
         case employee, shift, geofence, today
@@ -181,6 +210,7 @@ struct DashboardData: Decodable {
         case attendanceSummary = "attendance_summary"
         case payrollEstimate = "payroll_estimate"
         case latestAnnouncement = "latest_announcement"
+        case faceVerification = "face_verification"
     }
 }
 
@@ -189,21 +219,27 @@ struct TodayStatusData: Decodable {
     let shift: ShiftInfo
     let geofence: GeofenceConfig
     let today: TodayAttendance
+    let faceVerification: FaceVerificationInfo?
 
     enum CodingKeys: String, CodingKey {
         case shift, geofence, today
         case serverTimeWIB = "server_time_wib"
+        case faceVerification = "face_verification"
     }
 }
 
 struct SubmitAttendanceData: Decodable {
     let verif: String
     let distanceMeters: Double?
+    let faceScore: Double?
+    let faceStatus: String?
     let punch: AttendancePunch
 
     enum CodingKeys: String, CodingKey {
         case verif, punch
         case distanceMeters = "distance_meters"
+        case faceScore = "face_score"
+        case faceStatus = "face_status"
     }
 }
 

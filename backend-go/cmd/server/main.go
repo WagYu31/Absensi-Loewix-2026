@@ -16,6 +16,7 @@ import (
 
 	"absensi-api/internal/auth"
 	"absensi-api/internal/config"
+	"absensi-api/internal/face"
 	"absensi-api/internal/handlers"
 	"absensi-api/internal/repository"
 )
@@ -50,13 +51,19 @@ func main() {
 	cancelPing()
 
 	repo := repository.NewMySQLRepo(db, cfg.PublicBaseURL, cfg.UploadAttendanceDir, cfg.UploadRootDir)
+	schemaCtx, cancelSchema := context.WithTimeout(context.Background(), 10*time.Second)
+	repo.EnsureFaceSchema(schemaCtx)
+	cancelSchema()
+
+	faceClient := face.NewClient(cfg.FaceServiceURL)
 	jwtMgr := auth.NewManager(cfg.JWTSecret, cfg.JWTExpiry)
 
 	authHandler := handlers.NewAuthHandler(repo, jwtMgr)
 	dashHandler := handlers.NewDashboardHandler(repo, cfg, loc)
-	attHandler := handlers.NewAttendanceHandler(repo, cfg, loc)
+	attHandler := handlers.NewAttendanceHandler(repo, cfg, loc, faceClient)
 	profHandler := handlers.NewProfileHandler(repo)
 	phase2Handler := handlers.NewPhase2Handler(repo, cfg, loc)
+	faceHandler := handlers.NewFaceHandler(repo, cfg, loc, faceClient)
 
 	onUnauth := func(w http.ResponseWriter, msg string) {
 		handlers.WriteError(w, http.StatusUnauthorized, msg)
@@ -73,9 +80,10 @@ func main() {
 			dbStatus = "disconnected"
 		}
 		handlers.WriteOK(w, "OK", map[string]any{
-			"status":   "ok",
-			"time_wib": time.Now().In(loc).Format(time.RFC3339),
-			"db":       dbStatus,
+			"status":       "ok",
+			"time_wib":     time.Now().In(loc).Format(time.RFC3339),
+			"db":           dbStatus,
+			"face_service": faceClient.Health(ctx),
 		})
 	})
 	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
@@ -100,6 +108,10 @@ func main() {
 	// Kalender Kerja & Kinerja Saya
 	mux.HandleFunc("GET /api/v1/calendar", jwtMgr.RequireAuth(phase2Handler.GetWorkCalendar, onUnauth))
 	mux.HandleFunc("GET /api/v1/performance", jwtMgr.RequireAuth(phase2Handler.GetPerformance, onUnauth))
+
+	// Verifikasi Wajah (Staged Rollout & Enrollment)
+	mux.HandleFunc("GET /api/v1/face/status", jwtMgr.RequireAuth(faceHandler.GetStatus, onUnauth))
+	mux.HandleFunc("POST /api/v1/face/enroll", jwtMgr.RequireAuth(faceHandler.Enroll, onUnauth))
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

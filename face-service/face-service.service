@@ -1,0 +1,21 @@
+[Unit]
+Description=Loewix Face Recognition Microservice (YuNet + SFace)
+After=network.target
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/ssll.id-giti.com/face-service-runtime
+Environment=FACE_SERVICE_HOST=127.0.0.1
+Environment=FACE_SERVICE_PORT=8091
+Environment=FACE_MODEL_DIR=/www/wwwroot/ssll.id-giti.com/face-service-runtime/models
+Environment=FACE_MATCH_THRESHOLD=0.38
+ExecStart=/www/wwwroot/ssll.id-giti.com/face-service-runtime/venv/bin/python3 /www/wwwroot/ssll.id-giti.com/face-service-runtime/server.py
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

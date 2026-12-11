@@ -29,15 +29,16 @@ type GeofenceConfig struct {
 }
 
 type DashboardData struct {
-	ServerTimeWIB      string                        `json:"server_time_wib"`
-	ServerDateLabel    string                        `json:"server_date_label"`
-	Employee           *repository.Employee          `json:"employee"`
-	Shift              domain.ShiftInfo              `json:"shift"`
-	Geofence           GeofenceConfig                `json:"geofence"`
-	Today              *repository.TodayAttendance   `json:"today"`
-	AttendanceSummary  *repository.AttendanceSummary `json:"attendance_summary"`
-	PayrollEstimate    *repository.PayrollEstimate   `json:"payroll_estimate"`
-	LatestAnnouncement *repository.AnnouncementItem  `json:"latest_announcement,omitempty"`
+	ServerTimeWIB      string                           `json:"server_time_wib"`
+	ServerDateLabel    string                           `json:"server_date_label"`
+	Employee           *repository.Employee             `json:"employee"`
+	Shift              domain.ShiftInfo                 `json:"shift"`
+	Geofence           GeofenceConfig                   `json:"geofence"`
+	Today              *repository.TodayAttendance      `json:"today"`
+	AttendanceSummary  *repository.AttendanceSummary    `json:"attendance_summary"`
+	PayrollEstimate    *repository.PayrollEstimate      `json:"payroll_estimate"`
+	LatestAnnouncement *repository.AnnouncementItem     `json:"latest_announcement,omitempty"`
+	FaceVerification   *repository.FaceVerificationInfo `json:"face_verification,omitempty"`
 }
 
 func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) {
@@ -81,6 +82,7 @@ func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) 
 	}
 
 	dateLabel := fmt.Sprintf("%s, %s", domain.IndonesianDays[now.Weekday()], domain.FormatDateID(now))
+	faceInfo := h.repo.GetFaceVerificationInfo(r.Context(), emp)
 
 	WriteOK(w, "", DashboardData{
 		ServerTimeWIB:   now.Format(time.RFC3339),
@@ -96,5 +98,6 @@ func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) 
 		AttendanceSummary:  summary,
 		PayrollEstimate:    payroll,
 		LatestAnnouncement: latestAnn,
+		FaceVerification:   faceInfo,
 	})
 }

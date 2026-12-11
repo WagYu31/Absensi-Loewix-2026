@@ -141,7 +141,8 @@ final class APIClient {
         latitude: Double?,
         longitude: Double?,
         locationAddress: String,
-        deviceName: String
+        deviceName: String,
+        livenessPassed: Bool? = nil
     ) async throws -> (data: SubmitAttendanceData, message: String) {
         let url = try makeURL(path: "/attendance/submit")
         let boundary = "Boundary-\(UUID().uuidString)"
@@ -166,6 +167,9 @@ final class APIClient {
         }
         if let lon = longitude {
             appendField("longitude", String(format: "%.7f", lon))
+        }
+        if let livenessPassed {
+            appendField("liveness_passed", livenessPassed ? "1" : "0")
         }
 
         body.append(Data("--\(boundary)\r\n".utf8))
@@ -315,5 +319,51 @@ final class APIClient {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, _): (PerformanceData, String) = try await perform(req)
         return data
+    }
+
+    // MARK: - Verifikasi Wajah (Staged Rollout & Enrollment)
+
+    func fetchFaceStatus(token: String) async throws -> FaceVerificationInfo {
+        let url = try makeURL(path: "/face/status")
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _): (FaceVerificationInfo, String) = try await perform(req)
+        return data
+    }
+
+    func enrollFace(
+        token: String,
+        frontData: Data,
+        leftData: Data?,
+        rightData: Data?
+    ) async throws -> (data: FaceVerificationInfo, message: String) {
+        let url = try makeURL(path: "/face/enroll")
+        let boundary = "Boundary-\(UUID().uuidString)"
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        var body = Data()
+        func appendFile(field: String, filename: String, data: Data) {
+            body.append(Data("--\(boundary)\r\n".utf8))
+            body.append(Data("Content-Disposition: form-data; name=\"\(field)\"; filename=\"\(filename)\"\r\n".utf8))
+            body.append(Data("Content-Type: image/jpeg\r\n\r\n".utf8))
+            body.append(data)
+            body.append(Data("\r\n".utf8))
+        }
+
+        appendFile(field: "photo_front", filename: "face_front.jpg", data: frontData)
+        if let leftData {
+            appendFile(field: "photo_left", filename: "face_left.jpg", data: leftData)
+        }
+        if let rightData {
+            appendFile(field: "photo_right", filename: "face_right.jpg", data: rightData)
+        }
+        body.append(Data("--\(boundary)--\r\n".utf8))
+        req.httpBody = body
+
+        return try await perform(req)
     }
 }

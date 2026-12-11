@@ -298,6 +298,10 @@ type InsertAttendanceParams struct {
 	IPAddress       string
 	DeviceName      string
 	VerifStatus     string
+	FaceScore       *float64
+	FaceCosine      *float64
+	FaceStatus      string
+	LivenessPassed  *bool
 }
 
 func (r *MySQLRepo) InsertAttendance(ctx context.Context, p InsertAttendanceParams) error {
@@ -308,11 +312,30 @@ func (r *MySQLRepo) InsertAttendance(ctx context.Context, p InsertAttendancePara
 	defer tx.Rollback()
 
 	tglAbsenStr := p.Now.Format("2006-01-02 15:04:05")
+	var faceScoreVal, faceCosVal, faceStatusVal, livenessVal any
+	if p.FaceScore != nil {
+		faceScoreVal = *p.FaceScore
+	}
+	if p.FaceCosine != nil {
+		faceCosVal = *p.FaceCosine
+	}
+	if strings.TrimSpace(p.FaceStatus) != "" {
+		faceStatusVal = strings.TrimSpace(p.FaceStatus)
+	}
+	if p.LivenessPassed != nil {
+		if *p.LivenessPassed {
+			livenessVal = 1
+		} else {
+			livenessVal = 0
+		}
+	}
+
 	_, err = tx.ExecContext(
 		ctx,
 		`INSERT INTO absen_manual (
-			tgl_absen, tipe_absen, image, pin, nip, nama, lokasi_absen, lokasi_koordinat, ip, device_name, verif
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			tgl_absen, tipe_absen, image, pin, nip, nama, lokasi_absen, lokasi_koordinat, ip, device_name, verif,
+			face_score, face_cosine, face_status, liveness_passed
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		tglAbsenStr,
 		p.TipeAbsen,
 		p.ImageFilename,
@@ -324,6 +347,10 @@ func (r *MySQLRepo) InsertAttendance(ctx context.Context, p InsertAttendancePara
 		p.IPAddress,
 		p.DeviceName,
 		p.VerifStatus,
+		faceScoreVal,
+		faceCosVal,
+		faceStatusVal,
+		livenessVal,
 	)
 	if err != nil {
 		return err

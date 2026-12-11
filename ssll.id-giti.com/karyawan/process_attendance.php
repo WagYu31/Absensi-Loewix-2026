@@ -7,6 +7,9 @@ date_default_timezone_set('Asia/Jakarta');
 session_start();
 
 include '../conn.php';
+if (file_exists(__DIR__ . '/../staff/face_schema.php')) {
+    require_once __DIR__ . '/../staff/face_schema.php';
+}
 
 // Helper to return clean JSON response
 function sendJsonResponse($success, $message) {
@@ -187,6 +190,86 @@ if ($imageBinary === false) {
     sendJsonResponse(false, 'Gagal mendekode gambar.');
 }
 
+// Verifikasi wajah bertahap per karyawan (off | trial | strict) untuk Web juga
+$face_score_val = null;
+$face_cosine_val = null;
+$face_status_val = null;
+$face_msg_suffix = '';
+$face_mode = 'off';
+
+if (function_exists('ensure_face_schema')) {
+    ensure_face_schema($conn);
+    $st_fm = $conn->prepare("SELECT COALESCE(face_verif_mode, 'off') AS fm FROM karyawan WHERE nip = ? OR nik = ? LIMIT 1");
+    if ($st_fm) {
+        $st_fm->bind_param("ss", $session_nip, $session_nip);
+        $st_fm->execute();
+        $r_fm = $st_fm->get_result();
+        if ($r_fm && $row_fm = $r_fm->fetch_assoc()) {
+            $face_mode = strtolower(trim($row_fm['fm'] ?: 'off'));
+        }
+        $st_fm->close();
+    }
+
+    if ($face_mode === 'trial' || $face_mode === 'strict') {
+        $fp_status = 'unregistered';
+        $fp_embs = [];
+        $st_fp = $conn->prepare("SELECT status, embeddings_json FROM face_profiles WHERE nip = ? LIMIT 1");
+        if ($st_fp) {
+            $st_fp->bind_param("s", $session_nip);
+            $st_fp->execute();
+            $r_fp = $st_fp->get_result();
+            if ($r_fp && $row_fp = $r_fp->fetch_assoc()) {
+                $fp_status = strtolower(trim($row_fp['status'] ?: 'pending'));
+                $decoded = json_decode($row_fp['embeddings_json'] ?: '[]', true);
+                if (is_array($decoded)) $fp_embs = $decoded;
+            }
+            $st_fp->close();
+        }
+
+        if ($fp_status !== 'approved' || empty($fp_embs)) {
+            if ($face_mode === 'strict') {
+                if ($fp_status === 'pending') {
+                    sendJsonResponse(false, 'Data wajah Anda sedang menunggu persetujuan HR/Admin sebelum presensi.');
+                }
+                sendJsonResponse(false, 'Verifikasi wajah wajib aktif. Silakan daftarkan wajah melalui aplikasi atau Admin HR terlebih dahulu.');
+            }
+            $face_status_val = ($fp_status === 'pending') ? 'pending_approval' : 'unregistered';
+        } else {
+            $verResp = face_service_request('/verify', [
+                'image_base64' => base64_encode($imageBinary),
+                'reference_embeddings' => $fp_embs,
+                'threshold' => 0.38
+            ], 8);
+
+            if (!empty($verResp['_transport_error'])) {
+                if ($face_mode === 'strict') {
+                    sendJsonResponse(false, 'Layanan pengenalan wajah server belum aktif. Hubungi admin.');
+                }
+                $face_status_val = 'service_unavailable';
+            } elseif (empty($verResp['ok'])) {
+                if ($face_mode === 'strict') {
+                    sendJsonResponse(false, $verResp['message'] ?? 'Wajah tidak terdeteksi jelas.');
+                }
+                $face_status_val = 'trial_' . ($verResp['code'] ?? 'error');
+            } else {
+                $face_score_val = (float)($verResp['score_percent'] ?? 0);
+                $face_cosine_val = (float)($verResp['cosine'] ?? 0);
+                $isMatched = !empty($verResp['matched']);
+                if ($isMatched) {
+                    $face_status_val = ($face_mode === 'trial') ? 'trial_matched' : 'matched';
+                    $face_msg_suffix = ' (Wajah ' . round($face_score_val) . '% cocok)';
+                } else {
+                    if ($face_mode === 'strict') {
+                        sendJsonResponse(false, 'Verifikasi wajah tidak cocok (skor ' . round($face_score_val) . '%). Gunakan wajah Anda sendiri di tempat terang.');
+                    }
+                    $face_status_val = 'trial_mismatch';
+                    $face_msg_suffix = ' (Uji Coba Wajah: skor ' . round($face_score_val) . '%)';
+                }
+            }
+        }
+    }
+}
+
 // Ensure Upload Directory Exists and Has Full Write Permissions (0777)
 $upload_dir = '../uploads/attendance/';
 if (!is_dir($upload_dir)) {
@@ -209,9 +292,10 @@ try {
     @$conn->query("ALTER TABLE absen MODIFY COLUMN nip VARCHAR(50)");
 
     $query = "INSERT INTO absen_manual (
-                tgl_absen, tipe_absen, image, pin, nip, nama, lokasi_absen, lokasi_koordinat, ip, device_name, verif
+                tgl_absen, tipe_absen, image, pin, nip, nama, lokasi_absen, lokasi_koordinat, ip, device_name, verif,
+                face_score, face_cosine, face_status
               ) VALUES (
-                NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
               )";
 
     $stmt = $conn->prepare($query);
@@ -220,7 +304,7 @@ try {
         sendJsonResponse(false, 'Kesalahan query database: ' . $conn->error);
     }
 
-    $stmt->bind_param("ssssssssss", 
+    $stmt->bind_param("ssssssssssdds", 
         $type, 
         $filename, 
         $pin_from_client, 
@@ -230,7 +314,10 @@ try {
         $lokasi_koordinat_str,
         $ip_address,
         $device_name,
-        $verif_status
+        $verif_status,
+        $face_score_val,
+        $face_cosine_val,
+        $face_status_val
     );
 
     if ($stmt->execute()) {
@@ -255,9 +342,9 @@ try {
         }
 
         if ($verif_status === 'Yes') {
-            sendJsonResponse(true, 'Presensi ' . $type . ' berhasil dicatat.');
+            sendJsonResponse(true, 'Presensi ' . $type . ' berhasil dicatat.' . $face_msg_suffix);
         } else {
-            sendJsonResponse(true, 'Presensi ' . $type . ' tercatat di luar radius kantor (>150m) dan menunggu verifikasi Admin agar terbaca di rekap.');
+            sendJsonResponse(true, 'Presensi ' . $type . ' tercatat di luar radius kantor (>150m) dan menunggu verifikasi Admin agar terbaca di rekap.' . $face_msg_suffix);
         }
     } else {
         if (file_exists($filepath)) @unlink($filepath);

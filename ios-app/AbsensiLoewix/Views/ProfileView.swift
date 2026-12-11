@@ -9,6 +9,10 @@ struct ProfileView: View {
     @State private var showEditSheet = false
     @State private var showLogoutConfirm = false
     @State private var noticeText: String?
+    @State private var noticeTone: InlineNotice.Tone = .success
+    @State private var faceStatus: FaceVerificationInfo?
+    @State private var showFaceEnroll = false
+    @State private var isEnrollingFace = false
 
     private var employee: Employee? { authStore.employee }
 
@@ -21,7 +25,7 @@ struct ProfileView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
                     if let noticeText {
-                        InlineNotice(text: noticeText, tone: .success)
+                        InlineNotice(text: noticeText, tone: noticeTone)
                     }
 
                     if let emp = employee {
@@ -81,10 +85,19 @@ struct ProfileView: View {
                 if let emp = employee {
                     EditContactSheet(employee: emp) { updated, message in
                         authStore.employee = updated
+                        noticeTone = .success
                         noticeText = message
                     }
                     .environmentObject(authStore)
                 }
+            }
+            .fullScreenCover(isPresented: $showFaceEnroll) {
+                FaceScannerView(mode: .enroll) { photos in
+                    Task { await uploadFaceFromProfile(photos) }
+                }
+            }
+            .task {
+                await refreshFaceStatus()
             }
         }
     }
@@ -275,28 +288,119 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 10) {
             LoewixSectionHeader(title: "Keamanan", dotColor: DS.emerald)
 
-            Toggle(isOn: $authStore.biometricEnabled) {
-                HStack(spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(DS.emeraldTint)
-                            .frame(width: 36, height: 36)
-                        Image(systemName: "faceid")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(DS.emerald)
+            VStack(spacing: 12) {
+                Toggle(isOn: $authStore.biometricEnabled) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(DS.emeraldTint)
+                                .frame(width: 36, height: 36)
+                            Image(systemName: "faceid")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(DS.emerald)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Kunci dengan Face ID")
+                                .font(.system(size: 14.5, weight: .semibold))
+                                .foregroundStyle(DS.ink)
+                            Text("Minta verifikasi saat membuka aplikasi")
+                                .font(.system(size: 12))
+                                .foregroundStyle(DS.inkSecondary)
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Kunci dengan Face ID")
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(DS.ink)
-                        Text("Minta verifikasi saat membuka aplikasi")
+                }
+                .tint(DS.cerulean)
+
+                if let fv = faceStatus, fv.isActive {
+                    Divider().overlay(DS.border)
+
+                    HStack(spacing: 12) {
+                        let statusColor: Color = fv.isApproved ? DS.emerald : (fv.isPending ? DS.warning : (fv.isRejected ? DS.danger : DS.cerulean))
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(statusColor.opacity(0.14))
+                                .frame(width: 36, height: 36)
+                            Image(systemName: fv.isApproved ? "checkmark.shield.fill" : "person.crop.rectangle.badge.plus")
+                                .font(.system(size: 15.5, weight: .semibold))
+                                .foregroundStyle(statusColor)
+                        }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 5) {
+                                Text("Verifikasi Wajah Absen")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(DS.ink)
+                                Text(fv.isStrict ? "WAJIB" : "UJI COBA")
+                                    .font(.system(size: 9, weight: .heavy))
+                                    .foregroundStyle(fv.isStrict ? DS.cerulean : DS.warning)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(fv.isStrict ? DS.ceruleanTint : DS.warningTint))
+                            }
+                            Text(
+                                fv.isApproved ? "Terkunci & Aktif (Reset via Admin)"
+                                    : (fv.isPending ? "Menunggu persetujuan HR/Admin"
+                                       : (fv.isRejected ? "Ditolak — ketuk untuk daftar ulang" : "Belum mendaftarkan wajah"))
+                            )
                             .font(.system(size: 12))
                             .foregroundStyle(DS.inkSecondary)
+                        }
+
+                        Spacer(minLength: 4)
+
+                        if fv.mustEnroll {
+                            Button {
+                                Haptics.light()
+                                showFaceEnroll = true
+                            } label: {
+                                if isEnrollingFace {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Text("Daftar")
+                                        .font(.system(size: 12.5, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6.5)
+                                        .background(Capsule().fill(DS.cerulean))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isEnrollingFace)
+                        }
                     }
                 }
             }
-            .tint(DS.cerulean)
             .loewixCard(padding: 14)
+        }
+    }
+
+    private func refreshFaceStatus() async {
+        guard let token = authStore.token else { return }
+        if let info = try? await APIClient.shared.fetchFaceStatus(token: token) {
+            faceStatus = info
+        }
+    }
+
+    private func uploadFaceFromProfile(_ photos: FaceEnrollPhotos) async {
+        guard let token = authStore.token,
+              let frontData = photos.front.jpegData(compressionQuality: 0.82) else { return }
+        isEnrollingFace = true
+        defer { isEnrollingFace = false }
+        do {
+            let res = try await APIClient.shared.enrollFace(
+                token: token,
+                frontData: frontData,
+                leftData: photos.left?.jpegData(compressionQuality: 0.80),
+                rightData: photos.right?.jpegData(compressionQuality: 0.80)
+            )
+            Haptics.success()
+            faceStatus = res.data
+            noticeTone = .success
+            noticeText = res.message.isEmpty ? "Wajah berhasil didaftarkan! Menunggu persetujuan HR." : res.message
+        } catch {
+            Haptics.error()
+            noticeTone = .error
+            noticeText = error.localizedDescription
         }
     }
 

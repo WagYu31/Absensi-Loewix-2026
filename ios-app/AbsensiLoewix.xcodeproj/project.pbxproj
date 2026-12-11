@@ -34,6 +34,7 @@
 		B10000260000000000000001 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000260000000000000001 /* NetworkMonitor.swift */; };
 		B10000270000000000000001 /* CheckoutReminderManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000270000000000000001 /* CheckoutReminderManager.swift */; };
 		B10000280000000000000001 /* ChikaMascotOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000280000000000000001 /* ChikaMascotOverlay.swift */; };
+		B10000290000000000000001 /* FaceScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000290000000000000001 /* FaceScannerView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -66,6 +67,7 @@
 		A10000260000000000000001 /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
 		A10000270000000000000001 /* CheckoutReminderManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckoutReminderManager.swift; sourceTree = "<group>"; };
 		A10000280000000000000001 /* ChikaMascotOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChikaMascotOverlay.swift; sourceTree = "<group>"; };
+		A10000290000000000000001 /* FaceScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceScannerView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -154,6 +156,7 @@
 				A10000080000000000000001 /* CameraPicker.swift */,
 				A10000090000000000000001 /* StatusPill.swift */,
 				A10000280000000000000001 /* ChikaMascotOverlay.swift */,
+				A10000290000000000000001 /* FaceScannerView.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -274,6 +277,7 @@
 				B10000260000000000000001 /* NetworkMonitor.swift in Sources */,
 				B10000270000000000000001 /* CheckoutReminderManager.swift in Sources */,
 				B10000280000000000000001 /* ChikaMascotOverlay.swift in Sources */,
+				B10000290000000000000001 /* FaceScannerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

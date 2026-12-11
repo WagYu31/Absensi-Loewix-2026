@@ -15,7 +15,11 @@ struct AttendanceView: View {
     @State private var isSubmitting = false
     @State private var pendingPunchType: String?
     @State private var capturedImage: UIImage?
+    @State private var capturedLivenessPassed = false
     @State private var showCamera = false
+    @State private var showFaceVerify = false
+    @State private var showFaceEnroll = false
+    @State private var isEnrollingFace = false
     @State private var showConfirmSheet = false
     @State private var noticeText: String?
     @State private var noticeTone: InlineNotice.Tone = .info
@@ -43,6 +47,7 @@ struct AttendanceView: View {
     private var hasMasuk: Bool { statusData?.today.masuk != nil }
     private var hasPulang: Bool { statusData?.today.pulang != nil }
     private var radiusMeters: Double { statusData?.geofence.radiusMeters ?? 150 }
+    private var faceVerif: FaceVerificationInfo? { statusData?.faceVerification }
 
     private var officeCoordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(
@@ -84,6 +89,10 @@ struct AttendanceView: View {
                         InlineNotice(text: noticeText, tone: noticeTone)
                     }
 
+                    if let fv = faceVerif, fv.isActive {
+                        faceVerificationBannerCard(fv)
+                    }
+
                     primaryActionBlock
                     todayTimelineLogCard
                 }
@@ -108,11 +117,31 @@ struct AttendanceView: View {
                 CameraPicker(selectedImage: $capturedImage)
                     .ignoresSafeArea()
             }
+            .fullScreenCover(isPresented: $showFaceVerify) {
+                FaceScannerView(
+                    mode: .verify(punchLabel: pendingPunchType == "pulang" ? "Absen Pulang" : "Absen Masuk"),
+                    onVerifyComplete: { image, livenessOK in
+                        capturedLivenessPassed = livenessOK
+                        capturedImage = image
+                    }
+                )
+            }
+            .fullScreenCover(isPresented: $showFaceEnroll) {
+                FaceScannerView(
+                    mode: .enroll,
+                    onEnrollComplete: { photos in
+                        Task { await uploadFaceEnrollment(photos) }
+                    }
+                )
+            }
             .onChange(of: capturedImage) { newImage in
                 if newImage != nil { showConfirmSheet = true }
             }
             .sheet(isPresented: $showConfirmSheet, onDismiss: {
-                if !isSubmitting { capturedImage = nil }
+                if !isSubmitting {
+                    capturedImage = nil
+                    capturedLivenessPassed = false
+                }
             }) {
                 confirmSelfieSheet
             }
@@ -408,6 +437,127 @@ struct AttendanceView: View {
         .shadow(color: Color(hex: 0x1864C8, opacity: 0.05), radius: 10, y: 4)
     }
 
+    // MARK: - Face Verification Status Card (Visible Only When Enabled for User)
+
+    private func faceVerificationBannerCard(_ fv: FaceVerificationInfo) -> some View {
+        let modeBadgeText = fv.isStrict ? "WAJIB" : "UJI COBA"
+        let modeBadgeColor: Color = fv.isStrict ? DS.cerulean : DS.warning
+        let modeBadgeBg: Color = fv.isStrict ? DS.ceruleanTint : DS.warningTint
+
+        let statusColor: Color = {
+            if fv.isApproved { return DS.emerald }
+            if fv.isPending { return DS.warning }
+            if fv.isRejected { return DS.danger }
+            return DS.cerulean
+        }()
+
+        let statusTitle: String = {
+            if fv.isApproved { return "Wajah Terverifikasi" }
+            if fv.isPending { return "Menunggu Persetujuan HR" }
+            if fv.isRejected { return "Pendaftaran Wajah Ditolak" }
+            return "Daftarkan Wajah Anda"
+        }()
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(statusColor.opacity(0.14))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: fv.isApproved ? "checkmark.shield.fill" : (fv.isPending ? "hourglass.circle.fill" : "faceid"))
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(statusColor)
+                }
+
+                VStack(alignment: .leading, spacing: 2.5) {
+                    HStack(spacing: 6) {
+                        Text(statusTitle)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(DS.ink)
+
+                        Text(modeBadgeText)
+                            .font(.system(size: 9.5, weight: .heavy))
+                            .tracking(0.6)
+                            .foregroundStyle(modeBadgeColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(modeBadgeBg))
+                    }
+
+                    if let notice = fv.notice, !notice.isEmpty {
+                        Text(notice)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(DS.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                Spacer(minLength: 0)
+            }
+
+            if fv.mustEnroll {
+                Button {
+                    Haptics.medium()
+                    showFaceEnroll = true
+                } label: {
+                    HStack(spacing: 7) {
+                        if isEnrollingFace {
+                            ProgressView().tint(.white).controlSize(.small)
+                            Text("Mengunggah Wajah...")
+                        } else {
+                            Image(systemName: "faceid")
+                            Text(fv.isRejected ? "Daftar Ulang Wajah (3 Pose)" : "Daftarkan Wajah Sekarang")
+                        }
+                    }
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 42)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: 0x2FA0FF), Color(hex: 0x1277EB)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isEnrollingFace)
+            } else if fv.isPending {
+                HStack(spacing: 8) {
+                    if let frontURL = fv.photoFront, !frontURL.isEmpty {
+                        FaceThumbnail(urlString: frontURL, size: 34, cornerRadius: 8)
+                    }
+                    Text("Profil wajah akan otomatis aktif & terkunci setelah HR klik Approve.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DS.inkSecondary)
+                    Spacer(minLength: 4)
+                    Button {
+                        Haptics.light()
+                        Task { await loadStatus() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DS.cerulean)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(DS.ceruleanTint))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(DS.surfaceMuted)
+                )
+            }
+        }
+        .loewixCard(padding: 14)
+    }
+
     // MARK: - Single Focused Action CTA
 
     @ViewBuilder
@@ -442,21 +592,26 @@ struct AttendanceView: View {
                     .strokeBorder(DS.emerald.opacity(0.28), lineWidth: 0.9)
             )
         } else if !hasMasuk {
-            let locked = statusData?.shift.isPastCheckInLock ?? false
+            let shiftLocked = statusData?.shift.isPastCheckInLock ?? false
+            let faceBlocked = (faceVerif?.isStrict == true && faceVerif?.canPunchNow == false)
+            let locked = shiftLocked || faceBlocked
+            let useFaceScanner = (faceVerif?.isActive == true && faceVerif?.isApproved == true)
             VStack(spacing: 7) {
                 Button {
                     Haptics.medium()
                     startPunchFlow(type: "masuk")
                 } label: {
                     Label(
-                        locked ? "Batas Absen Masuk Terlewat" : "Absen Masuk (Check-In)",
-                        systemImage: "camera.viewfinder"
+                        shiftLocked
+                            ? "Batas Absen Masuk Terlewat"
+                            : (faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Masuk" : "Absen Masuk (Check-In)")),
+                        systemImage: useFaceScanner ? "faceid" : "camera.viewfinder"
                     )
                 }
                 .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
-                .disabled(locked || isSubmitting)
+                .disabled(locked || isSubmitting || isEnrollingFace)
 
-                if locked, let limit = statusData?.shift.checkInLimit {
+                if shiftLocked, let limit = statusData?.shift.checkInLimit {
                     Text("Batas absen masuk shift Anda adalah pukul \(limit) WIB.")
                         .font(.system(size: 12))
                         .foregroundStyle(DS.warning)
@@ -468,21 +623,26 @@ struct AttendanceView: View {
                 }
             }
         } else {
-            let locked = statusData?.shift.isBeforeCheckOut ?? false
+            let shiftLocked = statusData?.shift.isBeforeCheckOut ?? false
+            let faceBlocked = (faceVerif?.isStrict == true && faceVerif?.canPunchNow == false)
+            let locked = shiftLocked || faceBlocked
+            let useFaceScanner = (faceVerif?.isActive == true && faceVerif?.isApproved == true)
             VStack(spacing: 7) {
                 Button {
                     Haptics.medium()
                     startPunchFlow(type: "pulang")
                 } label: {
                     Label(
-                        locked ? "Belum Jam Absen Pulang" : "Absen Pulang (Check-Out)",
-                        systemImage: "rectangle.portrait.and.arrow.right"
+                        shiftLocked
+                            ? "Belum Jam Absen Pulang"
+                            : (faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Pulang" : "Absen Pulang (Check-Out)")),
+                        systemImage: useFaceScanner ? "faceid" : "rectangle.portrait.and.arrow.right"
                     )
                 }
                 .buttonStyle(LoewixPrimaryButtonStyle(tone: .emerald))
-                .disabled(locked || isSubmitting)
+                .disabled(locked || isSubmitting || isEnrollingFace)
 
-                if locked, let minOut = statusData?.shift.minCheckOutTime {
+                if shiftLocked, let minOut = statusData?.shift.minCheckOutTime {
                     Text("Absen pulang dibuka mulai pukul \(minOut) WIB.")
                         .font(.system(size: 12))
                         .foregroundStyle(DS.inkSecondary)
@@ -637,6 +797,22 @@ struct AttendanceView: View {
                                 .foregroundStyle(dist <= radiusMeters ? DS.emerald : DS.warning)
                         }
                     }
+                    if capturedLivenessPassed {
+                        Divider().overlay(DS.border)
+                        HStack {
+                            Text("Verifikasi Wajah")
+                                .font(.system(size: 13))
+                                .foregroundStyle(DS.inkSecondary)
+                            Spacer()
+                            HStack(spacing: 4) {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.system(size: 12))
+                                Text("Liveness Terverifikasi")
+                                    .font(.system(size: 12.5, weight: .bold))
+                            }
+                            .foregroundStyle(DS.emerald)
+                        }
+                    }
                 }
                 .loewixCard(padding: 14)
 
@@ -662,9 +838,15 @@ struct AttendanceView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Ulang") {
                         showConfirmSheet = false
+                        let usedLiveness = capturedLivenessPassed
                         capturedImage = nil
+                        capturedLivenessPassed = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            showCamera = true
+                            if usedLiveness {
+                                showFaceVerify = true
+                            } else {
+                                showCamera = true
+                            }
                         }
                     }
                     .disabled(isSubmitting)
@@ -679,7 +861,53 @@ struct AttendanceView: View {
         noticeText = nil
         pendingPunchType = type
         capturedImage = nil
+        capturedLivenessPassed = false
+
+        if let fv = faceVerif, fv.isActive {
+            if fv.isApproved {
+                showFaceVerify = true
+                return
+            }
+            if fv.isStrict {
+                if fv.mustEnroll {
+                    showFaceEnroll = true
+                } else {
+                    noticeTone = .warning
+                    noticeText = fv.notice ?? "Menunggu persetujuan wajah dari HR/Admin."
+                }
+                return
+            }
+        }
         showCamera = true
+    }
+
+    private func uploadFaceEnrollment(_ photos: FaceEnrollPhotos) async {
+        guard let token = authStore.token,
+              let frontData = photos.front.jpegData(compressionQuality: 0.82) else { return }
+
+        isEnrollingFace = true
+        defer { isEnrollingFace = false }
+
+        let leftData = photos.left?.jpegData(compressionQuality: 0.80)
+        let rightData = photos.right?.jpegData(compressionQuality: 0.80)
+
+        do {
+            let res = try await APIClient.shared.enrollFace(
+                token: token,
+                frontData: frontData,
+                leftData: leftData,
+                rightData: rightData
+            )
+            Haptics.success()
+            noticeTone = .success
+            noticeText = res.message.isEmpty ? "Wajah berhasil didaftarkan! Menunggu persetujuan HR." : res.message
+            await loadStatus()
+        } catch {
+            Haptics.error()
+            authStore.handleUnauthorizedIfNeeded(error)
+            noticeTone = .error
+            noticeText = error.localizedDescription
+        }
     }
 
     private func loadStatus() async {
@@ -721,12 +949,15 @@ struct AttendanceView: View {
                 latitude: locationManager.coordinate?.latitude,
                 longitude: locationManager.coordinate?.longitude,
                 locationAddress: locationManager.addressText,
-                deviceName: UIDevice.current.name
+                deviceName: UIDevice.current.name,
+                livenessPassed: capturedLivenessPassed ? true : nil
             )
             Haptics.success()
             showConfirmSheet = false
             capturedImage = nil
-            noticeTone = res.data.verif.lowercased() == "diterima" ? .success : .warning
+            capturedLivenessPassed = false
+            let verifLower = res.data.verif.lowercased()
+            noticeTone = (verifLower == "yes" || verifLower == "diterima") ? .success : .warning
             noticeText = res.message.isEmpty ? "Presensi berhasil dicatat." : res.message
             await loadStatus()
         } catch {

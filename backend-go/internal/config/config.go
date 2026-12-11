@@ -20,11 +20,15 @@ type Config struct {
 	DBName              string
 	JWTSecret           string
 	JWTExpiry           time.Duration
-	UploadAttendanceDir string
-	UploadRootDir       string
-	OfficeLat           float64
-	OfficeLon           float64
-	OfficeRadiusMeters  float64
+	UploadAttendanceDir    string
+	UploadRootDir          string
+	UploadFaceDir          string
+	OfficeLat              float64
+	OfficeLon              float64
+	OfficeRadiusMeters     float64
+	FaceServiceURL         string
+	FaceMatchThreshold     float64
+	FaceDuplicateThreshold float64
 }
 
 func Load() (*Config, error) {
@@ -43,11 +47,18 @@ func Load() (*Config, error) {
 		DBName:              getEnv("DB_NAME", "u836263092_ssll"),
 		JWTSecret:           getEnv("JWT_SECRET", ""),
 		JWTExpiry:           time.Duration(expiryHours) * time.Hour,
-		UploadAttendanceDir: getEnv("UPLOAD_ATTENDANCE_DIR", "../ssll.id-giti.com/uploads/attendance"),
-		UploadRootDir:       getEnv("UPLOAD_ROOT_DIR", "../ssll.id-giti.com/uploads"),
-		OfficeLat:           getEnvFloat("OFFICE_LAT", -6.130189784035325),
-		OfficeLon:           getEnvFloat("OFFICE_LON", 106.75142085117402),
-		OfficeRadiusMeters:  getEnvFloat("OFFICE_RADIUS_METERS", 150),
+		UploadAttendanceDir:    getEnv("UPLOAD_ATTENDANCE_DIR", "../ssll.id-giti.com/uploads/attendance"),
+		UploadRootDir:          getEnv("UPLOAD_ROOT_DIR", "../ssll.id-giti.com/uploads"),
+		UploadFaceDir:          getEnv("UPLOAD_FACE_DIR", ""),
+		OfficeLat:              getEnvFloat("OFFICE_LAT", -6.130189784035325),
+		OfficeLon:              getEnvFloat("OFFICE_LON", 106.75142085117402),
+		OfficeRadiusMeters:     getEnvFloat("OFFICE_RADIUS_METERS", 150),
+		FaceServiceURL:         strings.TrimRight(getEnv("FACE_SERVICE_URL", "http://127.0.0.1:8091"), "/"),
+		FaceMatchThreshold:     getEnvFloat("FACE_MATCH_THRESHOLD", 0.38),
+		FaceDuplicateThreshold: getEnvFloat("FACE_DUPLICATE_THRESHOLD", 0.48),
+	}
+	if cfg.UploadFaceDir == "" {
+		cfg.UploadFaceDir = strings.TrimRight(cfg.UploadRootDir, "/") + "/face_profiles"
 	}
 
 	if cfg.JWTSecret == "" {

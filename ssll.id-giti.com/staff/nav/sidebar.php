@@ -424,6 +424,7 @@ body.sidebar-mobile-open .sidebar-backdrop-overlay {
         <div class="collapse sidebar-submenu" id="menuKehadiran">
             <a href="absen.php"><i class="fa-solid fa-id-card-clip sub-icon"></i><span class="nav-text">Data Absensi</span></a>
             <a href="data-absensi.php"><i class="fa-solid fa-camera sub-icon"></i><span class="nav-text">Validasi Absen Manual</span></a>
+            <a href="verifikasi-wajah.php"><i class="fa-solid fa-face-viewfinder sub-icon"></i><span class="nav-text">Verifikasi Wajah</span></a>
             <a href="shifting.php"><i class="fa-solid fa-person-running sub-icon"></i><span class="nav-text">Jadwal Shifting</span></a>
             <a href="kelola_jatah_cuti.php"><i class="fa-solid fa-folder-open sub-icon"></i><span class="nav-text">Kelola Jatah Cuti</span></a>
             <a href="cuti-karyawan.php"><i class="fa-solid fa-calendar-check sub-icon"></i><span class="nav-text">Pengajuan Cuti</span></a>
@@ -485,6 +486,7 @@ body.sidebar-mobile-open .sidebar-backdrop-overlay {
         <ul class="dropdown-menu shadow dropdown-menu-center">
             <li><a class="dropdown-item" href="absen.php"><i class="fa-solid fa-id-card-clip"></i> Data Absen</a></li>
             <li><a class="dropdown-item" href="data-absensi.php"><i class="fa-solid fa-camera"></i> Validasi Foto</a></li>
+            <li><a class="dropdown-item" href="verifikasi-wajah.php"><i class="fa-solid fa-face-viewfinder"></i> Verifikasi Wajah</a></li>
             <li><a class="dropdown-item" href="shifting.php"><i class="fa-solid fa-person-running"></i> Shifting</a></li>
             <li><a class="dropdown-item" href="kelola_jatah_cuti.php"><i class="fa-solid fa-folder-open"></i> Kelola Cuti</a></li>
             <li><a class="dropdown-item" href="cuti-karyawan.php"><i class="fa-solid fa-calendar-check"></i> Pengajuan Cuti</a></li>
