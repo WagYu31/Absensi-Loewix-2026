@@ -4,6 +4,7 @@ struct ProfileView: View {
     @EnvironmentObject private var authStore: AuthStore
     @EnvironmentObject private var networkMonitor: NetworkMonitor
     @EnvironmentObject private var checkoutReminder: CheckoutReminderManager
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
 
     @State private var showEditSheet = false
@@ -13,6 +14,7 @@ struct ProfileView: View {
     @State private var faceStatus: FaceVerificationInfo?
     @State private var showFaceEnroll = false
     @State private var isEnrollingFace = false
+    @State private var copiedField: String?
 
     private var employee: Employee? { authStore.employee }
 
@@ -102,84 +104,199 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - Signature Loewix Employee ID Card
+    // MARK: - Clean Apple-Style Employee Identity Card
 
     private func employeeIDCard(_ emp: Employee) -> some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                LinearGradient(
-                    colors: [Color(hex: 0x2FA0FF), Color(hex: 0x1273EA)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                OpticalRingsPattern(color: .white, lineOpacity: 0.14, centerOffset: UnitPoint(x: 0.88, y: 0.28))
+        let rawStatus = emp.statusKaryawan.trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayStatus = rawStatus.isEmpty ? "Aktif" : rawStatus.capitalized
+        let isActiveStatus = rawStatus.isEmpty || rawStatus.lowercased() == "aktif"
+        let joinLabel = formattedJoinDate(emp.tanggalMasuk)
 
-                HStack {
-                    Text("KARTU KARYAWAN")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1.2)
-                        .foregroundStyle(Color.white.opacity(0.8))
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                // Header strip: authentic Loewix badge mark + crisp capitalized status pill
+                HStack(alignment: .center) {
+                    LoewixWordmark(height: 17)
+
                     Spacer()
-                    Text(emp.statusKaryawan.isEmpty ? "Aktif" : emp.statusKaryawan)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 3.5)
-                        .background(Capsule().fill(Color.white.opacity(0.18)))
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-            }
-            .frame(height: 76)
 
-            VStack(spacing: 10) {
-                EmployeeAvatar(photoURL: emp.photoURL, initials: emp.initials, size: 74, liveRingColor: DS.surface)
-                    .shadow(color: Color.black.opacity(0.12), radius: 6, y: 3)
-                    .offset(y: -37)
-                    .padding(.bottom, -33)
-
-                VStack(spacing: 3) {
-                    Text(emp.nama)
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(DS.ink)
-                    Text(emp.jabatan)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(DS.cerulean)
-                }
-
-                HStack(spacing: 8) {
-                    idBadge(label: "NIK", value: emp.nik)
-                    idBadge(label: "NIP", value: emp.nip)
-                    if !emp.shifting.isEmpty {
-                        idBadge(label: "Shift", value: emp.shifting)
+                    HStack(spacing: 5.5) {
+                        Circle()
+                            .fill(isActiveStatus ? DS.emerald : DS.inkTertiary)
+                            .frame(width: 6, height: 6)
+                        Text(displayStatus)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(isActiveStatus ? DS.emerald : DS.inkSecondary)
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
+                    .background(
+                        Capsule().fill(isActiveStatus ? DS.emeraldTint : DS.surfaceMuted)
+                    )
                 }
-                .padding(.top, 4)
+
+                // Identity row: clean left-aligned portrait + clear typographic hierarchy
+                HStack(alignment: .center, spacing: 14) {
+                    ZStack(alignment: .bottomTrailing) {
+                        EmployeeAvatar(
+                            photoURL: emp.photoURL,
+                            initials: emp.initials,
+                            size: 64,
+                            liveRingColor: DS.border
+                        )
+                        .shadow(color: Color.black.opacity(colorScheme == .light ? 0.06 : 0), radius: 5, y: 2)
+
+                        if faceStatus?.isApproved == true {
+                            ZStack {
+                                Circle()
+                                    .fill(DS.emerald)
+                                    .frame(width: 20, height: 20)
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundStyle(.white)
+                            }
+                            .overlay(
+                                Circle().strokeBorder(DS.surface, lineWidth: 2)
+                            )
+                            .offset(x: 2, y: 2)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(emp.nama)
+                            .font(.system(size: 19.5, weight: .bold))
+                            .tracking(-0.3)
+                            .foregroundStyle(DS.ink)
+                            .lineLimit(2)
+
+                        Text(emp.jabatan.isEmpty ? "Karyawan" : emp.jabatan)
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(DS.inkSecondary)
+                            .lineLimit(1)
+
+                        if !joinLabel.isEmpty {
+                            Text("Bergabung \(joinLabel)")
+                                .font(.system(size: 12, weight: .regular))
+                                .foregroundStyle(DS.inkTertiary)
+                                .padding(.top, 1)
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+                }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-            .frame(maxWidth: .infinity)
-            .background(DS.surface)
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
+            .padding(.bottom, 18)
+
+            Rectangle()
+                .fill(DS.border.opacity(0.85))
+                .frame(height: 0.75)
+
+            // Structured 3-column metadata footer with tap-to-copy on NIK & NIP
+            HStack(spacing: 0) {
+                copyableMetricColumn(key: "NIK", label: "NIK", value: emp.nik)
+
+                Rectangle()
+                    .fill(DS.border.opacity(0.85))
+                    .frame(width: 0.75, height: 26)
+
+                copyableMetricColumn(key: "NIP", label: "NIP", value: emp.nip)
+
+                Rectangle()
+                    .fill(DS.border.opacity(0.85))
+                    .frame(width: 0.75, height: 26)
+
+                metricColumn(label: "SHIFT", value: shiftDisplayName(emp.shifting))
+            }
+            .padding(.vertical, 13)
+            .background(DS.surfaceMuted.opacity(colorScheme == .light ? 0.55 : 0.35))
         }
-        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
+        .background(DS.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
-                .strokeBorder(DS.border, lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(DS.border, lineWidth: 0.8)
+        )
+        .shadow(
+            color: colorScheme == .light ? Color(hex: 0x0B1B33, opacity: 0.055) : .clear,
+            radius: 16,
+            x: 0,
+            y: 6
         )
     }
 
-    private func idBadge(label: String, value: String) -> some View {
-        HStack(spacing: 4) {
-            Text(label)
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(DS.inkTertiary)
-            Text(value)
-                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                .foregroundStyle(DS.ink)
+    private func copyableMetricColumn(key: String, label: String, value: String) -> some View {
+        let isCopied = copiedField == key
+        return Button {
+            guard !value.isEmpty else { return }
+            UIPasteboard.general.string = value
+            Haptics.light()
+            withAnimation(.easeInOut(duration: 0.18)) {
+                copiedField = key
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                if copiedField == key {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        copiedField = nil
+                    }
+                }
+            }
+        } label: {
+            VStack(spacing: 3) {
+                Text(isCopied ? "TERSALIN" : label)
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(0.8)
+                    .foregroundStyle(isCopied ? DS.emerald : DS.inkTertiary)
+                Text(value.isEmpty ? "-" : value)
+                    .font(.system(size: 15, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(DS.ink)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(Capsule().fill(DS.surfaceMuted))
+        .buttonStyle(.plain)
+    }
+
+    private func metricColumn(label: String, value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(label)
+                .font(.system(size: 10, weight: .semibold))
+                .tracking(0.8)
+                .foregroundStyle(DS.inkTertiary)
+            Text(value.isEmpty ? "-" : value)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(DS.ink)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func shiftDisplayName(_ raw: String) -> String {
+        let code = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        switch code {
+        case "P": return "Pagi"
+        case "P8": return "Pagi 08"
+        case "M": return "Tengah"
+        case "N", "S": return "Siang"
+        case "T": return "Harco"
+        case "TEST": return "Testing"
+        case "": return "Reguler"
+        default: return code
+        }
+    }
+
+    private func formattedJoinDate(_ raw: String) -> String {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty, cleaned != "0000-00-00" else { return "" }
+        let parts = cleaned.prefix(10).split(separator: "-")
+        if parts.count == 3, let year = Int(parts[0]), let month = Int(parts[1]), (1...12).contains(month) {
+            let shortMonths = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+            return "\(shortMonths[month - 1]) \(year)"
+        }
+        return cleaned
     }
 
     // MARK: - Asisten Presensi (Chika Retno Sari)
