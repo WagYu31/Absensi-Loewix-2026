@@ -13,6 +13,8 @@ struct AbsensiLoewixApp: App {
     @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
 
     @State private var showSplashOverlay = true
+    @State private var showMoneyShower = false
+    @State private var moneyShowerStartDate = Date()
     @State private var sheetProgress: CGFloat = 0.0
     @State private var splashRunID = UUID()
 
@@ -23,15 +25,15 @@ struct AbsensiLoewixApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                // Layer 1: Obsidian-Emerald Money Splash (stays behind while white app sheet rises up)
+                // Layer 1: Pure bright white Loewix hero splash (zero extra icon, 100% brand authority)
                 if showSplashOverlay {
-                    MoneySplashView(sheetProgress: sheetProgress)
+                    LoewixBrightSplashView(sheetProgress: sheetProgress)
                         .id(splashRunID)
                         .ignoresSafeArea()
                         .zIndex(1)
                 }
 
-                // Layer 2: Real Destination View — preserves 100% native safe areas while rising as a rounded white sheet
+                // Layer 2: Live destination app rising smoothly from bottom as a crisp rounded white sheet
                 if !authStore.isCheckingSession {
                     let screenH = UIScreen.main.bounds.height
                     let isAnimatingSheet = showSplashOverlay
@@ -48,19 +50,37 @@ struct AbsensiLoewixApp: App {
                                     .transition(.opacity)
                             } else {
                                 MainTabView()
-                                    .transition(.opacity)
+                                    .transition(
+                                        .asymmetric(
+                                            insertion: .move(edge: .bottom).combined(with: .opacity),
+                                            removal: .opacity
+                                        )
+                                    )
                             }
                         } else {
                             LoginView()
-                                .transition(.opacity)
+                                .transition(
+                                    .asymmetric(
+                                        insertion: .opacity,
+                                        removal: .scale(scale: 0.96).combined(with: .opacity)
+                                    )
+                                )
                         }
                     }
                     .mask(
                         RoundedRectangle(cornerRadius: topRadius, style: .continuous)
                             .ignoresSafeArea()
                     )
+                    .overlay {
+                        if isAnimatingSheet && remaining > 0.01 && sheetProgress > 0.02 {
+                            RoundedRectangle(cornerRadius: topRadius, style: .continuous)
+                                .strokeBorder(Color(hex: 0xD6E3F0).opacity(0.95), lineWidth: 1)
+                                .ignoresSafeArea()
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .shadow(
-                        color: Color.black.opacity(isAnimatingSheet && sheetProgress > 0.02 ? 0.36 : 0),
+                        color: Color(hex: 0x0B1B33).opacity(isAnimatingSheet && sheetProgress > 0.02 ? 0.14 : 0),
                         radius: 26,
                         y: -8
                     )
@@ -69,7 +89,16 @@ struct AbsensiLoewixApp: App {
                     .zIndex(2)
                 }
 
-                // Layer 3: Global offline / unstable network mascot warning
+                // Layer 3: 3D-fluttering crisp banknote cascade bridging the splash-to-app transition
+                if showMoneyShower {
+                    BanknoteShowerOverlay(startDate: moneyShowerStartDate)
+                        .id(splashRunID)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .zIndex(4)
+                }
+
+                // Layer 4: Global offline / unstable network mascot warning
                 if !showSplashOverlay && networkMonitor.showOfflineMascot {
                     ChikaMascotOverlay(
                         mode: .offline,
@@ -85,19 +114,19 @@ struct AbsensiLoewixApp: App {
                     .zIndex(50)
                 }
             }
-            .animation(.easeInOut(duration: 0.30), value: authStore.isAuthenticated)
+            .animation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.48), value: authStore.isAuthenticated)
             .animation(.easeInOut(duration: 0.25), value: networkMonitor.showOfflineMascot)
             .environmentObject(authStore)
             .environmentObject(networkMonitor)
             .environmentObject(checkoutReminder)
             .tint(DS.cerulean)
-            // Dark status bar while obsidian splash is covering the top; restore user theme as sheet arrives
-            .preferredColorScheme(showSplashOverlay && sheetProgress < 0.72 ? .dark : themeMode.colorScheme)
+            .preferredColorScheme(showSplashOverlay ? .light : themeMode.colorScheme)
             .task(id: splashRunID) {
                 await runSplashSequence()
             }
             .onReceive(NotificationCenter.default.publisher(for: .replayLoewixSplash)) { _ in
                 sheetProgress = 0.0
+                showMoneyShower = false
                 showSplashOverlay = true
                 splashRunID = UUID()
             }
@@ -107,431 +136,461 @@ struct AbsensiLoewixApp: App {
     @MainActor
     private func runSplashSequence() async {
         sheetProgress = 0.0
+        showMoneyShower = false
         showSplashOverlay = true
 
-        // Let the 3-beat Money Emblem slam + fan-open + gold shimmer + surge play cleanly (~1.90s)
-        try? await Task.sleep(nanoseconds: 1_900_000_000)
+        // 1. Let the clean bright-white Loewix logo calligraphic reveal + sheen shine cleanly (~0.72s)
+        try? await Task.sleep(nanoseconds: 720_000_000)
+        guard !Task.isCancelled else { return }
+
+        // 2. Trigger crisp 3D-fluttering banknote cascade sweeping down across the Loewix splash
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.60)
+        moneyShowerStartDate = Date()
+        showMoneyShower = true
+
+        // Let the first wave of banknotes flutter visibly across the splash before lifting the app sheet (~0.54s)
+        try? await Task.sleep(nanoseconds: 540_000_000)
+        guard !Task.isCancelled else { return }
 
         while authStore.isCheckingSession {
-            try? await Task.sleep(nanoseconds: 60_000_000)
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            guard !Task.isCancelled else { return }
         }
 
-        // Beat 4: Signature Rising White Sheet Curtain Transition (logo lifts smoothly upward while app rises from bottom)
-        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.68)) {
+        // 3. Glide the live app sheet smoothly up from the bottom right through the banknote cascade
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.55)
+        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.66)) {
             sheetProgress = 1.0
         }
 
-        try? await Task.sleep(nanoseconds: 720_000_000)
+        try? await Task.sleep(nanoseconds: 680_000_000)
+        guard !Task.isCancelled else { return }
+        // App is immediately interactive while the last foreground banknotes drift cleanly off the bottom
         showSplashOverlay = false
+
+        // 4. Unmount banknote shower cleanly once all bills have exited viewport (~1.10s later)
+        try? await Task.sleep(nanoseconds: 1_100_000_000)
+        guard !Task.isCancelled else { return }
+        showMoneyShower = false
     }
 }
 
-// MARK: - Luxury Obsidian-Emerald Money Splash Screen
+// MARK: - Pure Bright White Loewix Hero Splash (Zero Extra Icons, Editorial Calligraphic Reveal)
 
-private struct MoneySplashView: View {
+private struct LoewixBrightSplashView: View {
     let sheetProgress: CGFloat
 
-    @State private var glowIntensity: Double = 0.0
-    @State private var emblemEntered = false
-    @State private var billsFanned = false
-    @State private var sparksExpanded = false
-    @State private var sparksOpacity: Double = 0.0
-    @State private var brandVisible = false
-    @State private var taglineVisible = false
-    @State private var shimmerPhase: CGFloat = -0.6
-    @State private var surgePulse = false
+    @State private var wipeProgress: CGFloat = 0.0
+    @State private var logoSettled = false
+    @State private var sheenProgress: CGFloat = -0.5
+    @State private var barExpanded = false
+    @State private var subtitleRevealed = false
 
     var body: some View {
         ZStack {
-            // Pure obsidian-emerald luxury dark background
+            // Pure bright daylight white studio backdrop
             LinearGradient(
                 colors: [
-                    Color(hex: 0x050908),
-                    Color(hex: 0x07130F),
-                    Color(hex: 0x050A09)
+                    Color.white,
+                    Color(hex: 0xF7FAFF)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
             .ignoresSafeArea()
 
-            // Soft atmospheric emerald-gold studio backlight (zero hard boxes, zero ring strokes)
+            // Whisper-soft daylight ambient glow strictly behind the wordmark
             RadialGradient(
                 colors: [
-                    Color(hex: 0x10B981, opacity: (surgePulse ? 0.56 : 0.38) * glowIntensity),
-                    Color(hex: 0x34D399, opacity: (surgePulse ? 0.24 : 0.14) * glowIntensity),
-                    Color(hex: 0xF59E0B, opacity: (surgePulse ? 0.12 : 0.05) * glowIntensity),
+                    Color(hex: 0x1882F5).opacity(logoSettled ? 0.055 : 0.0),
+                    Color(hex: 0x0FB87E).opacity(logoSettled ? 0.045 : 0.0),
                     Color.clear
                 ],
                 center: .center,
-                startRadius: 8,
-                endRadius: surgePulse ? 235 : 190
+                startRadius: 12,
+                endRadius: 210
             )
-            .offset(y: -26 - sheetProgress * 145)
+            .offset(y: -18 - sheetProgress * 120)
             .allowsHitTesting(false)
 
-            // Center Hero Stack — mathematically centered, glides smoothly upward as white app sheet rises
-            VStack(spacing: 18) {
-                // Hero Sculpted Money Emblem + Crisp Money Spark Burst (Zero Lightning!)
-                ZStack {
-                    MoneyEnergyBurstView(expanded: sparksExpanded, opacity: sparksOpacity)
+            // Gentle cool-pearl daylight tint during sheet-rise so the pure-white rounded app sheet pops crisply
+            Color(hex: 0xE6EFF8)
+                .opacity(Double(sheetProgress) * 0.65)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
 
-                    LoewixDollarFanEmblem(
-                        isFanned: billsFanned,
-                        shimmerPhase: shimmerPhase,
-                        isSurging: surgePulse
-                    )
-                    .scaleEffect(surgePulse ? 1.18 : (emblemEntered ? 1.0 : 1.55))
-                    .opacity(emblemEntered ? 1.0 : 0.0)
-                    .blur(radius: emblemEntered ? 0 : 8)
-                }
-                .frame(width: 220, height: 112)
-
-                // Wordmark + Glowing Emerald-Gold Pill Badge (matching FITX [24/7] balance)
-                HStack(alignment: .center, spacing: 9) {
-                    LoewixWordmark(height: 36)
-                        .environment(\.colorScheme, .dark)
-
-                    Text("PAYROLL")
-                        .font(.system(size: 10.5, weight: .black, design: .rounded))
-                        .tracking(0.9)
-                        .foregroundStyle(Color(hex: 0x04130D))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4.5)
-                        .background(
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color(hex: 0x6EE7B7), Color(hex: 0x10B981)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
+            // Center Authentic Loewix Wordmark Lockup (NO dollar badge, NO rings)
+            VStack(spacing: 14) {
+                Image("LoewixWordmark")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(height: 54)
+                    .overlay {
+                        // Crisp satin specular highlight sweeping strictly across the Loewix letterforms
+                        GeometryReader { geo in
+                            let beamW = geo.size.width * 0.34
+                            let travel = geo.size.width + beamW * 2.2
+                            LinearGradient(
+                                colors: [
+                                    Color.clear,
+                                    Color.white.opacity(0.75),
+                                    Color.clear
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            .frame(width: beamW, height: geo.size.height * 1.8)
+                            .rotationEffect(.degrees(18))
+                            .offset(x: -beamW * 1.1 + sheenProgress * travel, y: -geo.size.height * 0.4)
+                        }
+                        .mask {
+                            Image("LoewixWordmark")
+                                .resizable()
+                                .scaledToFit()
+                        }
+                        .allowsHitTesting(false)
+                    }
+                    // Smooth left-to-right calligraphic silk mask sweep matching the cursive "L" stroke
+                    .mask {
+                        GeometryReader { geo in
+                            HStack(spacing: 0) {
+                                Rectangle()
+                                    .frame(width: max(0, geo.size.width * wipeProgress))
+                                LinearGradient(
+                                    colors: [.black, .clear],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
                                 )
+                                .frame(width: wipeProgress >= 0.99 ? 0 : 28)
+                                Spacer(minLength: 0)
+                            }
+                        }
+                    }
+                    .scaleEffect(logoSettled ? 1.0 : 0.94)
+                    .offset(y: logoSettled ? 0 : 8)
+
+                // Hair-thin Loewix Azure-to-Emerald precision signature bar
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(hex: 0x1882F5), Color(hex: 0x0FB87E)],
+                            startPoint: .leading,
+                            endPoint: .trailing
                         )
-                        .shadow(color: Color(hex: 0x10B981, opacity: 0.55), radius: 8, y: 2)
-                }
-                .offset(y: brandVisible ? 0 : 14)
-                .opacity(brandVisible ? 1.0 : 0.0)
+                    )
+                    .frame(width: 46, height: 2.5)
+                    .scaleEffect(x: barExpanded ? 1.0 : 0.01, y: 1.0, anchor: .center)
+                    .opacity(barExpanded ? 1.0 : 0.0)
 
-                // Ultra-spaced luxury uppercase micro-tagline
-                Text("PRESENSI  ·  KINERJA  ·  GAJI")
-                    .font(.system(size: 10.5, weight: .bold))
-                    .tracking(2.8)
-                    .foregroundStyle(Color(hex: 0xA7F3D0, opacity: 0.78))
-                    .offset(y: taglineVisible ? 0 : 10)
-                    .opacity(taglineVisible ? 1.0 : 0.0)
+                // Editorial wide-tracked caption
+                Text("ATTENDANCE  ·  PAYROLL")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(3.6)
+                    .foregroundStyle(Color(hex: 0x64748B))
+                    .offset(y: subtitleRevealed ? 0 : 8)
+                    .opacity(subtitleRevealed ? 1.0 : 0.0)
             }
-            .scaleEffect(1.0 - sheetProgress * 0.14)
-            .offset(y: -12 - sheetProgress * 165)
-            .opacity(Double(max(0, 1.0 - sheetProgress * 0.75)))
-
-            // Subtle bottom brand signature
-            VStack {
-                Spacer()
-                Text("GRAVITTI TECHNOLOGY")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .tracking(3.4)
-                    .foregroundStyle(Color.white.opacity(0.32))
-                    .opacity(taglineVisible ? Double(max(0, 1.0 - sheetProgress * 2.5)) : 0.0)
-                    .padding(.bottom, 34)
-            }
+            // Lifts cleanly upward while the pure-white rounded app sheet rises from below
+            .scaleEffect(1.0 - sheetProgress * 0.10)
+            .offset(y: -12 - sheetProgress * 125)
+            .opacity(Double(max(0, 1.0 - sheetProgress * 0.95)))
         }
         .onAppear {
-            startMoneyChoreography()
+            startLogoChoreography()
         }
     }
 
-    private func startMoneyChoreography() {
-        // Beat 1 (0.05s): Impact Slam of the Dollar Emblem + soft studio glow bloom
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            withAnimation(.easeOut(duration: 0.50)) {
-                glowIntensity = 1.0
-            }
-            withAnimation(.spring(response: 0.44, dampingFraction: 0.72)) {
-                emblemEntered = true
+    private func startLogoChoreography() {
+        // Beat 1 (0.04s): Smooth left-to-right calligraphic silk reveal of Loewix
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+            withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.56)) {
+                wipeProgress = 1.08
+                logoSettled = true
             }
         }
 
-        // Beat 1b (0.28s): Stacked dollar bills fan open + crisp gold-mint money sparks pop outward
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.75)
-            withAnimation(.spring(response: 0.46, dampingFraction: 0.68)) {
-                billsFanned = true
-            }
-            withAnimation(.easeOut(duration: 0.16)) {
-                sparksOpacity = 1.0
-            }
-            withAnimation(.timingCurve(0.16, 1.0, 0.3, 1.0, duration: 0.65)) {
-                sparksExpanded = true
+        // Beat 2 (0.36s): Sleek gradient rule draws out from center + subtitle settles cleanly
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) {
+                barExpanded = true
             }
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.66) {
-            withAnimation(.easeOut(duration: 0.30)) {
-                sparksOpacity = 0.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
+            withAnimation(.easeOut(duration: 0.34)) {
+                subtitleRevealed = true
             }
         }
 
-        // Beat 2 (0.44s): Loewix wordmark + PAYROLL pill & micro-tagline slide smoothly in
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.44) {
-            withAnimation(.spring(response: 0.48, dampingFraction: 0.80)) {
-                brandVisible = true
-            }
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.62) {
-            withAnimation(.easeOut(duration: 0.38)) {
-                taglineVisible = true
-            }
-        }
-
-        // Beat 2b (0.78s): Metallic gold-white sheen glides across the hero dollar bill
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.78) {
-            withAnimation(.timingCurve(0.25, 0.0, 0.22, 1.0, duration: 0.62)) {
-                shimmerPhase = 1.55
-            }
-        }
-
-        // Beat 3 (1.38s): Hero Surge Climax (emblem flares brightly right before the white sheet rises!)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.38) {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7)
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.60)) {
-                surgePulse = true
-            }
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.66) {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-                surgePulse = false
+        // Beat 3 (0.42s): Single crisp satin sheen sweeps smoothly across the Loewix wordmark
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) {
+            withAnimation(.timingCurve(0.25, 0.0, 0.22, 1.0, duration: 0.52)) {
+                sheenProgress = 1.45
             }
         }
     }
 }
 
-// MARK: - Bespoke Vector Sculpted Dollar Bill Fan Emblem
+// MARK: - 120fps 3D-Fluttering Architectural Banknote Cascade Transition
 
-private struct LoewixDollarFanEmblem: View {
-    let isFanned: Bool
-    let shimmerPhase: CGFloat
-    let isSurging: Bool
-
-    var body: some View {
-        ZStack {
-            // Back-left fanned crisp emerald banknote
-            StylizedDollarBillCard(isFront: false, shimmerPhase: -1)
-                .rotationEffect(.degrees(isFanned ? -16 : 0), anchor: .bottom)
-                .offset(x: isFanned ? -18 : 0, y: isFanned ? 4 : 0)
-                .opacity(isFanned ? 0.85 : 0.0)
-
-            // Back-right fanned crisp emerald banknote
-            StylizedDollarBillCard(isFront: false, shimmerPhase: -1)
-                .rotationEffect(.degrees(isFanned ? 16 : 0), anchor: .bottom)
-                .offset(x: isFanned ? 18 : 0, y: isFanned ? 4 : 0)
-                .opacity(isFanned ? 0.85 : 0.0)
-
-            // Front Hero Emerald-Gold Dollar Bill with sculpted gold $ medallion & live specular gleam
-            StylizedDollarBillCard(isFront: true, shimmerPhase: shimmerPhase)
-                .shadow(
-                    color: Color(hex: 0x10B981, opacity: isSurging ? 0.75 : 0.42),
-                    radius: isSurging ? 22 : 14,
-                    y: 6
-                )
-        }
+private struct BanknoteSpec: Identifiable {
+    enum DepthLayer {
+        case background
+        case midground
+        case foreground
     }
+
+    enum Palette {
+        case mintEmerald
+        case softSage
+        case crispJade
+    }
+
+    let id: Int
+    let xFraction: CGFloat        // Horizontal spawn lane across screen width (0.06...0.94)
+    let delay: Double             // Staggered release time (seconds)
+    let fallDuration: Double      // Total top-to-bottom glide duration (seconds)
+    let swayAmplitude: CGFloat    // Horizontal aerodynamic air-drift amplitude (pt)
+    let swayFreq: Double          // Sinusoidal flutter frequency (rad/s)
+    let swayPhase: Double         // Initial flutter phase
+    let zBaseAngle: Double        // Initial in-plane banking angle (deg)
+    let zFlutterAmp: Double       // Banking oscillation amplitude (deg)
+    let xTumbleSpeed: Double      // 3D pitch tumble speed (deg/s)
+    let yTumbleSpeed: Double      // 3D yaw flip speed (deg/s)
+    let tumblePhase: Double       // Initial 3D tumble phase (deg)
+    let scale: CGFloat
+    let layer: DepthLayer
+    let palette: Palette
 }
 
-private struct StylizedDollarBillCard: View {
-    let isFront: Bool
-    let shimmerPhase: CGFloat
+private struct BanknoteShowerOverlay: View {
+    let startDate: Date
 
-    var body: some View {
-        let width: CGFloat = isFront ? 92 : 84
-        let height: CGFloat = isFront ? 56 : 50
+    /// Hand-curated 20-bill cascade balanced across full viewport width & 3 optical depth-of-field layers
+    private static let bills: [BanknoteSpec] = [
+        // Background soft-DOF bills (gentle atmospheric depth, slower)
+        .init(id: 0,  xFraction: 0.14, delay: 0.00, fallDuration: 1.78, swayAmplitude: 24, swayFreq: 2.8, swayPhase: 0.4, zBaseAngle: -16, zFlutterAmp: 14, xTumbleSpeed: 105, yTumbleSpeed: 80,  tumblePhase: 15,  scale: 0.72, layer: .background, palette: .softSage),
+        .init(id: 1,  xFraction: 0.46, delay: 0.08, fallDuration: 1.84, swayAmplitude: 28, swayFreq: 2.5, swayPhase: 1.9, zBaseAngle: 12,  zFlutterAmp: 12, xTumbleSpeed: -95, yTumbleSpeed: 72,  tumblePhase: 50,  scale: 0.70, layer: .background, palette: .mintEmerald),
+        .init(id: 2,  xFraction: 0.78, delay: 0.04, fallDuration: 1.76, swayAmplitude: 22, swayFreq: 3.1, swayPhase: 3.3, zBaseAngle: -10, zFlutterAmp: 15, xTumbleSpeed: 112, yTumbleSpeed: -88, tumblePhase: 110, scale: 0.74, layer: .background, palette: .softSage),
+        .init(id: 3,  xFraction: 0.30, delay: 0.24, fallDuration: 1.74, swayAmplitude: 26, swayFreq: 2.7, swayPhase: 4.5, zBaseAngle: 18,  zFlutterAmp: 13, xTumbleSpeed: 98,  yTumbleSpeed: 75,  tumblePhase: 200, scale: 0.68, layer: .background, palette: .crispJade),
+        .init(id: 4,  xFraction: 0.64, delay: 0.28, fallDuration: 1.80, swayAmplitude: 24, swayFreq: 2.9, swayPhase: 0.9, zBaseAngle: -14, zFlutterAmp: 11, xTumbleSpeed: -104,yTumbleSpeed: 84,  tumblePhase: 280, scale: 0.72, layer: .background, palette: .softSage),
+        .init(id: 5,  xFraction: 0.90, delay: 0.16, fallDuration: 1.75, swayAmplitude: 20, swayFreq: 3.0, swayPhase: 2.4, zBaseAngle: 14,  zFlutterAmp: 14, xTumbleSpeed: 110, yTumbleSpeed: -76, tumblePhase: 330, scale: 0.70, layer: .background, palette: .mintEmerald),
 
-        ZStack {
-            // Vivid emerald-mint bill surface
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: isFront
-                            ? [Color(hex: 0x34D399), Color(hex: 0x10B981), Color(hex: 0x047857)]
-                            : [Color(hex: 0x10B981), Color(hex: 0x065F46)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+        // Midground crisp sharp bills (primary visual rhythm across the whole screen)
+        .init(id: 6,  xFraction: 0.10, delay: 0.06, fallDuration: 1.48, swayAmplitude: 32, swayFreq: 3.5, swayPhase: 0.8, zBaseAngle: -20, zFlutterAmp: 18, xTumbleSpeed: 148, yTumbleSpeed: 112, tumblePhase: 20,  scale: 0.94, layer: .midground, palette: .mintEmerald),
+        .init(id: 7,  xFraction: 0.28, delay: 0.02, fallDuration: 1.44, swayAmplitude: 36, swayFreq: 3.2, swayPhase: 2.1, zBaseAngle: 15,  zFlutterAmp: 16, xTumbleSpeed: -135,yTumbleSpeed: 104, tumblePhase: 85,  scale: 1.00, layer: .midground, palette: .crispJade),
+        .init(id: 8,  xFraction: 0.50, delay: 0.00, fallDuration: 1.40, swayAmplitude: 34, swayFreq: 3.7, swayPhase: 3.8, zBaseAngle: -12, zFlutterAmp: 20, xTumbleSpeed: 160, yTumbleSpeed: -120,tumblePhase: 140, scale: 1.04, layer: .midground, palette: .mintEmerald),
+        .init(id: 9,  xFraction: 0.72, delay: 0.05, fallDuration: 1.46, swayAmplitude: 30, swayFreq: 3.4, swayPhase: 5.1, zBaseAngle: 22,  zFlutterAmp: 17, xTumbleSpeed: -145,yTumbleSpeed: 118, tumblePhase: 215, scale: 0.96, layer: .midground, palette: .softSage),
+        .init(id: 10, xFraction: 0.88, delay: 0.10, fallDuration: 1.50, swayAmplitude: 28, swayFreq: 3.6, swayPhase: 1.3, zBaseAngle: -18, zFlutterAmp: 15, xTumbleSpeed: 140, yTumbleSpeed: -96, tumblePhase: 290, scale: 0.92, layer: .midground, palette: .crispJade),
+        .init(id: 11, xFraction: 0.20, delay: 0.22, fallDuration: 1.46, swayAmplitude: 34, swayFreq: 3.3, swayPhase: 4.2, zBaseAngle: 14,  zFlutterAmp: 18, xTumbleSpeed: 152, yTumbleSpeed: 115, tumblePhase: 45,  scale: 0.98, layer: .midground, palette: .softSage),
+        .init(id: 12, xFraction: 0.40, delay: 0.18, fallDuration: 1.42, swayAmplitude: 38, swayFreq: 3.8, swayPhase: 0.5, zBaseAngle: -22, zFlutterAmp: 19, xTumbleSpeed: -158,yTumbleSpeed: -110,tumblePhase: 170, scale: 1.02, layer: .midground, palette: .mintEmerald),
+        .init(id: 13, xFraction: 0.60, delay: 0.24, fallDuration: 1.48, swayAmplitude: 32, swayFreq: 3.5, swayPhase: 2.9, zBaseAngle: 19,  zFlutterAmp: 16, xTumbleSpeed: 142, yTumbleSpeed: 122, tumblePhase: 255, scale: 0.96, layer: .midground, palette: .crispJade),
+        .init(id: 14, xFraction: 0.80, delay: 0.28, fallDuration: 1.44, swayAmplitude: 30, swayFreq: 3.1, swayPhase: 5.5, zBaseAngle: -15, zFlutterAmp: 17, xTumbleSpeed: -138,yTumbleSpeed: 98,  tumblePhase: 315, scale: 0.95, layer: .midground, palette: .mintEmerald),
 
-            // Engraved inner banknote hairline frame
-            RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Color(hex: 0xFEF3C7, opacity: 0.65), Color(hex: 0xA7F3D0, opacity: 0.28)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1.0
-                )
-                .padding(5.5)
-
-            if isFront {
-                // Corner mini $ marks
-                VStack {
-                    HStack {
-                        Text("$")
-                            .font(.system(size: 8.5, weight: .black, design: .rounded))
-                            .foregroundStyle(Color(hex: 0xECFDF5, opacity: 0.75))
-                        Spacer()
-                        Text("$")
-                            .font(.system(size: 8.5, weight: .black, design: .rounded))
-                            .foregroundStyle(Color(hex: 0xECFDF5, opacity: 0.75))
-                    }
-                    Spacer()
-                }
-                .padding(.horizontal, 10)
-                .padding(.top, 8)
-
-                // Sculpted brushed-gold center medallion with crisp $ emblem
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: 0xFFFBEB), Color(hex: 0xFCD34D), Color(hex: 0xD97706)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 31, height: 31)
-                        .shadow(color: Color.black.opacity(0.24), radius: 4, y: 2)
-
-                    Circle()
-                        .strokeBorder(Color.white.opacity(0.75), lineWidth: 0.9)
-                        .frame(width: 26, height: 26)
-
-                    Text("$")
-                        .font(.system(size: 18, weight: .black, design: .rounded))
-                        .foregroundStyle(Color(hex: 0x064E3B))
-                }
-
-                // Specular diagonal metallic sheen clipped strictly to the banknote card
-                GeometryReader { geo in
-                    let beamW = geo.size.width * 0.44
-                    let travel = geo.size.width + beamW * 2
-                    LinearGradient(
-                        colors: [
-                            Color.clear,
-                            Color(hex: 0xFEF3C7, opacity: 0.35),
-                            Color.white.opacity(0.88),
-                            Color(hex: 0xFEF3C7, opacity: 0.35),
-                            Color.clear
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: beamW, height: geo.size.height * 1.8)
-                    .rotationEffect(.degrees(22))
-                    .offset(x: -beamW + shimmerPhase * travel, y: -geo.size.height * 0.4)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .allowsHitTesting(false)
-            }
-        }
-        .frame(width: width, height: height)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Color.white.opacity(isFront ? 0.55 : 0.25), Color(hex: 0x064E3B, opacity: 0.5)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1.0
-                )
-        )
-    }
-}
-
-// MARK: - Crisp Golden Diamond & Mini-Bill Energy Burst (Replaces Lightning Bolts)
-
-private struct MoneyEnergyBurstView: View {
-    let expanded: Bool
-    let opacity: Double
-
-    private struct SparkSpec {
-        let angleDeg: Double
-        let distance: CGFloat
-        let size: CGFloat
-        let isGold: Bool
-        let isBill: Bool
-    }
-
-    private let specs: [SparkSpec] = [
-        SparkSpec(angleDeg: -155, distance: 78, size: 11, isGold: true,  isBill: false),
-        SparkSpec(angleDeg: -125, distance: 66, size: 14, isGold: false, isBill: true),
-        SparkSpec(angleDeg: -55,  distance: 68, size: 14, isGold: false, isBill: true),
-        SparkSpec(angleDeg: -22,  distance: 82, size: 12, isGold: true,  isBill: false),
-        SparkSpec(angleDeg: 20,   distance: 76, size: 10, isGold: true,  isBill: false),
-        SparkSpec(angleDeg: 158,  distance: 74, size: 10, isGold: true,  isBill: false),
-        SparkSpec(angleDeg: -90,  distance: 64, size: 13, isGold: true,  isBill: false),
-        SparkSpec(angleDeg: 90,   distance: 58, size: 9,  isGold: false, isBill: false)
+        // Foreground hero close-to-camera bills (sweep swiftly across the freshly revealed app sheet!)
+        .init(id: 15, xFraction: 0.18, delay: 0.14, fallDuration: 1.24, swayAmplitude: 42, swayFreq: 3.9, swayPhase: 1.1, zBaseAngle: -24, zFlutterAmp: 22, xTumbleSpeed: 185, yTumbleSpeed: 138, tumblePhase: 30,  scale: 1.24, layer: .foreground, palette: .mintEmerald),
+        .init(id: 16, xFraction: 0.48, delay: 0.26, fallDuration: 1.22, swayAmplitude: 46, swayFreq: 3.6, swayPhase: 3.2, zBaseAngle: 18,  zFlutterAmp: 20, xTumbleSpeed: -176,yTumbleSpeed: 144, tumblePhase: 120, scale: 1.28, layer: .foreground, palette: .crispJade),
+        .init(id: 17, xFraction: 0.76, delay: 0.20, fallDuration: 1.26, swayAmplitude: 40, swayFreq: 4.1, swayPhase: 4.8, zBaseAngle: -19, zFlutterAmp: 21, xTumbleSpeed: 192, yTumbleSpeed: -132,tumblePhase: 210, scale: 1.22, layer: .foreground, palette: .mintEmerald),
+        .init(id: 18, xFraction: 0.34, delay: 0.42, fallDuration: 1.24, swayAmplitude: 38, swayFreq: 3.8, swayPhase: 0.3, zBaseAngle: 22,  zFlutterAmp: 18, xTumbleSpeed: 170, yTumbleSpeed: 126, tumblePhase: 290, scale: 1.20, layer: .foreground, palette: .softSage),
+        .init(id: 19, xFraction: 0.66, delay: 0.46, fallDuration: 1.26, swayAmplitude: 40, swayFreq: 3.7, swayPhase: 2.6, zBaseAngle: -16, zFlutterAmp: 20, xTumbleSpeed: -182,yTumbleSpeed: -128,tumblePhase: 65,  scale: 1.26, layer: .foreground, palette: .mintEmerald),
     ]
 
     var body: some View {
-        ZStack {
-            ForEach(0..<specs.count, id: \.self) { i in
-                let s = specs[i]
-                let rad = s.angleDeg * .pi / 180.0
-                let dist = expanded ? s.distance : 12
-                let dx = CGFloat(cos(rad)) * dist
-                let dy = CGFloat(sin(rad)) * dist
+        TimelineView(.animation) { timeline in
+            let elapsed = max(0, timeline.date.timeIntervalSince(startDate))
 
-                Group {
-                    if s.isBill {
-                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(hex: 0x6EE7B7), Color(hex: 0x10B981)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .frame(width: s.size, height: s.size * 0.62)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                    .strokeBorder(Color(hex: 0xFEF3C7, opacity: 0.7), lineWidth: 0.6)
-                            )
-                            .rotationEffect(.degrees(expanded ? s.angleDeg * 0.35 : 0))
-                    } else {
-                        FourPointGlintShape()
-                            .fill(s.isGold ? Color(hex: 0xFDE68A) : Color(hex: 0x6EE7B7))
-                            .frame(width: s.size, height: s.size)
-                            .shadow(color: (s.isGold ? Color(hex: 0xF59E0B) : Color(hex: 0x10B981)).opacity(0.8), radius: 4)
+            GeometryReader { geo in
+                let w = geo.size.width
+                let h = geo.size.height
+
+                ZStack {
+                    ForEach(Self.bills) { bill in
+                        let localT = elapsed - bill.delay
+                        let progress = localT / bill.fallDuration
+
+                        if progress > -0.02 && progress < 1.08 {
+                            let clamped = max(0.0, min(1.0, progress))
+                            // Gentle air-resistance gravity curve (brisk entry from top edge, graceful terminal glide)
+                            let fallCurve = 0.44 * clamped + 0.56 * (clamped * clamped)
+                            let yPos = -42 + (h + 150) * CGFloat(fallCurve)
+                            let xSway = sin(localT * bill.swayFreq + bill.swayPhase) * bill.swayAmplitude
+                            let xPos = w * bill.xFraction + xSway
+
+                            // Aerodynamic banking + 3D paper tumble angles
+                            let zAngle = bill.zBaseAngle + cos(localT * bill.swayFreq + bill.swayPhase) * bill.zFlutterAmp
+                            let xAngle = bill.tumblePhase + localT * bill.xTumbleSpeed
+                            let yAngle = (bill.tumblePhase * 0.7) + localT * bill.yTumbleSpeed
+
+                            // Dynamic specular paper lighting as the bill turns toward/away from overhead light
+                            let lightCatch = abs(cos(xAngle * .pi / 180.0))
+
+                            // Soft entry & exit fade at screen edges
+                            let edgeFadeIn = min(1.0, max(0.0, progress / 0.08))
+                            let edgeFadeOut = min(1.0, max(0.0, (1.06 - progress) / 0.14))
+                            let layerOpacity: Double = {
+                                switch bill.layer {
+                                case .background: return 0.56
+                                case .midground:  return 0.96
+                                case .foreground: return 0.98
+                                }
+                            }()
+                            let blurRadius: CGFloat = {
+                                switch bill.layer {
+                                case .background: return 1.8
+                                case .midground:  return 0.0
+                                case .foreground: return 0.45
+                                }
+                            }()
+
+                            CrispBanknoteView(palette: bill.palette, lightCatch: lightCatch)
+                                .scaleEffect(bill.scale)
+                                .rotation3DEffect(.degrees(xAngle), axis: (x: 1, y: 0.18, z: 0), perspective: 0.55)
+                                .rotation3DEffect(.degrees(yAngle), axis: (x: 0.12, y: 1, z: 0), perspective: 0.55)
+                                .rotationEffect(.degrees(zAngle))
+                                .blur(radius: blurRadius)
+                                .opacity(edgeFadeIn * edgeFadeOut * layerOpacity)
+                                .position(x: xPos, y: yPos)
+                        }
                     }
                 }
-                .scaleEffect(expanded ? 1.0 : 0.2)
-                .offset(x: dx, y: dy)
-                .opacity(opacity)
             }
         }
-        .allowsHitTesting(false)
     }
 }
 
-private struct FourPointGlintShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX
-        let cy = rect.midY
-        let rx = rect.width * 0.5
-        let ry = rect.height * 0.5
-        let inner = min(rx, ry) * 0.24
+/// Bespoke minimalist engraved luxury banknote (Cotton-paper rim + Mint-Emerald print + Gold security strip).
+private struct CrispBanknoteView: View {
+    let palette: BanknoteSpec.Palette
+    let lightCatch: Double
 
-        var p = Path()
-        p.move(to: CGPoint(x: cx, y: cy - ry))
-        p.addQuadCurve(to: CGPoint(x: cx + rx, y: cy), control: CGPoint(x: cx + inner, y: cy - inner))
-        p.addQuadCurve(to: CGPoint(x: cx, y: cy + ry), control: CGPoint(x: cx + inner, y: cy + inner))
-        p.addQuadCurve(to: CGPoint(x: cx - rx, y: cy), control: CGPoint(x: cx - inner, y: cy + inner))
-        p.addQuadCurve(to: CGPoint(x: cx, y: cy - ry), control: CGPoint(x: cx - inner, y: cy - inner))
-        p.closeSubpath()
-        return p
+    private var paperGradient: [Color] {
+        switch palette {
+        case .mintEmerald:
+            return [Color(hex: 0xCFFAE6), Color(hex: 0x99EEC7), Color(hex: 0x67DFA9)]
+        case .softSage:
+            return [Color(hex: 0xE4FDF2), Color(hex: 0xB8F5DA), Color(hex: 0x87E5BC)]
+        case .crispJade:
+            return [Color(hex: 0xC4F7E2), Color(hex: 0x7FE7BC), Color(hex: 0x4AD49C)]
+        }
+    }
+
+    private var inkColor: Color {
+        switch palette {
+        case .mintEmerald: return Color(hex: 0x047857)
+        case .softSage:    return Color(hex: 0x0F766E)
+        case .crispJade:   return Color(hex: 0x065F46)
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            // Authentic off-white cotton currency paper base with delicate edge margin
+            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                .fill(Color(hex: 0xF5FDF9))
+
+            // Printed mint-emerald banknote face inset inside the cotton paper rim
+            RoundedRectangle(cornerRadius: 3.0, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: paperGradient,
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .padding(2.2)
+
+            // Dynamic overhead paper sheen reacting to 3D paper tilt
+            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.45 * lightCatch),
+                            Color.clear,
+                            Color(hex: 0x064E3B).opacity(0.15 * (1.0 - lightCatch))
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+            // Crisp outer hairline paper edge
+            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                .strokeBorder(inkColor.opacity(0.28), lineWidth: 0.75)
+
+            // Authentic engraved inner security frame
+            RoundedRectangle(cornerRadius: 2.2, style: .continuous)
+                .strokeBorder(inkColor.opacity(0.58), lineWidth: 0.9)
+                .padding(4.2)
+
+            // Subtle iridescent metallic champagne-gold vertical security thread (off-center right)
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0xFDE68A).opacity(0.86),
+                            Color(hex: 0xD97706).opacity(0.55),
+                            Color(hex: 0xFEF3C7).opacity(0.90)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 2.6, height: 23)
+                .offset(x: 13.5)
+
+            // Fine horizontal guilloché engraving bands flanking the center medallion
+            HStack(spacing: 21) {
+                VStack(spacing: 2.2) {
+                    Capsule().fill(inkColor.opacity(0.40)).frame(width: 10, height: 0.9)
+                    Capsule().fill(inkColor.opacity(0.26)).frame(width: 7.5, height: 0.9)
+                }
+                VStack(spacing: 2.2) {
+                    Capsule().fill(inkColor.opacity(0.40)).frame(width: 10, height: 0.9)
+                    Capsule().fill(inkColor.opacity(0.26)).frame(width: 7.5, height: 0.9)
+                }
+            }
+
+            // Classic central banknote oval medallion (symmetric engraved geometry — looks flawless from any 3D angle)
+            ZStack {
+                Ellipse()
+                    .fill(Color.white.opacity(0.52))
+                    .frame(width: 17, height: 21)
+
+                Ellipse()
+                    .strokeBorder(inkColor.opacity(0.65), lineWidth: 1.0)
+                    .frame(width: 17, height: 21)
+
+                Ellipse()
+                    .strokeBorder(inkColor.opacity(0.30), lineWidth: 0.7)
+                    .frame(width: 12.5, height: 16.5)
+
+                // Minimalist crisp diamond treasury seal at center
+                Rectangle()
+                    .fill(inkColor.opacity(0.72))
+                    .frame(width: 5.4, height: 5.4)
+                    .rotationEffect(.degrees(45))
+            }
+
+            // Symmetric geometric corner treasury pips (never mirror awkwardly during 3D flips)
+            VStack {
+                HStack {
+                    Circle().fill(inkColor.opacity(0.62)).frame(width: 2.8, height: 2.8)
+                    Spacer()
+                    Circle().fill(inkColor.opacity(0.62)).frame(width: 2.8, height: 2.8)
+                }
+                Spacer()
+                HStack {
+                    Circle().fill(inkColor.opacity(0.62)).frame(width: 2.8, height: 2.8)
+                    Spacer()
+                    Circle().fill(inkColor.opacity(0.62)).frame(width: 2.8, height: 2.8)
+                }
+            }
+            .padding(.horizontal, 7.2)
+            .padding(.vertical, 6.2)
+        }
+        .frame(width: 68, height: 32)
+        .shadow(color: Color(hex: 0x0B1B33).opacity(0.11), radius: 5, y: 3)
     }
 }
 
