@@ -12,11 +12,8 @@ struct AbsensiLoewixApp: App {
     @StateObject private var checkoutReminder = CheckoutReminderManager()
     @AppStorage(AppThemeMode.storageKey) private var themeModeRaw: String = AppThemeMode.light.rawValue
 
-    /// Controls visibility of the splash overlay (mounted on top of live content for a seamless transition).
     @State private var showSplashOverlay = true
-    /// Triggers the exit choreography of the splash & reveal choreography of the underlying screen.
     @State private var isExitingSplash = false
-    /// Unique replay token so replaying the splash cleanly restarts every animation beat.
     @State private var splashRunID = UUID()
 
     private var themeMode: AppThemeMode {
@@ -30,8 +27,7 @@ struct AbsensiLoewixApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                // Live app destination mounted right underneath once session check finishes,
-                // enabling a synchronized Apple-style zoom-and-unblur reveal transition.
+                // Real destination view mounted cleanly underneath so exit transition is buttery & continuous
                 if !authStore.isCheckingSession {
                     Group {
                         if authStore.isAuthenticated {
@@ -47,15 +43,15 @@ struct AbsensiLoewixApp: App {
                                 .transition(.opacity)
                         }
                     }
-                    .scaleEffect(contentRevealed ? 1.0 : 0.945)
-                    .blur(radius: contentRevealed ? 0 : 7)
+                    .scaleEffect(contentRevealed ? 1.0 : 0.965)
+                    .offset(y: contentRevealed ? 0 : 14)
                     .opacity(contentRevealed ? 1.0 : 0.0)
-                    .animation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.56), value: contentRevealed)
+                    .animation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.48), value: contentRevealed)
                 } else {
-                    Color(hex: 0x071033).ignoresSafeArea()
+                    Color(hex: 0x081036).ignoresSafeArea()
                 }
 
-                // Cinematic Splash Overlay
+                // Clean Full-Screen Cinematic Splash Overlay
                 if showSplashOverlay {
                     SplashLoadingView(isExiting: isExitingSplash)
                         .id(splashRunID)
@@ -79,13 +75,12 @@ struct AbsensiLoewixApp: App {
                     .zIndex(50)
                 }
             }
-            .animation(.easeInOut(duration: 0.32), value: authStore.isAuthenticated)
+            .animation(.easeInOut(duration: 0.30), value: authStore.isAuthenticated)
             .animation(.easeInOut(duration: 0.25), value: networkMonitor.showOfflineMascot)
             .environmentObject(authStore)
             .environmentObject(networkMonitor)
             .environmentObject(checkoutReminder)
             .tint(DS.cerulean)
-            // Keep status bar crisp white during royal-navy splash, restore user theme smoothly on exit
             .preferredColorScheme(showSplashOverlay && !isExitingSplash ? .dark : themeMode.colorScheme)
             .task(id: splashRunID) {
                 await runSplashSequence()
@@ -103,229 +98,188 @@ struct AbsensiLoewixApp: App {
         isExitingSplash = false
         showSplashOverlay = true
 
-        // Let the 3-beat logo choreography play cleanly (~1.95s)
-        try? await Task.sleep(nanoseconds: 1_950_000_000)
+        // Play the logo reveal + metallic gleam + settle (~1.85s)
+        try? await Task.sleep(nanoseconds: 1_850_000_000)
 
-        // Wait if session verification is still in flight
         while authStore.isCheckingSession {
             try? await Task.sleep(nanoseconds: 60_000_000)
         }
 
-        // Beat 4: Synchronized cinematic portal/curtain exit + destination zoom-in reveal
-        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.56)) {
+        // Smooth synchronized cross-zoom exit into live destination view
+        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.48)) {
             isExitingSplash = true
         }
 
-        try? await Task.sleep(nanoseconds: 580_000_000)
+        try? await Task.sleep(nanoseconds: 500_000_000)
         showSplashOverlay = false
     }
 }
 
-/// Flagship Royal-Navy Cinematic Splash with slanted ink-sweep reveal,
-/// hardware-style metallic light gleam strictly masked to the Loewix wordmark,
-/// editorial baseline-masked tagline, and smooth zoom-through portal transition.
+/// Pure, dead-center Royal-Navy Splash with smooth left-to-right liquid wordmark fill,
+/// glyph-locked metallic light gleam (zero background boxes or AI-slop rings),
+/// editorial tagline glide, and silky cross-zoom transition into the app.
 private struct SplashLoadingView: View {
     let isExiting: Bool
 
     @State private var entered = false
     @State private var revealProgress: CGFloat = 0.0
-    @State private var shimmerOffset: CGFloat = -1.35
-    @State private var ambientSweep: CGFloat = -0.35
-    @State private var logoPop = false
-    @State private var taglineRevealed = false
     @State private var barProgress: CGFloat = 0.0
+    @State private var shimmerProgress: CGFloat = -0.5
+    @State private var logoPop = false
+    @State private var taglineVisible = false
 
     var body: some View {
-        GeometryReader { screen in
-            ZStack {
-                // Architectural royal-navy studio backdrop with subtle moving satin light ribbon
+        ZStack {
+            // Pure full-bleed royal-navy gradient — zero boxes, zero rings, zero artifacts
+            LinearGradient(
+                colors: [
+                    Color(hex: 0x071033),
+                    Color(hex: 0x0F2063),
+                    Color(hex: 0x18348E)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 20) {
+                // Dead-center Loewix wordmark with liquid reveal + glyph-locked metallic sheen
                 ZStack {
-                    LinearGradient(
-                        colors: [
-                            Color(hex: 0x060D2B),
-                            Color(hex: 0x0E1E5C),
-                            Color(hex: 0x18348E)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+                    // Subtle ghost wordmark track
+                    LoewixWordmark(height: 58)
+                        .environment(\.colorScheme, .dark)
+                        .opacity(entered ? 0.16 : 0.0)
 
-                    // Subtle diagonal silk-sheen light plane drifting smoothly across the navy canvas
-                    LinearGradient(
-                        colors: [
-                            Color.clear,
-                            Color(hex: 0x4EA7FF, opacity: 0.09),
-                            Color(hex: 0x7DD3FC, opacity: 0.13),
-                            Color(hex: 0x4EA7FF, opacity: 0.06),
-                            Color.clear
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .frame(width: screen.size.width * 1.6, height: screen.size.height * 0.55)
-                    .rotationEffect(.degrees(-24))
-                    .offset(x: ambientSweep * screen.size.width * 0.75, y: -screen.size.height * 0.08)
-                    .blendMode(.screen)
-                }
-                .ignoresSafeArea()
-
-                // Center Hero Choreography
-                VStack(spacing: 22) {
-                    // Wordmark Stage: slanted ink-sweep reveal + glyph-masked metallic gleam
-                    ZStack {
-                        // Subtle recessed blueprint silhouette of the wordmark
-                        LoewixWordmark(height: 60)
-                            .environment(\.colorScheme, .dark)
-                            .opacity(entered ? 0.14 : 0.0)
-
-                        // Full-color Loewix wordmark revealed along an italic -18° stroke sweep
-                        LoewixWordmark(height: 60)
-                            .environment(\.colorScheme, .dark)
-                            .mask(
-                                SlantedLogoRevealMask(progress: revealProgress)
-                            )
-
-                        // Crisp metallic specular shimmer beam masked STRICTLY to the wordmark glyphs
-                        GeometryReader { geo in
-                            LinearGradient(
-                                colors: [
-                                    Color.clear,
-                                    Color(hex: 0x7DD3FC, opacity: 0.35),
-                                    Color.white.opacity(0.92),
-                                    Color(hex: 0x7DD3FC, opacity: 0.35),
-                                    Color.clear
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                            .frame(width: geo.size.width * 0.42)
-                            .rotationEffect(.degrees(18))
-                            .offset(x: shimmerOffset * geo.size.width)
-                        }
-                        .frame(width: 230, height: 64)
+                    // Crisp full-color Loewix filling cleanly left -> right
+                    LoewixWordmark(height: 58)
+                        .environment(\.colorScheme, .dark)
                         .mask(
-                            LoewixWordmark(height: 60)
-                                .environment(\.colorScheme, .dark)
+                            SmoothLogoFillMask(progress: revealProgress)
                         )
-                        .allowsHitTesting(false)
-                    }
-                    .scaleEffect(isExiting ? 1.24 : (logoPop ? 1.045 : (entered ? 1.0 : 0.88)))
-                    .rotation3DEffect(
-                        .degrees(entered ? 0 : 16),
-                        axis: (x: 1, y: 0, z: 0),
-                        perspective: 0.48
-                    )
-                    .blur(radius: isExiting ? 9 : (entered ? 0 : 5))
-                    .offset(y: isExiting ? -24 : (entered ? 0 : 12))
-                    .opacity(isExiting ? 0.0 : 1.0)
-
-                    // Fluid luminous hairline progress ribbon
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Color.white.opacity(0.13))
-                            .frame(width: 148, height: 3)
-
-                        Capsule()
-                            .fill(
+                        .overlay {
+                            // Metallic light gleam clipped STRICTLY to the Loewix letters
+                            GeometryReader { geo in
+                                let beamW = geo.size.width * 0.38
+                                let travel = geo.size.width + beamW * 2
                                 LinearGradient(
                                     colors: [
-                                        Color(hex: 0x35A7FF),
-                                        Color(hex: 0x7DD3FC),
-                                        Color.white
+                                        Color.clear,
+                                        Color(hex: 0x7DD3FC, opacity: 0.32),
+                                        Color.white.opacity(0.92),
+                                        Color(hex: 0x7DD3FC, opacity: 0.32),
+                                        Color.clear
                                     ],
                                     startPoint: .leading,
                                     endPoint: .trailing
                                 )
+                                .frame(width: beamW, height: geo.size.height * 1.4)
+                                .rotationEffect(.degrees(18))
+                                .offset(x: -beamW + shimmerProgress * travel, y: -geo.size.height * 0.2)
+                            }
+                            .mask(
+                                LoewixWordmark(height: 58)
+                                    .environment(\.colorScheme, .dark)
                             )
-                            .frame(width: max(0, 148 * barProgress), height: 3)
-                            .shadow(color: Color(hex: 0x57A6F2, opacity: 0.75), radius: 6, x: 0, y: 0)
-                    }
-                    .opacity(isExiting ? 0.0 : (entered ? 1.0 : 0.0))
-                    .offset(y: isExiting ? 8 : 0)
-
-                    // Editorial baseline-clipped tagline reveal (slides cleanly out of an invisible baseline)
-                    Text("Sistem Presensi & Manajemen Karyawan")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .tracking(0.35)
-                        .foregroundStyle(Color.white.opacity(0.82))
-                        .offset(y: (taglineRevealed && !isExiting) ? 0 : 20)
-                        .opacity((taglineRevealed && !isExiting) ? 1.0 : 0.0)
-                        .clipped()
+                            .allowsHitTesting(false)
+                        }
                 }
+                .scaleEffect(isExiting ? 1.14 : (logoPop ? 1.04 : (entered ? 1.0 : 0.90)))
+                .blur(radius: isExiting ? 6 : (entered ? 0 : 5))
+                .offset(y: isExiting ? -12 : (entered ? 0 : 8))
+                .opacity(isExiting ? 0.0 : (entered ? 1.0 : 0.0))
 
-                // Bottom publisher mark
-                VStack {
-                    Spacer()
-                    Text("GRAVITTI TECHNOLOGY")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(3.4)
-                        .foregroundStyle(Color.white.opacity(0.42))
-                        .offset(y: (taglineRevealed && !isExiting) ? 0 : 10)
-                        .opacity((taglineRevealed && !isExiting) ? 1.0 : 0.0)
-                        .padding(.bottom, 36)
+                // Razor-clean centered loading bar synced with the logo fill
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.white.opacity(0.14))
+                        .frame(width: 140, height: 2.8)
+
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: 0x45A8FF), Color.white],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(0, 140 * barProgress), height: 2.8)
+                        .shadow(color: Color(hex: 0x57A6F2, opacity: 0.65), radius: 5)
                 }
+                .opacity(isExiting ? 0.0 : (entered ? 1.0 : 0.0))
+
+                // Editorial tagline sliding cleanly into focus
+                Text("Sistem Presensi & Manajemen Karyawan")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .tracking(0.3)
+                    .foregroundStyle(Color.white.opacity(0.80))
+                    .offset(y: (taglineVisible && !isExiting) ? 0 : 8)
+                    .opacity((taglineVisible && !isExiting) ? 1.0 : 0.0)
             }
-            // Velvet curtain lift & dissolve for the whole splash layer on exit
-            .clipShape(
-                RoundedRectangle(cornerRadius: isExiting ? 34 : 0, style: .continuous)
-            )
-            .offset(y: isExiting ? -screen.size.height * 0.08 : 0)
-            .opacity(isExiting ? 0.0 : 1.0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+
+            // Bottom subtle footer mark
+            VStack {
+                Spacer()
+                Text("GRAVITTI TECHNOLOGY")
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(3.2)
+                    .foregroundStyle(Color.white.opacity(0.40))
+                    .opacity((taglineVisible && !isExiting) ? 1.0 : 0.0)
+                    .padding(.bottom, 34)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .ignoresSafeArea()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(isExiting ? 0.0 : 1.0)
         .onAppear {
             startChoreography()
         }
     }
 
     private func startChoreography() {
-        // Beat 1 (0.04s): 3D unblur entrance + ambient silk light drift
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
-            withAnimation(.spring(response: 0.56, dampingFraction: 0.82)) {
+        // Beat 1 (0.03s): Crisp unblur + subtle scale-in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+            withAnimation(.spring(response: 0.46, dampingFraction: 0.84)) {
                 entered = true
-            }
-            withAnimation(.easeInOut(duration: 2.0)) {
-                ambientSweep = 0.45
             }
         }
 
-        // Beat 2 (0.14s): Italic -18° ink-sweep reveal across L -> o -> e -> w -> i -> x + hairline ribbon
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-            withAnimation(.timingCurve(0.22, 0.88, 0.32, 1.0, duration: 1.02)) {
+        // Beat 2 (0.12s): Smooth left-to-right fill across L -> o -> e -> w -> i -> x + progress bar
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            withAnimation(.timingCurve(0.22, 0.86, 0.32, 1.0, duration: 0.98)) {
                 revealProgress = 1.0
                 barProgress = 1.0
             }
         }
 
-        // Beat 3 (0.98s): Specular metallic shimmer gleam gliding strictly across the Loewix letters
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.98) {
-            withAnimation(.timingCurve(0.28, 0.0, 0.22, 1.0, duration: 0.72)) {
-                shimmerOffset = 1.45
+        // Beat 3 (0.95s): Specular metallic gleam gliding strictly inside the Loewix wordmark
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
+            withAnimation(.timingCurve(0.25, 0.0, 0.25, 1.0, duration: 0.68)) {
+                shimmerProgress = 1.35
             }
         }
 
-        // Beat 3b (1.12s): Crisp micro haptic settle pop + editorial baseline tagline slide-up
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.12) {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.65)
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.62)) {
+        // Beat 3b (1.08s): Subtle tactile settle pop + tagline glide-in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.08) {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.6)
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
                 logoPop = true
             }
-            withAnimation(.timingCurve(0.16, 1.0, 0.3, 1.0, duration: 0.46)) {
-                taglineRevealed = true
+            withAnimation(.easeOut(duration: 0.36)) {
+                taglineVisible = true
             }
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.38) {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.34) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                 logoPop = false
             }
         }
     }
 }
 
-/// Animatable italic-slanted reveal mask (-18°) so the Loewix wordmark reveals
-/// organically along the natural calligraphy slant of the cursive "L" swoosh.
-private struct SlantedLogoRevealMask: View, Animatable {
+/// Clean horizontal soft-edged reveal mask strictly bounded to the wordmark frame (never shifts layout).
+private struct SmoothLogoFillMask: View, Animatable {
     var progress: CGFloat
 
     var animatableData: CGFloat {
@@ -336,28 +290,20 @@ private struct SlantedLogoRevealMask: View, Animatable {
     var body: some View {
         GeometryReader { geo in
             let p = min(max(progress, 0), 1)
-            let extraSlant = geo.size.height * 0.45
-            let totalWidth = geo.size.width + extraSlant * 2
-            let revealW = totalWidth * p
-
-            ZStack(alignment: .leading) {
-                HStack(spacing: 0) {
-                    Rectangle()
-                        .fill(Color.white)
-                        .frame(width: revealW)
-                    if p > 0.01 && p < 0.995 {
-                        LinearGradient(
-                            colors: [Color.white, Color.clear],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        .frame(width: 24)
-                    }
-                    Spacer(minLength: 0)
+            let revealWidth = geo.size.width * p
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(Color.white)
+                    .frame(width: revealWidth)
+                if p > 0.01 && p < 0.995 {
+                    LinearGradient(
+                        colors: [Color.white, Color.clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 22)
                 }
-                .frame(width: totalWidth, height: geo.size.height * 1.8)
-                .rotationEffect(.degrees(-16), anchor: .center)
-                .offset(x: -extraSlant, y: -geo.size.height * 0.4)
+                Spacer(minLength: 0)
             }
         }
     }
