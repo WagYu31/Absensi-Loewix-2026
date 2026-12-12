@@ -254,7 +254,15 @@ struct ProfileView: View {
 
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LoewixSectionHeader(title: "Tampilan Aplikasi", dotColor: DS.cerulean)
+            LoewixSectionHeader(
+                title: "Tampilan Aplikasi",
+                dotColor: DS.cerulean,
+                trailingText: "Preview Intro",
+                trailingAction: {
+                    Haptics.light()
+                    NotificationCenter.default.post(name: .replayLoewixSplash, object: nil)
+                }
+            )
 
             HStack(spacing: 8) {
                 ForEach(AppThemeMode.allCases) { mode in
