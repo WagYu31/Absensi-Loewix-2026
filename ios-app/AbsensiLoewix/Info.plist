@@ -43,7 +43,7 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string>AccentColor</string>
+		<string>SplashBackground</string>
 	</dict>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
