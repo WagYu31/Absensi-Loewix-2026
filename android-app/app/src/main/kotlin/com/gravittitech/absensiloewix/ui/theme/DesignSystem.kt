@@ -585,15 +585,34 @@ fun EMVSmartChip() {
 }
 
 @Composable
+fun DualCircleCardMark(size: Dp = 25.dp) {
+    Row(horizontalArrangement = Arrangement.spacedBy((-size * 0.36f))) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(Color(0xFFFF3B30))
+        )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(Color(0xE6FFAC00))
+        )
+    }
+}
+
+@Composable
 fun StepperBarCard(
     title: String,
+    subtitle: String? = null,
     accentColor: Color = DS.colors.cerulean,
     tintColor: Color = DS.colors.ceruleanTint,
     onPrevious: () -> Unit,
     onNext: () -> Unit
 ) {
     val c = DS.colors
-    LoewixCard(padding = 10.dp, radius = 20.dp) {
+    LoewixCard(padding = 10.dp, radius = 22.dp) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -601,7 +620,7 @@ fun StepperBarCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(tintColor)
                     .clickable { onPrevious() },
@@ -609,17 +628,27 @@ fun StepperBarCard(
             ) {
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Sebelumnya", tint = accentColor)
             }
-            Text(
-                text = title,
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = c.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = c.inkTertiary
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(tintColor)
                     .clickable { onNext() },

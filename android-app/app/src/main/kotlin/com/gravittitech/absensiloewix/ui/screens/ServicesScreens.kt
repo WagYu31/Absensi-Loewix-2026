@@ -118,81 +118,99 @@ import kotlinx.coroutines.launch
 @Composable
 fun ServicesHubScreen(onNavigate: (ServiceRoute) -> Unit) {
     val c = DS.colors
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(c.canvas)
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Text("Layanan", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeaturedServiceCard(
-                eyebrow = "KEUANGAN",
-                title = "Slip Gaji",
-                subtitle = "Rincian & potongan",
-                icon = Icons.Rounded.Description,
-                colors = listOf(Color(0xFF15BD7B), Color(0xFF07895C)),
-                modifier = Modifier.weight(1f),
-                onClick = { onNavigate(ServiceRoute.PAYSLIP) }
-            )
-            FeaturedServiceCard(
-                eyebrow = "EVALUASI",
-                title = "Kinerja Saya",
-                subtitle = "Skor & peringkat tim",
-                icon = Icons.Rounded.BarChart,
-                colors = listOf(Color(0xFF2FA0FF), Color(0xFF1271E5)),
-                modifier = Modifier.weight(1f),
-                onClick = { onNavigate(ServiceRoute.PERFORMANCE) }
-            )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            LoewixSectionHeader("Pengajuan & Keuangan", dotColor = c.emerald)
-            LoewixCard(padding = 0.dp) {
-                ServiceListRow(
-                    icon = Icons.Rounded.DateRange,
-                    tint = c.warning,
-                    bg = c.warningTint,
-                    title = "Cuti & Izin",
-                    subtitle = "Pantau kuota tahunan dan ajukan izin",
-                    onClick = { onNavigate(ServiceRoute.LEAVE) }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            c.cerulean.copy(alpha = if (c.isDark) 0.14f else 0.08f),
+                            c.canvas.copy(alpha = 0f)
+                        )
+                    )
                 )
-                HorizontalDivider(color = c.border)
-                ServiceListRow(
-                    icon = Icons.Rounded.AccountBalanceWallet,
-                    tint = c.emerald,
-                    bg = c.emeraldTint,
-                    title = "Cashbon",
-                    subtitle = "Pengajuan pinjaman karyawan & cicilan",
-                    onClick = { onNavigate(ServiceRoute.CASHBON) }
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text("Layanan", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FeaturedServiceCard(
+                    eyebrow = "KEUANGAN",
+                    title = "Slip Gaji",
+                    subtitle = "Rincian & potongan",
+                    icon = Icons.Rounded.Description,
+                    colors = listOf(Color(0xFF15BD7B), Color(0xFF07895C)),
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(ServiceRoute.PAYSLIP) }
+                )
+                FeaturedServiceCard(
+                    eyebrow = "EVALUASI",
+                    title = "Kinerja Saya",
+                    subtitle = "Skor & peringkat tim",
+                    icon = Icons.Rounded.BarChart,
+                    colors = listOf(Color(0xFF2FA0FF), Color(0xFF1271E5)),
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(ServiceRoute.PERFORMANCE) }
                 )
             }
-        }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            LoewixSectionHeader("Jadwal & Informasi", dotColor = c.cerulean)
-            LoewixCard(padding = 0.dp) {
-                ServiceListRow(
-                    icon = Icons.Rounded.CalendarMonth,
-                    tint = c.cerulean,
-                    bg = c.ceruleanTint,
-                    title = "Kalender Kerja",
-                    subtitle = "Hari libur nasional, acara kantor & ulang tahun",
-                    onClick = { onNavigate(ServiceRoute.CALENDAR) }
-                )
-                HorizontalDivider(color = c.border)
-                ServiceListRow(
-                    icon = Icons.Rounded.Campaign,
-                    tint = c.danger,
-                    bg = c.dangerTint,
-                    title = "Pengumuman",
-                    subtitle = "Info penting dan pembaruan internal perusahaan",
-                    onClick = { onNavigate(ServiceRoute.ANNOUNCEMENTS) }
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LoewixSectionHeader("Pengajuan & Keuangan", dotColor = c.emerald)
+                LoewixCard(padding = 0.dp) {
+                    ServiceListRow(
+                        icon = Icons.Rounded.DateRange,
+                        tint = c.warning,
+                        bg = c.warningTint,
+                        title = "Cuti & Izin",
+                        subtitle = "Pantau kuota tahunan dan ajukan izin",
+                        onClick = { onNavigate(ServiceRoute.LEAVE) }
+                    )
+                    HorizontalDivider(color = c.border)
+                    ServiceListRow(
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        tint = c.emerald,
+                        bg = c.emeraldTint,
+                        title = "Cashbon",
+                        subtitle = "Pengajuan pinjaman karyawan & cicilan",
+                        onClick = { onNavigate(ServiceRoute.CASHBON) }
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LoewixSectionHeader("Jadwal & Informasi", dotColor = c.cerulean)
+                LoewixCard(padding = 0.dp) {
+                    ServiceListRow(
+                        icon = Icons.Rounded.CalendarMonth,
+                        tint = c.cerulean,
+                        bg = c.ceruleanTint,
+                        title = "Kalender Kerja",
+                        subtitle = "Hari libur nasional, acara kantor & ulang tahun",
+                        onClick = { onNavigate(ServiceRoute.CALENDAR) }
+                    )
+                    HorizontalDivider(color = c.border)
+                    ServiceListRow(
+                        icon = Icons.Rounded.Campaign,
+                        tint = c.danger,
+                        bg = c.dangerTint,
+                        title = "Pengumuman",
+                        subtitle = "Info penting dan pembaruan internal perusahaan",
+                        onClick = { onNavigate(ServiceRoute.ANNOUNCEMENTS) }
+                    )
+                }
             }
         }
     }

@@ -1,18 +1,16 @@
 package com.gravittitech.absensiloewix.ui.screens
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,12 +39,12 @@ import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -57,6 +55,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,18 +63,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.gravittitech.absensiloewix.core.FormatHelper
 import com.gravittitech.absensiloewix.data.APIException
@@ -99,9 +99,7 @@ import com.gravittitech.absensiloewix.ui.theme.NoticeTone
 import com.gravittitech.absensiloewix.ui.theme.ShiftTimelineBar
 import com.gravittitech.absensiloewix.ui.theme.StatusPill
 import com.gravittitech.absensiloewix.ui.theme.VerificationBadge
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -133,6 +131,10 @@ fun AttendanceScreen(
     var capturedLivenessPassed by remember { mutableStateOf(false) }
     var noticeText by remember { mutableStateOf<String?>(null) }
     var noticeTone by remember { mutableStateOf(NoticeTone.INFO) }
+
+    var isFollowingUser by remember { mutableStateOf(true) }
+    var focusMode by remember { mutableStateOf("user") }
+    var focusTrigger by remember { mutableIntStateOf(0) }
 
     val locPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -260,6 +262,7 @@ fun AttendanceScreen(
     val officeLon = statusData?.geofence?.officeLon ?: 106.75142085117402
     val hasMasuk = statusData?.today?.masuk != null
     val hasPulang = statusData?.today?.pulang != null
+    val bothDone = hasMasuk && hasPulang
 
     PullToRefreshBox(
         isRefreshing = isLoading,
@@ -276,49 +279,88 @@ fun AttendanceScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp)
+                .padding(top = 8.dp, bottom = 124.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
             Text("Presensi", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
 
-            GeofenceRadarHeroCard(
+            // Real Interactive Street Map (Leaflet + Voyager street tiles) matching iOS Apple Maps HUD
+            GeofenceStreetMapHeroCard(
                 locState = locState,
                 officeLat = officeLat,
                 officeLon = officeLon,
                 radiusMeters = radiusMeters,
+                isFollowingUser = isFollowingUser,
+                focusMode = focusMode,
+                focusTrigger = focusTrigger,
+                onFocusOffice = {
+                    isFollowingUser = false
+                    focusMode = "office"
+                    focusTrigger++
+                },
+                onFocusUser = {
+                    isFollowingUser = true
+                    focusMode = "user"
+                    focusTrigger++
+                    if (locState.latitude == null) locationTracker.refreshOnce()
+                },
                 onRefreshGps = { locationTracker.refreshOnce() }
             )
 
-            // Compact WIB Digital Clock + Shift Bar
-            LoewixCard(padding = 16.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(c.emerald))
-                                Text("WAKTU SERVER WIB", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, color = c.inkSecondary)
-                            }
-                            Text(clockText, fontSize = 31.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Surface(shape = CircleShape, color = c.ceruleanTint) {
-                                Text(
-                                    text = statusData?.shift?.name ?: "Memuat",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = c.cerulean,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            // Compact Precision Clock & Shift Progress Card with Top 3.5dp Blue/Emerald Accent Strip
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(if (c.isDark) 0.dp else 8.dp, RoundedCornerShape(20.dp), ambientColor = c.cerulean, spotColor = c.cerulean),
+                shape = RoundedCornerShape(20.dp),
+                color = c.surface,
+                border = BorderStroke(0.8.dp, c.border)
+            ) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.5.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    if (bothDone) listOf(Color(0xFF16D296), Color(0xFF08B281))
+                                    else listOf(Color(0xFF35A7FF), Color(0xFF1882F5))
                                 )
-                            }
-                            Text(dateText, fontSize = 11.5.sp, color = c.inkSecondary)
-                        }
-                    }
-
-                    ShiftTimelineBar(
-                        schedule = statusData?.shift?.schedule ?: "09.00 - 18.00",
-                        masukJam = statusData?.today?.masuk?.jam,
-                        pulangJam = statusData?.today?.pulang?.jam
+                            )
                     )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(Modifier.size(6.5.dp).clip(CircleShape).background(c.emerald))
+                                    Text("WAKTU SERVER WIB", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, color = c.inkSecondary)
+                                }
+                                Text(clockText, fontSize = 35.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            }
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Surface(shape = CircleShape, color = c.ceruleanTint) {
+                                    Text(
+                                        text = statusData?.shift?.name ?: "Memuat",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = c.cerulean,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Text(dateText, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = c.inkSecondary)
+                            }
+                        }
+
+                        ShiftTimelineBar(
+                            schedule = statusData?.shift?.schedule ?: "09.00 - 18.00",
+                            masukJam = statusData?.today?.masuk?.jam,
+                            pulangJam = statusData?.today?.pulang?.jam
+                        )
+                    }
                 }
             }
 
@@ -334,8 +376,9 @@ fun AttendanceScreen(
                 )
             }
 
-            // Primary Punch CTA
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Primary Action Block
+            val inRadius = locState.distanceToOfficeMeters?.let { it <= radiusMeters }
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 val lockCheckIn = !hasMasuk && statusData?.shift?.isPastCheckInLock == true
                 val lockCheckOut = hasMasuk && !hasPulang && statusData?.shift?.isBeforeCheckOut == true
 
@@ -351,11 +394,7 @@ fun AttendanceScreen(
                                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.danger)
                                     Column {
                                         Text("Presensi Masuk Terkunci", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.danger)
-                                        Text(
-                                            "Batas absen masuk (${statusData?.shift?.checkInLimit ?: "10:00"} WIB) telah lewat.",
-                                            fontSize = 12.sp,
-                                            color = c.inkSecondary
-                                        )
+                                        Text("Batas absen masuk (${statusData?.shift?.checkInLimit ?: "10:00"} WIB) telah lewat.", fontSize = 12.sp, color = c.inkSecondary)
                                     }
                                 }
                             }
@@ -365,6 +404,15 @@ fun AttendanceScreen(
                                 onClick = { startPunch("masuk") },
                                 icon = Icons.Rounded.CameraAlt
                             )
+                            if (inRadius == false) {
+                                Text(
+                                    text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
+                                    fontSize = 11.5.sp,
+                                    color = c.inkSecondary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                     !hasPulang -> {
@@ -380,6 +428,15 @@ fun AttendanceScreen(
                                 isEmerald = true,
                                 icon = Icons.Rounded.CameraAlt
                             )
+                            if (inRadius == false) {
+                                Text(
+                                    text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
+                                    fontSize = 11.5.sp,
+                                    color = c.inkSecondary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                     else -> {
@@ -388,19 +445,26 @@ fun AttendanceScreen(
                 }
             }
 
-            // Today Timeline Log Card
+            // Vertical Connected Timeline Log matching iOS Catatan Hari Ini
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LoewixSectionHeader(title = "Catatan Hari Ini", dotColor = c.cerulean)
                 LoewixCard(padding = 16.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        TodayPunchRow("Absen Masuk", statusData?.today?.masuk, activeColor = c.cerulean)
-                        HorizontalDivider(color = c.border)
-                        TodayPunchRow("Absen Pulang", statusData?.today?.pulang, activeColor = c.emerald)
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        ConnectedTimelineRow(
+                            title = "Absen Masuk",
+                            punch = statusData?.today?.masuk,
+                            accent = c.cerulean,
+                            showBottomLine = true
+                        )
+                        ConnectedTimelineRow(
+                            title = "Absen Pulang",
+                            punch = statusData?.today?.pulang,
+                            accent = c.emerald,
+                            showBottomLine = false
+                        )
                     }
                 }
             }
-
-            Spacer(Modifier.height(14.dp))
         }
     }
 
@@ -485,12 +549,18 @@ fun AttendanceScreen(
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun GeofenceRadarHeroCard(
+private fun GeofenceStreetMapHeroCard(
     locState: LocationUiState,
     officeLat: Double,
     officeLon: Double,
     radiusMeters: Double,
+    isFollowingUser: Boolean,
+    focusMode: String,
+    focusTrigger: Int,
+    onFocusOffice: () -> Unit,
+    onFocusUser: () -> Unit,
     onRefreshGps: () -> Unit
 ) {
     val c = DS.colors
@@ -509,84 +579,65 @@ private fun GeofenceRadarHeroCard(
         else -> "Di Luar Radius"
     }
 
-    val pulseTransition = rememberInfiniteTransition(label = "gpsPulse")
-    val pulseScale by pulseTransition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 1.65f,
-        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Restart),
-        label = "pulse"
-    )
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var mapReady by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mapReady, locState.latitude, locState.longitude, officeLat, officeLon, radiusMeters, isInRadius, isFollowingUser, focusMode, focusTrigger) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (!mapReady) return@LaunchedEffect
+        val uLat = locState.latitude?.let { String.format(Locale.US, "%.7f", it) } ?: "null"
+        val uLon = locState.longitude?.let { String.format(Locale.US, "%.7f", it) } ?: "null"
+        val oLat = String.format(Locale.US, "%.7f", officeLat)
+        val oLon = String.format(Locale.US, "%.7f", officeLon)
+        val js = "if (window.updateMapState) window.updateMapState($oLat, $oLon, ${radiusMeters.toInt()}, $uLat, $uLon, $isInRadius, '$focusMode', $focusTrigger);"
+        wv.evaluateJavascript(js, null)
+    }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(225.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = if (c.isDark) Color(0xFF101929) else Color(0xFFEBF3FC),
+            .height(258.dp)
+            .shadow(if (c.isDark) 0.dp else 10.dp, RoundedCornerShape(24.dp), ambientColor = Color(0xFF0B2B5C), spotColor = Color(0xFF0B2B5C)),
+        shape = RoundedCornerShape(24.dp),
+        color = if (c.isDark) Color(0xFF101929) else Color(0xFFEAF2FA),
         border = BorderStroke(0.9.dp, c.border)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Architectural Radar Map Canvas
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width * 0.5f, size.height * 0.52f)
-                val gridColor = (if (c.isDark) Color.White else Color(0xFF1882F5)).copy(alpha = 0.08f)
-                val step = 28.dp.toPx()
-                var x = step
-                while (x < size.width) {
-                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), 1f)
-                    x += step
-                }
-                var y = step
-                while (y < size.height) {
-                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1f)
-                    y += step
-                }
+            val leafletHtml = remember(c.isDark) { buildLeafletMapHtml(c.isDark) }
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        isFocusable = false
+                        isFocusableInTouchMode = false
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        settings.userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36 AbsensiLoewix/1.0"
+                        setBackgroundColor(if (c.isDark) 0xFF101929.toInt() else 0xFFEAF2FA.toInt())
+                        webChromeClient = object : android.webkit.WebChromeClient() {
+                            override fun onConsoleMessage(cm: android.webkit.ConsoleMessage): Boolean {
+                                android.util.Log.d("GeofenceMapWV", "${cm.message()} (line ${cm.lineNumber()})")
+                                return true
+                            }
+                        }
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                mapReady = true
+                            }
+                        }
+                        loadDataWithBaseURL("https://localhost/", leafletHtml, "text/html", "UTF-8", null)
+                        webViewRef = this
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
 
-                // 150m Geofence Zone Circle
-                val ringRadius = 64.dp.toPx()
-                drawCircle(
-                    color = (if (isInRadius) c.emerald else c.cerulean).copy(alpha = 0.14f),
-                    radius = ringRadius,
-                    center = center
-                )
-                drawCircle(
-                    color = (if (isInRadius) c.emerald else c.cerulean).copy(alpha = 0.72f),
-                    radius = ringRadius,
-                    center = center,
-                    style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
-                )
-
-                // User live pin relative to office
-                val uLat = locState.latitude
-                val uLon = locState.longitude
-                if (uLat != null && uLon != null && dist != null) {
-                    val dLat = uLat - officeLat
-                    val dLon = uLon - officeLon
-                    val angle = atan2(-dLat, dLon).toFloat()
-                    val normDist = (dist / radiusMeters).toFloat().coerceIn(0f, 1.45f)
-                    val pxOffset = normDist * ringRadius
-                    val userPt = Offset(center.x + cos(angle) * pxOffset, center.y + sin(angle) * pxOffset)
-
-                    drawCircle(color = statusColor.copy(alpha = 0.22f), radius = 14.dp.toPx() * pulseScale, center = userPt)
-                    drawCircle(color = Color.White, radius = 9.dp.toPx(), center = userPt)
-                    drawCircle(color = statusColor, radius = 6.5.dp.toPx(), center = userPt)
-                }
-            }
-
-            // Center Office Pin Badge
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .border(2.dp, c.cerulean, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Apartment, contentDescription = "Kantor", tint = c.cerulean, modifier = Modifier.size(18.dp))
-            }
-
-            // Floating HUD Overlay
+            // Floating HUD Overlay (matching iOS Apple Maps HUD)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -598,9 +649,9 @@ private fun GeofenceRadarHeroCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(shape = CircleShape, color = c.surface.copy(alpha = 0.94f), border = BorderStroke(0.8.dp, c.border)) {
+                    Surface(shape = CircleShape, color = c.surface.copy(alpha = 0.94f), border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.7f)), shadowElevation = 4.dp) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -612,30 +663,32 @@ private fun GeofenceRadarHeroCard(
                         }
                     }
 
-                    Surface(shape = CircleShape, color = c.surface.copy(alpha = 0.94f), border = BorderStroke(0.8.dp, c.border)) {
-                        Text(
-                            text = "Radius ${radiusMeters.toInt()} m",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = c.cerulean,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                    Surface(shape = CircleShape, color = c.surface.copy(alpha = 0.94f), border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.7f)), shadowElevation = 4.dp) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Rounded.Radar, contentDescription = null, tint = c.cerulean, modifier = Modifier.size(13.dp))
+                            Text("${radiusMeters.toInt()} m", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                        }
                     }
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(13.dp),
                         color = c.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(0.8.dp, c.border)
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.7f)),
+                        shadowElevation = 4.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -651,20 +704,40 @@ private fun GeofenceRadarHeroCard(
                         }
                     }
 
-                    Surface(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .clickable { onRefreshGps() },
-                        shape = CircleShape,
-                        color = c.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(0.8.dp, c.border)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (locState.isLocating) {
-                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                            } else {
-                                Icon(Icons.Rounded.MyLocation, contentDescription = "Refresh GPS", tint = c.cerulean, modifier = Modifier.size(18.dp))
+                    // 3 Floating Map Focus Controls matching iOS [Building | User | Refresh]
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MapHudButton(
+                            icon = Icons.Rounded.Apartment,
+                            isActive = !isFollowingUser && focusMode == "office",
+                            activeColor = c.cerulean,
+                            tint = if (!isFollowingUser && focusMode == "office") Color.White else c.cerulean,
+                            contentDesc = "Fokus Kantor",
+                            onClick = onFocusOffice
+                        )
+                        MapHudButton(
+                            icon = Icons.Rounded.MyLocation,
+                            isActive = isFollowingUser,
+                            activeColor = c.emerald,
+                            tint = if (isFollowingUser) Color.White else c.emerald,
+                            contentDesc = "Posisi Saya",
+                            onClick = onFocusUser
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .clickable { onRefreshGps() },
+                            shape = CircleShape,
+                            color = c.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.7f)),
+                            shadowElevation = 4.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (locState.isLocating) {
+                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(15.dp))
+                                } else {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = "Perbarui GPS", tint = c.ink, modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                     }
@@ -672,6 +745,191 @@ private fun GeofenceRadarHeroCard(
             }
         }
     }
+}
+
+@Composable
+private fun MapHudButton(
+    icon: ImageVector,
+    isActive: Boolean,
+    activeColor: Color,
+    tint: Color,
+    contentDesc: String,
+    onClick: () -> Unit
+) {
+    val c = DS.colors
+    Surface(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+        shape = CircleShape,
+        color = if (isActive) activeColor else c.surface.copy(alpha = 0.94f),
+        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.75f)),
+        shadowElevation = 4.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = contentDesc, tint = tint, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+private fun buildLeafletMapHtml(isDark: Boolean): String {
+    val bgHex = if (isDark) "#101929" else "#EAF2FA"
+    val primaryTmpl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    val fallbackTmpl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+    return """
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; min-height: 258px; overflow: hidden; background: $bgHex; touch-action: none; user-select: none; }
+  #viewport { position: relative; width: 100%; height: 100%; min-height: 258px; overflow: hidden; }
+  #world { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .tile { position: absolute; width: 256px; height: 256px; pointer-events: none; transition: opacity .18s ease-out; ${if (isDark) "filter: invert(92%) hue-rotate(180deg) brightness(94%) contrast(94%);" else "filter: saturate(0.88) brightness(1.02);"} }
+  .grid-fallback { position: absolute; inset: 0; background-image: linear-gradient(to right, rgba(24,130,245,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(24,130,245,0.06) 1px, transparent 1px); background-size: 40px 40px; }
+  .ring { position: absolute; border-radius: 50%; border: 2px dashed #1882F5; background: rgba(24,130,245,0.13); pointer-events: none; transform: translate(-50%, -50%); box-sizing: border-box; transition: border-color .2s, background-color .2s; }
+  .ring.in { border-color: #0FB87E; background: rgba(15,184,126,0.14); }
+  .office-pin { position: absolute; width: 32px; height: 32px; border-radius: 50%; background: #1882F5; border: 3px solid #fff; box-shadow: 0 3px 10px rgba(24,130,245,0.45); display: flex; align-items: center; justify-content: center; color: #fff; font-family: system-ui, sans-serif; font-weight: 800; font-size: 13px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+  .user-wrap { position: absolute; width: 26px; height: 26px; transform: translate(-50%, -50%); pointer-events: none; z-index: 6; }
+  .user-pulse { position: absolute; inset: -7px; border-radius: 50%; background: rgba(24,130,245,0.28); animation: pulse 1.6s infinite; }
+  .user-pulse.in { background: rgba(15,184,126,0.34); }
+  .user-pulse.out { background: rgba(245,158,11,0.34); }
+  .user-dot { position: absolute; inset: 4px; border-radius: 50%; background: #1882F5; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+  .user-dot.in { background: #0FB87E; }
+  .user-dot.out { background: #F59E0B; }
+  @keyframes pulse { 0% { transform: scale(0.75); opacity: 0.9; } 100% { transform: scale(1.75); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div class="grid-fallback"></div>
+  <div id="tiles"></div>
+  <div id="ring" class="ring"></div>
+  <div id="office" class="office-pin">L</div>
+  <div id="user" class="user-wrap" style="display:none"><div id="userPulse" class="user-pulse"></div><div id="userDot" class="user-dot"></div></div>
+</div>
+<script>
+  const Z = 16;
+  const subs = ['a', 'b', 'c', 'd'];
+  let state = { oLat: -6.1301898, oLon: 106.7514209, radiusM: 150, uLat: null, uLon: null, inRadius: false, focusMode: 'user', trigger: -1 };
+  let centerLat = state.oLat, centerLon = state.oLon;
+  let lastTrigger = -1, initialized = false;
+  let tileCache = new Map();
+
+  function lon2px(lon, z) { return (lon + 180) / 360 * Math.pow(2, z) * 256; }
+  function lat2px(lat, z) {
+    const r = lat * Math.PI / 180;
+    return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z) * 256;
+  }
+  function tileUrl(x, y, z, useFallback) {
+    const n = Math.pow(2, z);
+    const tx = ((x % n) + n) % n;
+    if (useFallback) return '$fallbackTmpl'.replace('{z}', z).replace('{x}', tx).replace('{y}', y);
+    const s = subs[Math.abs(x + y) % subs.length];
+    return '$primaryTmpl'.replace('{s}', s).replace('{z}', z).replace('{x}', tx).replace('{y}', y);
+  }
+
+  function render() {
+    const vp = document.getElementById('viewport');
+    const w = vp.clientWidth || 360, h = vp.clientHeight || 258;
+    const cx = lon2px(centerLon, Z), cy = lat2px(centerLat, Z);
+    const leftPx = cx - w / 2, topPx = cy - h / 2;
+
+    const minTx = Math.floor(leftPx / 256), maxTx = Math.floor((leftPx + w) / 256);
+    const minTy = Math.floor(topPx / 256), maxTy = Math.floor((topPx + h) / 256);
+    const tilesEl = document.getElementById('tiles');
+    const needed = new Set();
+
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      for (let ty = minTy; ty <= maxTy; ty++) {
+        const key = Z + '/' + tx + '/' + ty;
+        needed.add(key);
+        let img = tileCache.get(key);
+        if (!img) {
+          img = document.createElement('img');
+          img.className = 'tile';
+          img.style.opacity = '0';
+          img.dataset.fallback = '0';
+          img.onload = () => { img.style.opacity = '1'; };
+          img.onerror = () => {
+            if (img.dataset.fallback === '0') {
+              img.dataset.fallback = '1';
+              img.src = tileUrl(tx, ty, Z, true);
+            }
+          };
+          img.src = tileUrl(tx, ty, Z, false);
+          tileCache.set(key, img);
+          tilesEl.appendChild(img);
+        }
+        img.style.left = Math.round(tx * 256 - leftPx) + 'px';
+        img.style.top = Math.round(ty * 256 - topPx) + 'px';
+      }
+    }
+    for (const [k, el] of tileCache.entries()) {
+      if (!needed.has(k)) { el.remove(); tileCache.delete(k); }
+    }
+
+    const ox = lon2px(state.oLon, Z) - leftPx, oy = lat2px(state.oLat, Z) - topPx;
+    const officeEl = document.getElementById('office');
+    officeEl.style.left = ox + 'px'; officeEl.style.top = oy + 'px';
+
+    const mpp = 156543.03392 * Math.cos(state.oLat * Math.PI / 180) / Math.pow(2, Z);
+    const rPx = Math.max(18, state.radiusM / mpp);
+    const ringEl = document.getElementById('ring');
+    ringEl.style.left = ox + 'px'; ringEl.style.top = oy + 'px';
+    ringEl.style.width = (rPx * 2) + 'px'; ringEl.style.height = (rPx * 2) + 'px';
+    ringEl.className = state.inRadius ? 'ring in' : 'ring';
+
+    const userEl = document.getElementById('user');
+    if (state.uLat !== null && state.uLon !== null) {
+      userEl.style.display = 'block';
+      userEl.style.left = (lon2px(state.uLon, Z) - leftPx) + 'px';
+      userEl.style.top = (lat2px(state.uLat, Z) - topPx) + 'px';
+      const cls = state.inRadius ? 'in' : 'out';
+      document.getElementById('userPulse').className = 'user-pulse ' + cls;
+      document.getElementById('userDot').className = 'user-dot ' + cls;
+    } else {
+      userEl.style.display = 'none';
+    }
+  }
+
+  // Smooth touch drag panning
+  let dragStart = null;
+  document.getElementById('viewport').addEventListener('pointerdown', (e) => {
+    dragStart = { x: e.clientX, y: e.clientY, cLat: centerLat, cLon: centerLon };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragStart) return;
+    const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+    const baseX = lon2px(dragStart.cLon, Z) - dx;
+    const baseY = lat2px(dragStart.cLat, Z) - dy;
+    centerLon = baseX / (Math.pow(2, Z) * 256) * 360 - 180;
+    const n = Math.PI - 2 * Math.PI * baseY / (Math.pow(2, Z) * 256);
+    centerLat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    render();
+  });
+  window.addEventListener('pointerup', () => { dragStart = null; });
+
+  window.updateMapState = function(oLat, oLon, radiusM, uLat, uLon, inRadius, focusMode, trigger) {
+    state = { oLat, oLon, radiusM, uLat, uLon, inRadius, focusMode, trigger };
+    if (!initialized || trigger !== lastTrigger || focusMode === 'user') {
+      lastTrigger = trigger;
+      initialized = true;
+      if (focusMode === 'user' && uLat !== null && uLon !== null) {
+        centerLat = uLat; centerLon = uLon;
+      } else {
+        centerLat = oLat; centerLon = oLon;
+      }
+    }
+    render();
+  };
+  window.addEventListener('resize', render);
+  render();
+</script>
+</body>
+</html>
+""".trimIndent()
 }
 
 @Composable
@@ -752,15 +1010,41 @@ private fun FaceVerificationBannerCard(
 }
 
 @Composable
-private fun TodayPunchRow(title: String, punch: AttendancePunch?, activeColor: Color) {
+private fun ConnectedTimelineRow(
+    title: String,
+    punch: AttendancePunch?,
+    accent: Color,
+    showBottomLine: Boolean
+) {
     val c = DS.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Vertical timeline dot + rail matching iOS AttendanceView
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(18.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier = Modifier
+                    .size(11.dp)
+                    .clip(CircleShape)
+                    .background(if (punch != null) accent else c.surfaceMuted)
+                    .border(2.5.dp, if (punch != null) accent.copy(alpha = 0.28f) else c.border, CircleShape)
+            )
+            if (showBottomLine) {
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    modifier = Modifier
+                        .width(1.5.dp)
+                        .height(48.dp)
+                        .background(c.border)
+                )
+            }
+        }
+
         if (punch != null) {
-            FaceThumbnail(urlString = punch.photoUrl, size = 48.dp, cornerRadius = 12.dp)
+            FaceThumbnail(urlString = punch.photoUrl, size = 50.dp, cornerRadius = 12.dp)
         } else {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(50.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(c.surfaceMuted),
                 contentAlignment = Alignment.Center
@@ -768,17 +1052,23 @@ private fun TodayPunchRow(title: String, punch: AttendancePunch?, activeColor: C
                 Icon(Icons.Rounded.Schedule, contentDescription = null, tint = c.inkTertiary)
             }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(bottom = if (showBottomLine) 16.dp else 2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
                 Spacer(Modifier.weight(1f))
                 if (punch != null) VerificationBadge(punch.verif)
             }
             if (punch != null) {
-                Text("${FormatHelper.shortTime(punch.jam)} WIB", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = activeColor)
+                Text("${punch.jam} WIB", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = accent)
                 Text(punch.lokasiAbsen, fontSize = 12.sp, color = c.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else {
-                Text("Belum melakukan presensi", fontSize = 12.5.sp, color = c.inkTertiary)
+                Text("Belum melakukan presensi", fontSize = 13.sp, color = c.inkTertiary)
             }
         }
     }

@@ -20,9 +20,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +70,7 @@ import com.gravittitech.absensiloewix.ui.theme.StatusPill
 import com.gravittitech.absensiloewix.ui.theme.StepperBarCard
 import com.gravittitech.absensiloewix.ui.theme.VerificationBadge
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private data class DailyPenaltyRecord(
@@ -90,6 +97,7 @@ private data class MonthlyFineSummary(
     val lateFineRupiah: Double,
     val missingFineRupiah: Double,
     val totalAttendanceFineRupiah: Double,
+    val dayRecords: Map<String, DailyPenaltyRecord>,
     val penaltyDays: List<DailyPenaltyRecord>
 ) {
     val totalMissingCount: Int get() = missingInCount + missingOutCount
@@ -124,6 +132,7 @@ private data class MonthlyFineSummary(
             var lateDays = 0
             var missIn = 0
             var missOut = 0
+            val map = mutableMapOf<String, DailyPenaltyRecord>()
             val penalized = mutableListOf<DailyPenaltyRecord>()
 
             for (item in history.items) {
@@ -144,7 +153,10 @@ private data class MonthlyFineSummary(
                 }
                 val shiftBadge = "${FormatHelper.shiftDisplayName(effShift)} · $expected"
 
-                if (isBypass) continue
+                if (isBypass) {
+                    map[item.tanggal] = DailyPenaltyRecord(item, shiftBadge, expected, 0, false, false)
+                    continue
+                }
 
                 val isPastDate = item.tanggal < todayYmd
                 val masukSec = FormatHelper.parseWibSeconds(item.masuk?.jam)
@@ -181,6 +193,7 @@ private data class MonthlyFineSummary(
                 if (errPulang) missOut += 1
 
                 val rec = DailyPenaltyRecord(item, shiftBadge, expected, lateMin, errMasuk, errPulang)
+                map[item.tanggal] = rec
                 if (rec.hasPenalty) penalized.add(rec)
             }
 
@@ -203,6 +216,7 @@ private data class MonthlyFineSummary(
                 lateFineRupiah = lateFine,
                 missingFineRupiah = missingFine,
                 totalAttendanceFineRupiah = lateFine + missingFine,
+                dayRecords = map,
                 penaltyDays = penalized
             )
         }
@@ -220,7 +234,7 @@ fun HistoryScreen(authStore: AuthStore) {
     val now = remember { LocalDate.now(FormatHelper.wibZone) }
     var selectedMonth by remember { mutableIntStateOf(now.monthValue) }
     var selectedYear by remember { mutableIntStateOf(now.year) }
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Harian, 1 = Denda
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Presensi, 1 = History Denda
     var history by remember { mutableStateOf<MonthlyHistoryData?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -262,221 +276,423 @@ fun HistoryScreen(authStore: AuthStore) {
             .fillMaxSize()
             .background(c.canvas)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
-        ) {
-            Text("Riwayat", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
-
-            StepperBarCard(
-                title = "${FormatHelper.monthName(selectedMonth)} $selectedYear",
-                onPrevious = { stepMonth(-1) },
-                onNext = { stepMonth(1) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Soft sky-wash gradient top atmosphere matching iOS HistoryView
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(230.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            if (c.isDark) listOf(Color(0xFF111E36), Color(0xFF0E1626), c.canvas)
+                            else listOf(Color(0xFFE6F3FF), Color(0xFFF4F9FF), c.canvas)
+                        )
+                    )
             )
 
-            // Segmented Tab (Riwayat Harian | History Denda)
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = c.surfaceMuted,
-                border = BorderStroke(0.8.dp, c.border)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .padding(horizontal = 18.dp)
+                    .padding(top = 8.dp, bottom = 124.dp),
+                verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
-                    listOf("Riwayat Harian", "History Denda").forEachIndexed { idx, label ->
-                        val active = selectedTab == idx
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(11.dp))
-                                .clickable { selectedTab = idx },
-                            shape = RoundedCornerShape(11.dp),
-                            color = if (active) c.surface else Color.Transparent,
-                            shadowElevation = if (active) 2.dp else 0.dp
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center
+                Text("Riwayat", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
+
+                StepperBarCard(
+                    title = "${FormatHelper.monthName(selectedMonth)} $selectedYear",
+                    subtitle = if (selectedTab == 0) "Rekap Kehadiran Bulanan" else "Rincian Denda & Keterlambatan",
+                    onPrevious = { stepMonth(-1) },
+                    onNext = { stepMonth(1) }
+                )
+
+                // Flagship Capsule Sliding Switcher matching iOS segmentSwitcher
+                val penaltyCount = fineSummary?.penaltyDays?.size ?: 0
+                Surface(
+                    shape = CircleShape,
+                    color = if (c.isDark) c.surfaceMuted else Color(0xFFEAF2FC),
+                    border = BorderStroke(0.75.dp, c.border.copy(alpha = 0.75f))
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Presensi", "History Denda").forEachIndexed { idx, label ->
+                            val active = selectedTab == idx
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable { selectedTab = idx },
+                                shape = CircleShape,
+                                color = if (active) c.surface else Color.Transparent,
+                                border = if (active) BorderStroke(0.7.dp, c.border.copy(alpha = 0.9f)) else null,
+                                shadowElevation = if (active) 3.dp else 0.dp
                             ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) c.ink else c.inkSecondary
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (idx == 0) Icons.Rounded.CalendarMonth else Icons.Rounded.Warning,
+                                        contentDescription = null,
+                                        tint = if (active) {
+                                            if (idx == 1 && penaltyCount > 0) c.danger else c.cerulean
+                                        } else c.inkSecondary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = label,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (active) c.ink else c.inkSecondary
+                                    )
+                                    if (idx == 1 && history != null) {
+                                        Spacer(Modifier.width(5.dp))
+                                        if (penaltyCount > 0) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if ((fineSummary?.totalAttendanceFineRupiah ?: 0.0) > 0) c.danger else c.warning
+                                            ) {
+                                                Text(
+                                                    text = "$penaltyCount",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                                )
+                                            }
+                                        } else {
+                                            Icon(Icons.Rounded.CheckCircle, null, tint = c.emerald, modifier = Modifier.size(14.dp))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (errorMessage != null) {
-                InlineNotice(text = errorMessage!!, tone = NoticeTone.ERROR)
-            }
+                if (errorMessage != null) {
+                    InlineNotice(text = errorMessage!!, tone = NoticeTone.ERROR)
+                }
 
-            val data = history
-            if (data != null && fineSummary != null) {
-                if (selectedTab == 0) {
-                    // Summary Metrics
-                    LoewixCard(padding = 16.dp) {
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            StatColumn("${data.totalHadir}", "Hadir", c.emerald, Modifier.weight(1f))
-                            StatColumn("${data.totalTerlambat}", "Terlambat", c.warning, Modifier.weight(1f))
-                            StatColumn(data.totalJamKerja, "Jam Kerja", c.cerulean, Modifier.weight(1f))
-                        }
-                    }
+                val data = history
+                if (data != null && fineSummary != null) {
+                    if (selectedTab == 0) {
+                        val lateCount = fineSummary.lateDayCount
+                        val onTime = (data.totalHadir - lateCount).coerceAtLeast(0)
+                        val onTimeRatio = if (data.totalHadir > 0) onTime.toDouble() / data.totalHadir.toDouble() else 0.0
 
-                    if (data.items.isEmpty()) {
-                        EmptyStateView(
-                            icon = Icons.Rounded.CalendarToday,
-                            title = "Belum Ada Catatan",
-                            message = "Belum ada presensi tercatat pada periode ${data.periodeLabel}."
-                        )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                            data.items.forEach { item ->
-                                DailyHistoryCard(item)
-                            }
-                        }
-                    }
-                } else {
-                    // History Denda Tab
-                    LoewixCard(padding = 16.dp) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("TOTAL DENDA KEHADIRAN", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = c.inkTertiary)
-                                    Text(
-                                        text = FormatHelper.rupiah(fineSummary.totalAttendanceFineRupiah),
-                                        fontSize = 26.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (fineSummary.totalAttendanceFineRupiah > 0) c.danger else c.emerald
-                                    )
+                        // Monthly Summary Card with Discipline Bar + Quick Jump Strip
+                        LoewixCard(padding = 15.dp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    SummaryMetricCol("${data.totalHadir}", "hari", "Hadir", c.emerald, Modifier.weight(1f))
+                                    Box(Modifier.width(0.8.dp).height(34.dp).background(c.border))
+                                    SummaryMetricCol("$lateCount", "kali", "Terlambat", if (lateCount > 0) c.warning else c.inkTertiary, Modifier.weight(1f))
+                                    Box(Modifier.width(0.8.dp).height(34.dp).background(c.border))
+                                    SummaryMetricCol(data.totalJamKerja, "", "Jam Kerja", c.cerulean, Modifier.weight(1f))
                                 }
-                                StatusPill(
-                                    text = if (fineSummary.totalAttendanceFineRupiah == 0.0) "Bersih" else "${fineSummary.penaltyDays.size} hari",
-                                    textColor = if (fineSummary.totalAttendanceFineRupiah == 0.0) c.emerald else c.danger,
-                                    backgroundColor = if (fineSummary.totalAttendanceFineRupiah == 0.0) c.emeraldTint else c.dangerTint
-                                )
-                            }
 
-                            HorizontalDivider(color = c.border)
-
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Telat (${fineSummary.totalLateMinutes} mnt)", fontSize = 11.5.sp, color = c.inkSecondary)
-                                    Text(FormatHelper.rupiah(fineSummary.lateFineRupiah), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Tidak Absen (${fineSummary.totalMissingCount}x)", fontSize = 11.5.sp, color = c.inkSecondary)
-                                    Text(FormatHelper.rupiah(fineSummary.missingFineRupiah), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                                }
-                            }
-
-                            val quotaRatio = (fineSummary.totalLateMinutes.toFloat() / fineSummary.freeQuotaMinutes.toFloat()).coerceIn(0f, 1f)
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(CircleShape)
-                                        .background(c.surfaceMuted)
-                                ) {
-                                    if (quotaRatio > 0f) {
+                                if (data.totalHadir > 0) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Box(
                                             modifier = Modifier
-                                                .fillMaxWidth(quotaRatio)
-                                                .height(8.dp)
+                                                .fillMaxWidth()
+                                                .height(6.5.dp)
                                                 .clip(CircleShape)
-                                                .background(if (fineSummary.totalLateMinutes <= fineSummary.freeQuotaMinutes) c.emerald else c.warning)
-                                        )
+                                                .background(c.warningTint)
+                                        ) {
+                                            if (onTimeRatio > 0) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(onTimeRatio.toFloat().coerceIn(0f, 1f))
+                                                        .height(6.5.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Brush.horizontalGradient(listOf(Color(0xFF26E2A3), c.emerald)))
+                                                )
+                                            }
+                                        }
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Tepat waktu: $onTime hari", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = c.emerald)
+                                            Text("${(onTimeRatio * 100).roundToInt()}% disiplin", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = c.inkSecondary)
+                                        }
                                     }
                                 }
-                                Text(fineSummary.activeTierLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.inkSecondary)
+
+                                val hasFine = fineSummary.totalAttendanceFineRupiah > 0
+                                val hasNotice = fineSummary.penaltyDays.isNotEmpty()
+                                val stripColor = if (hasFine) c.danger else if (hasNotice) c.warning else c.emerald
+                                val stripBg = if (hasFine) c.dangerTint else if (hasNotice) c.warningTint else c.emeraldTint
+
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .clickable { selectedTab = 1 },
+                                    shape = RoundedCornerShape(13.dp),
+                                    color = stripBg,
+                                    border = BorderStroke(0.8.dp, stripColor.copy(alpha = 0.22f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(30.dp).clip(CircleShape).background(c.surface.copy(alpha = 0.85f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = if (hasFine) Icons.Rounded.Warning else if (hasNotice) Icons.Rounded.Schedule else Icons.Rounded.VerifiedUser,
+                                                contentDescription = null,
+                                                tint = stripColor,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (hasFine) "Est. Denda ${FormatHelper.rupiah(fineSummary.totalAttendanceFineRupiah)}"
+                                                else if (hasNotice) "Total Telat ${fineSummary.totalLateMinutes} mnt · Bebas Denda"
+                                                else "Tidak Ada Denda Bulan Ini",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = c.ink
+                                            )
+                                            Text(
+                                                text = if (hasNotice) "${fineSummary.penaltyDays.size} tanggal tercatat · Ketuk untuk lihat rincian"
+                                                else "Ketuk untuk cek kuota gratis & skema denda",
+                                                fontSize = 11.sp,
+                                                color = c.inkSecondary
+                                            )
+                                        }
+                                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = stripColor, modifier = Modifier.size(17.dp))
+                                    }
+                                }
                             }
                         }
-                    }
 
-                    LoewixSectionHeader(
-                        title = "Rincian Pelanggaran Harian",
-                        dotColor = c.danger,
-                        trailingText = "${fineSummary.penaltyDays.size} catatan"
-                    )
-
-                    if (fineSummary.penaltyDays.isEmpty()) {
-                        EmptyStateView(
-                            icon = Icons.Rounded.CheckCircle,
-                            title = "Bebas Denda",
-                            message = "Tidak ada keterlambatan atau absen kosong di periode ini.",
-                            tint = c.emerald
-                        )
+                        if (data.items.isEmpty()) {
+                            EmptyStateView(
+                                icon = Icons.Rounded.CalendarToday,
+                                title = "Belum Ada Catatan",
+                                message = "Belum ada presensi tercatat pada periode ${data.periodeLabel}."
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                data.items.forEach { item ->
+                                    DailyHistoryCard(
+                                        item = item,
+                                        selectedMonth = selectedMonth,
+                                        penalty = fineSummary.dayRecords[item.tanggal]
+                                    )
+                                }
+                            }
+                        }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            fineSummary.penaltyDays.forEach { rec ->
-                                LoewixCard(padding = 14.dp) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text("${rec.item.hari}, ${rec.item.tanggalId}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                                                Text(rec.shiftLabel, fontSize = 11.5.sp, color = c.inkSecondary)
-                                            }
-                                            if (rec.missingFineRupiah > 0) {
-                                                StatusPill(FormatHelper.rupiah(rec.missingFineRupiah), c.danger, c.dangerTint)
-                                            } else if (rec.lateMinutes > 0) {
-                                                StatusPill("+${rec.lateMinutes} mnt", c.warning, c.warningTint)
-                                            }
-                                        }
-                                        if (rec.isMissingIn) {
-                                            Text("· Tidak absen masuk (denda Rp 25.000)", fontSize = 12.5.sp, color = c.danger)
-                                        }
-                                        if (rec.isMissingOut) {
-                                            Text("· Tidak absen pulang (denda Rp 25.000)", fontSize = 12.5.sp, color = c.danger)
-                                        }
-                                        if (rec.lateMinutes > 0) {
-                                            Text(
-                                                "· Masuk pukul ${FormatHelper.shortTime(rec.item.masuk?.jam)} WIB (telat ${rec.lateMinutes} menit)",
-                                                fontSize = 12.5.sp,
-                                                color = c.warning
+                        // History Denda Tab
+                        LoewixCard(padding = 16.dp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("TOTAL DENDA KEHADIRAN", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = c.inkTertiary)
+                                        Text(
+                                            text = FormatHelper.rupiah(fineSummary.totalAttendanceFineRupiah),
+                                            fontSize = 26.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (fineSummary.totalAttendanceFineRupiah > 0) c.danger else c.emerald
+                                        )
+                                    }
+                                    StatusPill(
+                                        text = if (fineSummary.totalAttendanceFineRupiah == 0.0) "Bersih" else "${fineSummary.penaltyDays.size} hari",
+                                        textColor = if (fineSummary.totalAttendanceFineRupiah == 0.0) c.emerald else c.danger,
+                                        backgroundColor = if (fineSummary.totalAttendanceFineRupiah == 0.0) c.emeraldTint else c.dangerTint
+                                    )
+                                }
+
+                                HorizontalDivider(color = c.border)
+
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Telat (${fineSummary.totalLateMinutes} mnt)", fontSize = 11.5.sp, color = c.inkSecondary)
+                                        Text(FormatHelper.rupiah(fineSummary.lateFineRupiah), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Tidak Absen (${fineSummary.totalMissingCount}x)", fontSize = 11.5.sp, color = c.inkSecondary)
+                                        Text(FormatHelper.rupiah(fineSummary.missingFineRupiah), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                    }
+                                }
+
+                                val quotaRatio = (fineSummary.totalLateMinutes.toFloat() / fineSummary.freeQuotaMinutes.toFloat()).coerceIn(0f, 1f)
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp)
+                                            .clip(CircleShape)
+                                            .background(c.surfaceMuted)
+                                    ) {
+                                        if (quotaRatio > 0f) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(quotaRatio)
+                                                    .height(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (fineSummary.totalLateMinutes <= fineSummary.freeQuotaMinutes) c.emerald else c.warning)
                                             )
                                         }
                                     }
+                                    Text(fineSummary.activeTierLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.inkSecondary)
+                                }
+                            }
+                        }
+
+                        LoewixSectionHeader(
+                            title = "Rincian Pelanggaran Harian",
+                            dotColor = c.danger,
+                            trailingText = "${fineSummary.penaltyDays.size} catatan"
+                        )
+
+                        if (fineSummary.penaltyDays.isEmpty()) {
+                            EmptyStateView(
+                                icon = Icons.Rounded.CheckCircle,
+                                title = "Bebas Denda",
+                                message = "Tidak ada keterlambatan atau absen kosong di periode ini.",
+                                tint = c.emerald
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                fineSummary.penaltyDays.forEach { rec ->
+                                    LoewixCard(padding = 14.dp) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text("${rec.item.hari}, ${rec.item.tanggalId}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                                    Text(rec.shiftLabel, fontSize = 11.5.sp, color = c.inkSecondary)
+                                                }
+                                                if (rec.missingFineRupiah > 0) {
+                                                    StatusPill(FormatHelper.rupiah(rec.missingFineRupiah), c.danger, c.dangerTint)
+                                                } else if (rec.lateMinutes > 0) {
+                                                    StatusPill("+${rec.lateMinutes} mnt", c.warning, c.warningTint)
+                                                }
+                                            }
+                                            if (rec.isMissingIn) {
+                                                Text("· Tidak absen masuk (denda Rp 25.000)", fontSize = 12.5.sp, color = c.danger)
+                                            }
+                                            if (rec.isMissingOut) {
+                                                Text("· Tidak absen pulang (denda Rp 25.000)", fontSize = 12.5.sp, color = c.danger)
+                                            }
+                                            if (rec.lateMinutes > 0) {
+                                                Text(
+                                                    "· Masuk pukul ${FormatHelper.shortTime(rec.item.masuk?.jam)} WIB (telat ${rec.lateMinutes} menit)",
+                                                    fontSize = 12.5.sp,
+                                                    color = c.warning
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(14.dp))
         }
     }
 }
 
 @Composable
-private fun StatColumn(value: String, label: String, color: Color, modifier: Modifier = Modifier) {
+private fun SummaryMetricCol(value: String, unit: String, label: String, accent: Color, modifier: Modifier = Modifier) {
     val c = DS.colors
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = color)
-        Text(label, fontSize = 12.sp, color = c.inkSecondary)
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(value, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = accent)
+            if (unit.isNotEmpty()) {
+                Text(unit, fontSize = 11.sp, color = c.inkTertiary, modifier = Modifier.padding(bottom = 2.dp))
+            }
+        }
+        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = c.inkSecondary)
     }
 }
 
 @Composable
-private fun DailyHistoryCard(item: DailyHistoryItem) {
+private fun DailyHistoryCard(item: DailyHistoryItem, selectedMonth: Int, penalty: DailyPenaltyRecord?) {
     val c = DS.colors
+    val dayNum = item.tanggal.takeLast(2)
+    val monthShort = FormatHelper.shortMonthName(selectedMonth).uppercase()
+    val hasDuration = item.durasiKerja != "-" && item.durasiKerja.isNotEmpty()
+    val hasMissing = penalty?.isMissingIn == true || penalty?.isMissingOut == true
+    val isLate = (penalty?.lateMinutes ?: 0) > 0
+
+    val badgeFg = when {
+        hasMissing -> c.danger
+        isLate -> c.warning
+        else -> c.cerulean
+    }
+    val badgeBg = when {
+        hasMissing -> c.dangerTint
+        isLate -> c.warningTint
+        else -> c.ceruleanTint
+    }
+
     LoewixCard(padding = 14.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(item.hari, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Iconic iOS-style "10 DES" square date badge
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = badgeBg
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(dayNum, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = badgeFg)
+                        Text(monthShort, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, color = badgeFg.copy(alpha = 0.85f))
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.hari, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
                     Text(item.tanggalId, fontSize = 12.sp, color = c.inkSecondary)
                 }
-                if (item.durasiKerja.isNotEmpty() && item.durasiKerja != "-") {
-                    StatusPill(item.durasiKerja, c.emerald, c.emeraldTint)
+
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (hasDuration) {
+                        Surface(shape = CircleShape, color = c.emeraldTint) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.HourglassBottom, contentDescription = null, tint = c.emerald, modifier = Modifier.size(11.dp))
+                                Text(item.durasiKerja, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = c.emerald)
+                            }
+                        }
+                    }
+                    if (penalty != null && penalty.hasPenalty) {
+                        val penText = when {
+                            penalty.isMissingIn && penalty.isMissingOut -> "Lupa Masuk & Pulang"
+                            penalty.isMissingIn -> "Lupa Masuk"
+                            penalty.isMissingOut && penalty.lateMinutes > 0 -> "Telat ${penalty.lateMinutes}m · Lupa Pulang"
+                            penalty.isMissingOut -> "Lupa Pulang"
+                            else -> "Telat ${penalty.lateMinutes}m"
+                        }
+                        Surface(shape = CircleShape, color = if (hasMissing) c.dangerTint else c.warningTint) {
+                            Text(
+                                text = penText,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasMissing) c.danger else c.warning,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                 }
             }
+
             HorizontalDivider(color = c.border)
             HistoryPunchLine("Masuk", item.masuk, c.cerulean)
             HistoryPunchLine("Pulang", item.pulang, c.emerald)
@@ -487,19 +703,19 @@ private fun DailyHistoryCard(item: DailyHistoryItem) {
 @Composable
 private fun HistoryPunchLine(label: String, punch: AttendancePunch?, accentColor: Color) {
     val c = DS.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        FaceThumbnail(urlString = punch?.photoUrl, size = 40.dp, cornerRadius = 10.dp)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FaceThumbnail(urlString = punch?.photoUrl, size = 46.dp, cornerRadius = 11.dp)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary)
                 if (punch != null) {
-                    Text("· ${FormatHelper.shortTime(punch.jam)} WIB", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                    Text("· ${FormatHelper.shortTime(punch.jam)} WIB", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = accentColor)
                 }
             }
             Text(
                 text = punch?.lokasiAbsen ?: "Belum tercatat",
-                fontSize = 11.5.sp,
-                color = c.inkTertiary,
+                fontSize = 12.sp,
+                color = if (punch != null) c.inkSecondary else c.inkTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

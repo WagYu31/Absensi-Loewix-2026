@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -139,16 +140,33 @@ fun ProfileScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(c.canvas)
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text("Profil", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            c.cerulean.copy(alpha = if (c.isDark) 0.14f else 0.08f),
+                            c.canvas.copy(alpha = 0f)
+                        )
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Text("Profil", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
 
         if (noticeText != null) {
             InlineNotice(text = noticeText!!, tone = noticeTone)
@@ -406,6 +424,7 @@ fun ProfileScreen(
             LoewixWordmark(height = 18.dp)
             Text("Absensi Loewix · Gravitti Technology", fontSize = 11.5.sp, color = c.inkTertiary)
         }
+    }
     }
 
     if (showFaceEnroll) {

@@ -10,9 +10,19 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -20,10 +30,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,9 +40,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -231,43 +243,8 @@ private fun MainAppScaffold(
             ServiceRoute.ANNOUNCEMENTS -> AnnouncementsScreen(authStore) { activeServiceRoute = null }
         }
     } else {
-        Scaffold(
-            containerColor = c.canvas,
-            bottomBar = {
-                NavigationBar(
-                    containerColor = c.surface,
-                    contentColor = c.cerulean
-                ) {
-                    MainTab.entries.forEach { tab ->
-                        val active = selectedTab == tab
-                        NavigationBarItem(
-                            selected = active,
-                            onClick = { selectedTab = tab },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = {
-                                Text(
-                                    text = tab.label,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = c.cerulean,
-                                selectedTextColor = c.cerulean,
-                                indicatorColor = c.ceruleanTint,
-                                unselectedIconColor = c.inkTertiary,
-                                unselectedTextColor = c.inkTertiary
-                            )
-                        )
-                    }
-                }
-            }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = innerPadding.calculateBottomPadding())
-            ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 when (selectedTab) {
                     MainTab.DASHBOARD -> DashboardScreen(
                         authStore = authStore,
@@ -284,6 +261,76 @@ private fun MainAppScaffold(
                         onPreviewSplash = onPreviewSplash,
                         onPreviewCheckoutMascot = onPreviewCheckoutMascot
                     )
+                }
+            }
+
+            // Floating Glass Capsule Bottom Bar matching iOS TabBar pill
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = if (c.isDark) 8.dp else 14.dp,
+                        shape = RoundedCornerShape(34.dp),
+                        ambientColor = Color(0xFF0E3A78),
+                        spotColor = Color(0xFF0E3A78)
+                    ),
+                shape = RoundedCornerShape(34.dp),
+                color = c.surface.copy(alpha = if (c.isDark) 0.94f else 0.96f),
+                border = BorderStroke(0.85.dp, if (c.isDark) c.border else Color.White)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MainTab.entries.forEach { tab ->
+                        val active = selectedTab == tab
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(26.dp))
+                                .then(
+                                    if (active) Modifier.padding(0.dp)
+                                    else Modifier
+                                )
+                                .let { base ->
+                                    if (active) base else base
+                                }
+                                .clickable { selectedTab = tab },
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(26.dp),
+                                color = if (active) c.ceruleanTint.copy(alpha = 0.92f) else Color.Transparent,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 7.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label,
+                                        tint = if (active) c.cerulean else c.ink,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                    Text(
+                                        text = tab.label,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) c.cerulean else c.ink,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
