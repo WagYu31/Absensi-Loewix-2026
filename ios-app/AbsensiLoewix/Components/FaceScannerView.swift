@@ -252,8 +252,8 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
         let box = primary.boundingBox
         let cx = box.midX
         let cy = box.midY
-        let centered = (0.25...0.75).contains(cx) && (0.22...0.78).contains(cy)
-        let goodSize = box.width >= 0.22 && box.width <= 0.85
+        let centered = (0.28...0.72).contains(cx) && (0.26...0.72).contains(cy)
+        let goodSize = box.width >= 0.26 && box.width <= 0.78
 
         if !goodSize {
             holdStartTime = nil

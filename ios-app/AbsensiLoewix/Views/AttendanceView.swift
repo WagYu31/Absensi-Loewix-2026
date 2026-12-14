@@ -748,91 +748,141 @@ struct AttendanceView: View {
     // MARK: - Confirm Selfie Sheet
 
     private var confirmSelfieSheet: some View {
-        NavigationStack {
-            VStack(spacing: 18) {
-                if let image = capturedImage {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 310, alignment: .top)
-                        .clipShape(RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: DS.radiusXL, style: .continuous)
-                                .strokeBorder(DS.border, lineWidth: 0.75)
-                        )
-                }
+        let isCheckout = pendingPunchType == "pulang"
+        let toneColor = isCheckout ? DS.emerald : DS.cerulean
+        return NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    if let image = capturedImage {
+                        ZStack(alignment: .bottom) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 214, height: 274, alignment: .center)
+                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                        .strokeBorder(
+                                            capturedLivenessPassed ? DS.emerald.opacity(0.65) : DS.border,
+                                            lineWidth: capturedLivenessPassed ? 2 : 1
+                                        )
+                                )
+                                .shadow(
+                                    color: (capturedLivenessPassed ? DS.emerald : .black).opacity(0.16),
+                                    radius: 16,
+                                    y: 8
+                                )
 
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("Jenis Presensi")
-                            .font(.system(size: 13))
-                            .foregroundStyle(DS.inkSecondary)
-                        Spacer()
-                        Text(pendingPunchType == "pulang" ? "Absen Pulang" : "Absen Masuk")
-                            .font(.system(size: 13.5, weight: .bold))
-                            .foregroundStyle(pendingPunchType == "pulang" ? DS.emerald : DS.cerulean)
-                    }
-                    Divider().overlay(DS.border)
-                    HStack(alignment: .top) {
-                        Text("Lokasi")
-                            .font(.system(size: 13))
-                            .foregroundStyle(DS.inkSecondary)
-                        Spacer(minLength: 16)
-                        Text(locationManager.addressText)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(DS.ink)
-                            .multilineTextAlignment(.trailing)
-                            .lineLimit(2)
-                    }
-                    if let dist = locationManager.distanceToOfficeMeters, let formatted = formattedDistance {
-                        Divider().overlay(DS.border)
-                        HStack {
-                            Text("Status Radius")
-                                .font(.system(size: 13))
-                                .foregroundStyle(DS.inkSecondary)
-                            Spacer()
-                            Text(dist <= radiusMeters ? "Otomatis Terverifikasi (\(formatted))" : "Perlu Verifikasi Admin (\(formatted))")
-                                .font(.system(size: 12.5, weight: .bold))
-                                .foregroundStyle(dist <= radiusMeters ? DS.emerald : DS.warning)
-                        }
-                    }
-                    if capturedLivenessPassed {
-                        Divider().overlay(DS.border)
-                        HStack {
-                            Text("Verifikasi Wajah")
-                                .font(.system(size: 13))
-                                .foregroundStyle(DS.inkSecondary)
-                            Spacer()
-                            HStack(spacing: 4) {
-                                Image(systemName: "checkmark.seal.fill")
-                                    .font(.system(size: 12))
-                                Text("Liveness Terverifikasi")
-                                    .font(.system(size: 12.5, weight: .bold))
+                            if capturedLivenessPassed {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "checkmark.seal.fill")
+                                        .font(.system(size: 11.5, weight: .bold))
+                                    Text("Liveness Terverifikasi")
+                                        .font(.system(size: 11.5, weight: .bold))
+                                }
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(DS.emerald))
+                                .shadow(color: DS.emerald.opacity(0.35), radius: 8, y: 3)
+                                .offset(y: 12)
                             }
-                            .foregroundStyle(DS.emerald)
+                        }
+                        .padding(.top, 6)
+                        .padding(.bottom, capturedLivenessPassed ? 10 : 2)
+                    }
+
+                    VStack(spacing: 0) {
+                        HStack(spacing: 12) {
+                            Image(systemName: isCheckout ? "rectangle.portrait.and.arrow.right.fill" : "camera.viewfinder")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(toneColor)
+                                .frame(width: 34, height: 34)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(toneColor.opacity(0.12)))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Jenis Presensi")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(DS.inkSecondary)
+                                Text(isCheckout ? "Absen Pulang" : "Absen Masuk")
+                                    .font(.system(size: 14.5, weight: .bold))
+                                    .foregroundStyle(toneColor)
+                            }
+                            Spacer()
+                        }
+                        .padding(14)
+
+                        Divider().overlay(DS.border).padding(.leading, 60)
+
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: "mappin.and.ellipse")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(DS.cerulean)
+                                .frame(width: 34, height: 34)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.cerulean.opacity(0.12)))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Lokasi Presensi")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(DS.inkSecondary)
+                                Text(locationManager.addressText)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(DS.ink)
+                                    .lineLimit(2)
+                                if let dist = locationManager.distanceToOfficeMeters, let formatted = formattedDistance {
+                                    let inRadius = dist <= radiusMeters
+                                    Text(inRadius ? "Otomatis Terverifikasi (\(formatted))" : "Perlu Verifikasi Admin (\(formatted))")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(inRadius ? DS.emerald : DS.warning)
+                                }
+                            }
+                            Spacer()
+                        }
+                        .padding(14)
+
+                        if capturedLivenessPassed {
+                            Divider().overlay(DS.border).padding(.leading, 60)
+
+                            HStack(spacing: 12) {
+                                Image(systemName: "faceid")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(DS.emerald)
+                                    .frame(width: 34, height: 34)
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.emerald.opacity(0.12)))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Verifikasi Wajah")
+                                        .font(.system(size: 11.5, weight: .medium))
+                                        .foregroundStyle(DS.inkSecondary)
+                                    Text("Wajah & Liveness Siap Dikirim")
+                                        .font(.system(size: 13.5, weight: .bold))
+                                        .foregroundStyle(DS.emerald)
+                                }
+                                Spacer()
+                            }
+                            .padding(14)
                         }
                     }
-                }
-                .loewixCard(padding: 14)
+                    .loewixCard(padding: 0)
 
-                Spacer()
-
-                Button {
-                    Task { await submitPunch() }
-                } label: {
-                    if isSubmitting {
-                        ProgressView().tint(.white)
-                    } else {
-                        Text("Kirim Presensi")
+                    Button {
+                        Task { await submitPunch() }
+                    } label: {
+                        if isSubmitting {
+                            ProgressView().tint(.white)
+                        } else {
+                            HStack(spacing: 8) {
+                                Image(systemName: "paperplane.fill")
+                                    .font(.system(size: 14, weight: .bold))
+                                Text("Kirim Presensi Sekarang")
+                            }
+                        }
                     }
+                    .buttonStyle(LoewixPrimaryButtonStyle(tone: isCheckout ? .emerald : .cerulean))
+                    .disabled(isSubmitting)
+                    .padding(.top, 4)
                 }
-                .buttonStyle(LoewixPrimaryButtonStyle(tone: pendingPunchType == "pulang" ? .emerald : .cerulean))
-                .disabled(isSubmitting)
+                .padding(DS.pagePadding)
             }
-            .padding(DS.pagePadding)
             .background(DS.canvas.ignoresSafeArea())
-            .navigationTitle("Konfirmasi Selfie")
+            .navigationTitle("Konfirmasi Presensi")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -546,16 +546,40 @@ fun AttendanceScreen(
                 }
 
                 if (bmp != null) {
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Preview Foto",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(250.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .border(1.2.dp, c.cerulean.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                    )
+                    Box(
+                        modifier = Modifier.padding(top = 4.dp, bottom = if (capturedLivenessPassed) 10.dp else 2.dp),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = "Preview Foto",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(width = 204.dp, height = 264.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .border(
+                                    width = if (capturedLivenessPassed) 2.dp else 1.2.dp,
+                                    color = if (capturedLivenessPassed) c.emerald.copy(alpha = 0.7f) else c.border,
+                                    shape = RoundedCornerShape(24.dp)
+                                )
+                        )
+                        if (capturedLivenessPassed) {
+                            Surface(
+                                modifier = Modifier.padding(bottom = 8.dp),
+                                shape = CircleShape,
+                                color = c.emerald
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(Icons.Rounded.VerifiedUser, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                    Text("Liveness Terverifikasi", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 LoewixCard(padding = 14.dp, backgroundColor = c.surfaceMuted) {
