@@ -45,10 +45,13 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -339,17 +342,19 @@ fun AttendanceScreen(
                                     Box(Modifier.size(6.5.dp).clip(CircleShape).background(c.emerald))
                                     Text("WAKTU SERVER WIB", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, color = c.inkSecondary)
                                 }
-                                Text(clockText, fontSize = 35.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                Text(clockText, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = c.ink)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Surface(shape = CircleShape, color = c.ceruleanTint) {
-                                    Text(
-                                        text = statusData?.shift?.name ?: "Memuat",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = c.cerulean,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
+                                if (statusData != null) {
+                                    Surface(shape = CircleShape, color = c.ceruleanTint) {
+                                        Text(
+                                            text = statusData?.shift?.name ?: "",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = c.cerulean,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                                 Text(dateText, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = c.inkSecondary)
                             }
@@ -372,12 +377,14 @@ fun AttendanceScreen(
                 FaceVerificationBannerCard(
                     info = fv,
                     isBusy = isEnrollingFace,
-                    onEnrollClick = { captureMode = CameraCaptureMode.EnrollFace }
+                    onEnrollClick = { captureMode = CameraCaptureMode.EnrollFace },
+                    onRefreshClick = { scope.launch { loadStatus() } }
                 )
             }
 
             // Primary Action Block
             val inRadius = locState.distanceToOfficeMeters?.let { it <= radiusMeters }
+            val faceReady = statusData?.faceVerification?.isApproved == true
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 val lockCheckIn = !hasMasuk && statusData?.shift?.isPastCheckInLock == true
                 val lockCheckOut = hasMasuk && !hasPulang && statusData?.shift?.isBeforeCheckOut == true
@@ -400,9 +407,9 @@ fun AttendanceScreen(
                             }
                         } else {
                             LoewixPrimaryButton(
-                                text = "Absen Masuk (Check-In)",
+                                text = if (faceReady) "Scan Wajah & Absen Masuk" else "Absen Masuk (Check-In)",
                                 onClick = { startPunch("masuk") },
-                                icon = Icons.Rounded.CameraAlt
+                                icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
                             )
                             if (inRadius == false) {
                                 Text(
@@ -423,10 +430,10 @@ fun AttendanceScreen(
                             )
                         } else {
                             LoewixPrimaryButton(
-                                text = "Absen Pulang (Check-Out)",
+                                text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",
                                 onClick = { startPunch("pulang") },
                                 isEmerald = true,
-                                icon = Icons.Rounded.CameraAlt
+                                icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
                             )
                             if (inRadius == false) {
                                 Text(
@@ -440,7 +447,29 @@ fun AttendanceScreen(
                         }
                     }
                     else -> {
-                        InlineNotice(text = "Presensi Masuk dan Pulang hari ini sudah lengkap.", tone = NoticeTone.SUCCESS)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = c.emeraldTint,
+                            border = BorderStroke(0.9.dp, c.emerald.copy(alpha = 0.30f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(36.dp).clip(CircleShape).background(c.emerald),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Absensi Hari Ini Lengkap", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                    Text("Presensi Masuk dan Pulang sudah tercatat dengan baik.", fontSize = 12.sp, color = c.inkSecondary)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -487,6 +516,7 @@ fun AttendanceScreen(
     if (capturedBytes != null) {
         val bytes = capturedBytes!!
         val bmp = remember(bytes) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+        val inRadius = (locState.distanceToOfficeMeters ?: 9999.0) <= radiusMeters
         ModalBottomSheet(
             onDismissRequest = { if (!isSubmitting) capturedBytes = null },
             containerColor = c.surface
@@ -494,17 +524,26 @@ fun AttendanceScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = if (pendingPunchType == "pulang") "Konfirmasi Absen Pulang" else "Konfirmasi Absen Masuk",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = c.ink
-                )
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        text = if (pendingPunchType == "pulang") "Konfirmasi Absen Pulang" else "Konfirmasi Absen Masuk",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.ink
+                    )
+                    TextButton(enabled = !isSubmitting, onClick = {
+                        capturedBytes = null
+                        startPunch(pendingPunchType ?: "masuk")
+                    }) {
+                        Text("Ulang", fontWeight = FontWeight.Bold, color = c.cerulean)
+                    }
+                }
 
                 if (bmp != null) {
                     Image(
@@ -512,28 +551,33 @@ fun AttendanceScreen(
                         contentDescription = "Preview Foto",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(164.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .border(2.dp, c.cerulean.copy(alpha = 0.4f), RoundedCornerShape(22.dp))
+                            .fillMaxWidth()
+                            .height(250.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(1.2.dp, c.cerulean.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
                     )
                 }
 
-                if (capturedLivenessPassed) {
-                    StatusPill("Liveness Wajah Lolos", c.emerald, c.emeraldTint)
-                }
-
                 LoewixCard(padding = 14.dp, backgroundColor = c.surfaceMuted) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(locState.addressText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ConfirmRow("Jenis Presensi", if (pendingPunchType == "pulang") "Absen Pulang" else "Absen Masuk", c.ink)
+                        HorizontalDivider(color = c.border)
+                        ConfirmRow("Lokasi", locState.addressText, c.ink)
+                        HorizontalDivider(color = c.border)
                         val distLabel = FormatHelper.formatDistance(locState.distanceToOfficeMeters)
-                        val inRadius = (locState.distanceToOfficeMeters ?: 9999.0) <= radiusMeters
-                        Text(
-                            text = if (distLabel != null) {
-                                "${if (inRadius) "Di dalam" else "Di luar"} radius kantor · $distLabel"
-                            } else "Mengukur jarak ke kantor...",
-                            fontSize = 12.sp,
-                            color = if (inRadius) c.emerald else c.warning
+                        ConfirmRow(
+                            "Status Radius",
+                            if (inRadius) "Otomatis Terverifikasi (${distLabel ?: "-"})" else "Perlu Verifikasi Admin (${distLabel ?: "-"})",
+                            if (inRadius) c.emerald else c.warning
                         )
+                        if (capturedLivenessPassed || statusData?.faceVerification?.isApproved == true) {
+                            HorizontalDivider(color = c.border)
+                            ConfirmRow(
+                                "Verifikasi Wajah",
+                                if (capturedLivenessPassed) "Liveness Wajah Lolos" else "Terdaftar",
+                                c.emerald
+                            )
+                        }
                     }
                 }
 
@@ -637,6 +681,22 @@ private fun GeofenceStreetMapHeroCard(
                 modifier = Modifier.fillMaxSize()
             )
 
+            // Top & bottom subtle gradient scrims matching iOS MKMapView overlay
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.14f), Color.Transparent)))
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f))))
+            )
+
             // Floating HUD Overlay (matching iOS Apple Maps HUD)
             Column(
                 modifier = Modifier
@@ -655,7 +715,13 @@ private fun GeofenceStreetMapHeroCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor)
+                                    .border(2.dp, statusColor.copy(alpha = 0.30f), CircleShape)
+                            )
                             Text(statusLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.ink)
                             FormatHelper.formatDistance(dist)?.let { dStr ->
                                 Text("· $dStr", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = statusColor)
@@ -791,13 +857,15 @@ private fun buildLeafletMapHtml(isDark: Boolean): String {
   .ring { position: absolute; border-radius: 50%; border: 2px dashed #1882F5; background: rgba(24,130,245,0.13); pointer-events: none; transform: translate(-50%, -50%); box-sizing: border-box; transition: border-color .2s, background-color .2s; }
   .ring.in { border-color: #0FB87E; background: rgba(15,184,126,0.14); }
   .office-pin { position: absolute; width: 32px; height: 32px; border-radius: 50%; background: #1882F5; border: 3px solid #fff; box-shadow: 0 3px 10px rgba(24,130,245,0.45); display: flex; align-items: center; justify-content: center; color: #fff; font-family: system-ui, sans-serif; font-weight: 800; font-size: 13px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
-  .user-wrap { position: absolute; width: 26px; height: 26px; transform: translate(-50%, -50%); pointer-events: none; z-index: 6; }
-  .user-pulse { position: absolute; inset: -7px; border-radius: 50%; background: rgba(24,130,245,0.28); animation: pulse 1.6s infinite; }
+  .user-wrap { position: absolute; width: 32px; height: 32px; transform: translate(-50%, -50%); pointer-events: none; z-index: 6; }
+  .user-tag { position: absolute; left: 50%; top: -18px; transform: translateX(-50%); background: rgba(15,23,42,0.82); color: #fff; font-family: system-ui, sans-serif; font-size: 9px; font-weight: 700; padding: 1.5px 5px; border-radius: 6px; white-space: nowrap; }
+  .user-pulse { position: absolute; inset: -6px; border-radius: 50%; background: rgba(24,130,245,0.28); animation: pulse 1.6s infinite; }
   .user-pulse.in { background: rgba(15,184,126,0.34); }
   .user-pulse.out { background: rgba(245,158,11,0.34); }
-  .user-dot { position: absolute; inset: 4px; border-radius: 50%; background: #1882F5; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+  .user-dot { position: absolute; inset: 3px; border-radius: 50%; background: #1882F5; border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; }
   .user-dot.in { background: #0FB87E; }
   .user-dot.out { background: #F59E0B; }
+  #guideSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
   @keyframes pulse { 0% { transform: scale(0.75); opacity: 0.9; } 100% { transform: scale(1.75); opacity: 0; } }
 </style>
 </head>
@@ -805,9 +873,10 @@ private fun buildLeafletMapHtml(isDark: Boolean): String {
 <div id="viewport">
   <div class="grid-fallback"></div>
   <div id="tiles"></div>
+  <svg id="guideSvg"><line id="guideLine" x1="0" y1="0" x2="0" y2="0" stroke="#1882F5" stroke-width="2.2" stroke-dasharray="5,5" style="display:none"/></svg>
   <div id="ring" class="ring"></div>
   <div id="office" class="office-pin">L</div>
-  <div id="user" class="user-wrap" style="display:none"><div id="userPulse" class="user-pulse"></div><div id="userDot" class="user-dot"></div></div>
+  <div id="user" class="user-wrap" style="display:none"><div class="user-tag">Anda</div><div id="userPulse" class="user-pulse"></div><div id="userDot" class="user-dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="5" r="2.2"/><path d="M13.5 8.5h-3L8 13l1.8 1 1.4-2.3V21h2v-5h1.6v5h2V11.2L15.2 14l1.8-1z"/></svg></div></div>
 </div>
 <script>
   const Z = 16;
@@ -882,15 +951,25 @@ private fun buildLeafletMapHtml(isDark: Boolean): String {
     ringEl.className = state.inRadius ? 'ring in' : 'ring';
 
     const userEl = document.getElementById('user');
+    const guideEl = document.getElementById('guideLine');
     if (state.uLat !== null && state.uLon !== null) {
+      const ux = lon2px(state.uLon, Z) - leftPx, uy = lat2px(state.uLat, Z) - topPx;
       userEl.style.display = 'block';
-      userEl.style.left = (lon2px(state.uLon, Z) - leftPx) + 'px';
-      userEl.style.top = (lat2px(state.uLat, Z) - topPx) + 'px';
+      userEl.style.left = ux + 'px';
+      userEl.style.top = uy + 'px';
       const cls = state.inRadius ? 'in' : 'out';
       document.getElementById('userPulse').className = 'user-pulse ' + cls;
       document.getElementById('userDot').className = 'user-dot ' + cls;
+      if (!state.inRadius) {
+        guideEl.style.display = 'block';
+        guideEl.setAttribute('x1', ux); guideEl.setAttribute('y1', uy);
+        guideEl.setAttribute('x2', ox); guideEl.setAttribute('y2', oy);
+      } else {
+        guideEl.style.display = 'none';
+      }
     } else {
       userEl.style.display = 'none';
+      guideEl.style.display = 'none';
     }
   }
 
@@ -933,10 +1012,20 @@ private fun buildLeafletMapHtml(isDark: Boolean): String {
 }
 
 @Composable
+private fun ConfirmRow(label: String, value: String, valueColor: Color) {
+    val c = DS.colors
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+        Text(label, fontSize = 12.sp, color = c.inkSecondary, modifier = Modifier.width(100.dp))
+        Text(value, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = valueColor, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
 private fun FaceVerificationBannerCard(
     info: FaceVerificationInfo,
     isBusy: Boolean,
-    onEnrollClick: () -> Unit
+    onEnrollClick: () -> Unit,
+    onRefreshClick: () -> Unit
 ) {
     val c = DS.colors
     val statusColor = when {
@@ -945,64 +1034,97 @@ private fun FaceVerificationBannerCard(
         info.isRejected -> c.danger
         else -> c.cerulean
     }
+    val cardTitle = when {
+        info.isApproved -> "Wajah Terverifikasi"
+        info.isPending -> "Menunggu Persetujuan HR"
+        info.isRejected -> "Verifikasi Wajah Ditolak"
+        else -> "Daftarkan Wajah"
+    }
     LoewixCard(padding = 14.dp) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(statusColor.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (info.isApproved) Icons.Rounded.VerifiedUser else Icons.Rounded.Face,
-                    contentDescription = null,
-                    tint = statusColor,
-                    modifier = Modifier.size(21.dp)
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(statusColor.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (info.isApproved) Icons.Rounded.VerifiedUser else Icons.Rounded.Face,
+                        contentDescription = null,
+                        tint = statusColor,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(cardTitle, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                        Surface(shape = CircleShape, color = if (info.isStrict) c.ceruleanTint else c.warningTint) {
+                            Text(
+                                text = if (info.isStrict) "WAJIB" else "UJI COBA",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (info.isStrict) c.cerulean else c.warning,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = info.notice ?: when {
+                            info.isApproved -> "Wajah terkunci & aktif untuk presensi."
+                            info.isPending -> "Pendaftaran wajah sedang ditinjau oleh HR/Admin."
+                            info.isRejected -> info.rejectReason?.takeIf { it.isNotBlank() } ?: "Ditolak — silakan daftar ulang wajah."
+                            else -> "Daftarkan wajah untuk verifikasi presensi."
+                        },
+                        fontSize = 12.sp,
+                        color = c.inkSecondary
+                    )
+                }
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Verifikasi Wajah", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                    Surface(shape = CircleShape, color = if (info.isStrict) c.ceruleanTint else c.warningTint) {
-                        Text(
-                            text = if (info.isStrict) "WAJIB" else "UJI COBA",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (info.isStrict) c.cerulean else c.warning,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+
+            if (info.isPending) {
+                Surface(shape = RoundedCornerShape(12.dp), color = c.warningTint.copy(alpha = 0.55f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FaceThumbnail(urlString = info.photoFront, size = 44.dp, cornerRadius = 10.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Foto Wajah Terkirim", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            Text("Ketuk muat ulang untuk cek status", fontSize = 11.sp, color = c.inkSecondary)
+                        }
+                        IconButton(onClick = onRefreshClick, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Muat ulang", tint = c.warning, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
-                Text(
-                    text = info.notice ?: when {
-                        info.isApproved -> "Wajah terkunci & aktif."
-                        info.isPending -> "Menunggu persetujuan HR/Admin."
-                        info.isRejected -> "Ditolak — daftar ulang wajah."
-                        else -> "Daftarkan wajah untuk verifikasi presensi."
-                    },
-                    fontSize = 12.sp,
-                    color = c.inkSecondary
-                )
             }
+
             if (info.mustEnroll) {
                 Surface(
                     modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
                         .clip(CircleShape)
                         .clickable(enabled = !isBusy) { onEnrollClick() },
                     shape = CircleShape,
-                    color = c.cerulean
+                    color = Color.Transparent
                 ) {
-                    Text(
-                        text = if (isBusy) "..." else "Daftar",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF35A7FF), Color(0xFF1882F5)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (isBusy) "Mengunggah Wajah..." else "Daftarkan Wajah Sekarang",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         }

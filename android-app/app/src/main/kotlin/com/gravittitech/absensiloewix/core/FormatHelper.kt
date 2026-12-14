@@ -70,6 +70,14 @@ object FormatHelper {
     fun formatDateId(date: LocalDate): String =
         "${date.dayOfMonth} ${shortMonthName(date.monthValue)} ${date.year}"
 
+    fun compactIndonesianDate(raw: String): String {
+        var res = raw
+        monthsID.forEachIndexed { idx, full ->
+            res = res.replace(full, shortMonthsID[idx])
+        }
+        return res.ifBlank { "-" }
+    }
+
     fun shiftDisplayName(codeRaw: String): String {
         val code = codeRaw.trim().uppercase()
         return when (code) {

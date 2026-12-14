@@ -93,6 +93,7 @@ import com.gravittitech.absensiloewix.models.AttendancePunch
 import com.gravittitech.absensiloewix.models.AttendanceSummary
 import com.gravittitech.absensiloewix.models.DashboardData
 import com.gravittitech.absensiloewix.models.PayrollEstimate
+import com.gravittitech.absensiloewix.ui.theme.BrightFintechCardSurface
 import com.gravittitech.absensiloewix.ui.theme.DS
 import com.gravittitech.absensiloewix.ui.theme.DualCircleCardMark
 import com.gravittitech.absensiloewix.ui.theme.EMVSmartChip
@@ -104,6 +105,7 @@ import com.gravittitech.absensiloewix.ui.theme.InlineNotice
 import com.gravittitech.absensiloewix.ui.theme.LoewixWordmark
 import com.gravittitech.absensiloewix.ui.theme.NoticeTone
 import com.gravittitech.absensiloewix.ui.theme.ShiftTimelineBar
+import com.gravittitech.absensiloewix.ui.theme.SkeletonBlock
 import com.gravittitech.absensiloewix.ui.theme.VerificationBadge
 import kotlinx.coroutines.launch
 
@@ -399,6 +401,14 @@ fun DashboardScreen(
                             onNavigateService(ServiceRoute.ANNOUNCEMENTS)
                         }
                     }
+                } else if (isLoading) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        SkeletonBlock(Modifier.fillMaxWidth().height(195.dp), 24.dp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            repeat(4) { SkeletonBlock(Modifier.weight(1f).height(76.dp), 20.dp) }
+                        }
+                        SkeletonBlock(Modifier.fillMaxWidth().height(210.dp), 24.dp)
+                    }
                 } else if (!isLoading) {
                     EmptyStateView(
                         icon = Icons.Rounded.WifiOff,
@@ -422,49 +432,13 @@ private fun BrightPayrollCard(
     onOpenSlip: () -> Unit
 ) {
     val c = DS.colors
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = if (c.isDark) 6.dp else 14.dp,
-                shape = RoundedCornerShape(24.dp),
-                ambientColor = Color(0xFF10C990),
-                spotColor = Color(0xFF10C990)
-            ),
-        shape = RoundedCornerShape(24.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.38f))
-    ) {
-        Box(
+    BrightFintechCardSurface(cornerRadius = 24.dp) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF08B281), Color(0xFF16D296), Color(0xFF2CE6AE)),
-                        start = Offset(0f, 1000f),
-                        end = Offset(1000f, 0f)
-                    )
-                )
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            // Subtle studio sheen highlights matching iOS BrightFintechCardSurface
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(Color(0xFFA8FFE6).copy(alpha = 0.45f), Color.Transparent),
-                            center = Offset(900f, 80f),
-                            radius = 650f
-                        )
-                    )
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(11.dp)
-            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FintechBrandGlyph()
                     Spacer(Modifier.width(8.dp))
@@ -626,7 +600,7 @@ private fun BrightPayrollCard(
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("TGL BAYAR", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.78f))
                             Text(
-                                text = compactIndonesianDate(payroll.tanggalBayar),
+                                text = FormatHelper.compactIndonesianDate(payroll.tanggalBayar),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
@@ -644,18 +618,6 @@ private fun BrightPayrollCard(
             }
         }
     }
-}
-
-private fun compactIndonesianDate(raw: String): String {
-    val map = listOf(
-        "Januari" to "Jan", "Februari" to "Feb", "Maret" to "Mar",
-        "April" to "Apr", "Agustus" to "Agu", "September" to "Sep",
-        "Oktober" to "Okt", "November" to "Nov", "Desember" to "Des"
-    )
-    var res = raw
-    for ((full, short) in map) res = res.replace(full, short)
-    return res
-}
 
 @Composable
 private fun PayrollRow(label: String, value: String, valueColor: Color = Color.White) {
@@ -922,8 +884,8 @@ private fun BentoAttendanceSummarySection(summary: AttendanceSummary) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Ringkasan Kehadiran", fontSize = 17.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
             Spacer(Modifier.weight(1f))
-            Surface(shape = CircleShape, color = c.surfaceMuted, border = BorderStroke(0.7.dp, c.border)) {
-                Text(summary.periode, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+            Surface(shape = CircleShape, color = c.surfaceMuted) {
+                Text(summary.periode, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.5.dp))
             }
         }
 
@@ -936,8 +898,9 @@ private fun BentoAttendanceSummarySection(summary: AttendanceSummary) {
             // Left Hero Ring Tile
             Surface(
                 modifier = Modifier
-                    .weight(0.9f)
-                    .fillMaxHeight(),
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .shadow(if (c.isDark) 0.dp else 8.dp, RoundedCornerShape(22.dp), ambientColor = Color(0xFF0E3A78), spotColor = Color(0xFF0E3A78)),
                 shape = RoundedCornerShape(22.dp),
                 color = c.surface,
                 border = BorderStroke(0.8.dp, c.border.copy(alpha = 0.85f))
@@ -955,7 +918,7 @@ private fun BentoAttendanceSummarySection(summary: AttendanceSummary) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(modifier = Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(96.dp), contentAlignment = Alignment.Center) {
                         val track = c.surfaceMuted
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val stroke = 11.dp.toPx()
@@ -973,7 +936,7 @@ private fun BentoAttendanceSummarySection(summary: AttendanceSummary) {
                             )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("$pct%", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            Text("$pct%", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink)
                             Text("Hadir", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary)
                         }
                     }
@@ -985,7 +948,7 @@ private fun BentoAttendanceSummarySection(summary: AttendanceSummary) {
             // Right Bento Column
             Column(
                 modifier = Modifier
-                    .weight(1.1f)
+                    .weight(1f)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1036,12 +999,14 @@ private fun BentoAttendanceSummarySection(summary: AttendanceSummary) {
                         }
                         Column {
                             Text(if (isLate) "Terlambat" else "Kedisiplinan", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary)
-                            Text(
-                                text = if (isLate) "${summary.totalMenitTerlambat} menit" else "Tepat Waktu",
-                                fontSize = if (isLate) 16.sp else 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = lateAccent
-                            )
+                            if (isLate) {
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("${summary.totalMenitTerlambat}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = lateAccent)
+                                    Text("menit", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = lateAccent.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 1.dp))
+                                }
+                            } else {
+                                Text("Tepat Waktu", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = lateAccent)
+                            }
                         }
                     }
                 }
@@ -1153,7 +1118,9 @@ private fun EditorialAnnouncementSection(item: AnnouncementItem, onClick: () -> 
                     }
 
                     if (!item.gambarUrl.isNullOrBlank()) {
-                        FaceThumbnail(urlString = item.gambarUrl, size = 78.dp, cornerRadius = 16.dp)
+                        Box(modifier = Modifier.shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF0E3A78), spotColor = Color(0xFF0E3A78))) {
+                            FaceThumbnail(urlString = item.gambarUrl, size = 78.dp, cornerRadius = 16.dp)
+                        }
                     }
                 }
 

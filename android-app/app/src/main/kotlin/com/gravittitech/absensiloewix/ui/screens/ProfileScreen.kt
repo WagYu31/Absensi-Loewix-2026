@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.LightMode
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.SettingsBrightness
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -140,33 +143,16 @@ fun ProfileScreen(
         }
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(c.canvas)
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            c.cerulean.copy(alpha = if (c.isDark) 0.14f else 0.08f),
-                            c.canvas.copy(alpha = 0f)
-                        )
-                    )
-                )
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Text("Profil", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
+        Text("Profil", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
 
         if (noticeText != null) {
             InlineNotice(text = noticeText!!, tone = noticeTone)
@@ -322,7 +308,18 @@ fun ProfileScreen(
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Verifikasi Wajah Absen", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("Verifikasi Wajah Absen", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                                        Surface(shape = CircleShape, color = if (fv.isStrict) c.ceruleanTint else c.warningTint) {
+                                            Text(
+                                                text = if (fv.isStrict) "WAJIB" else "UJI COBA",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (fv.isStrict) c.cerulean else c.warning,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
                                         text = when {
                                             fv.isApproved -> "Terkunci & Aktif (Reset via Admin)"
@@ -425,7 +422,6 @@ fun ProfileScreen(
             Text("Absensi Loewix · Gravitti Technology", fontSize = 11.5.sp, color = c.inkTertiary)
         }
     }
-    }
 
     if (showFaceEnroll) {
         CameraSelfieOrFaceDialog(
@@ -461,19 +457,17 @@ fun ProfileScreen(
         EditContactBottomSheet(
             employee = employee!!,
             onDismiss = { showEditSheet = false },
-            onSave = { payload ->
-                val tok = token ?: return@EditContactBottomSheet
-                scope.launch {
-                    try {
-                        val res = authStore.api.updateProfile(tok, payload)
-                        authStore.updateEmployee(res.data)
-                        noticeTone = NoticeTone.SUCCESS
-                        noticeText = res.message.ifEmpty { "Profil berhasil diperbarui." }
-                        showEditSheet = false
-                    } catch (err: Throwable) {
-                        noticeTone = NoticeTone.ERROR
-                        noticeText = err.message ?: "Gagal memperbarui profil."
-                    }
+            onSubmit = { payload ->
+                val tok = token ?: return@EditContactBottomSheet "Sesi login tidak valid."
+                try {
+                    val res = authStore.api.updateProfile(tok, payload)
+                    authStore.updateEmployee(res.data)
+                    noticeTone = NoticeTone.SUCCESS
+                    noticeText = res.message.ifEmpty { "Profil berhasil diperbarui." }
+                    showEditSheet = false
+                    null
+                } catch (err: Throwable) {
+                    err.message ?: "Gagal memperbarui profil."
                 }
             }
         )
@@ -500,11 +494,17 @@ private fun AppleWalletEmployeeCard(emp: Employee, isFaceApproved: Boolean) {
     val joinLabel = FormatHelper.formatJoinDate(emp.tanggalMasuk)
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (c.isDark) 0.dp else 12.dp,
+                shape = RoundedCornerShape(22.dp),
+                ambientColor = Color(0xFF0B1B33),
+                spotColor = Color(0xFF0B1B33)
+            ),
         shape = RoundedCornerShape(22.dp),
         color = c.surface,
-        border = BorderStroke(0.8.dp, c.border),
-        shadowElevation = if (c.isDark) 0.dp else 4.dp
+        border = BorderStroke(0.8.dp, c.border)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -661,15 +661,18 @@ private fun InfoLine(label: String, value: String) {
 private fun EditContactBottomSheet(
     employee: Employee,
     onDismiss: () -> Unit,
-    onSave: (UpdateProfilePayload) -> Unit
+    onSubmit: suspend (UpdateProfilePayload) -> String?
 ) {
     val c = DS.colors
+    val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf(employee.email) }
     var hp by remember { mutableStateOf(employee.nomorHandphone) }
     var telp by remember { mutableStateOf(employee.nomorTelepon) }
     var alamat by remember { mutableStateOf(employee.alamat) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surface) {
+    ModalBottomSheet(onDismissRequest = { if (!isSaving) onDismiss() }, containerColor = c.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -677,23 +680,38 @@ private fun EditContactBottomSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Ubah Kontak & Alamat", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
-            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = hp, onValueChange = { hp = it }, label = { Text("Nomor Handphone") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = telp, onValueChange = { telp = it }, label = { Text("Nomor Telepon") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = alamat, onValueChange = { alamat = it }, label = { Text("Alamat Lengkap") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Ubah Kontak & Alamat", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                if (isSaving) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp), color = c.cerulean)
+                }
+            }
+            if (errorMessage != null) {
+                InlineNotice(text = errorMessage!!, tone = NoticeTone.ERROR)
+            }
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, enabled = !isSaving, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = hp, onValueChange = { hp = it }, label = { Text("Nomor Handphone") }, singleLine = true, enabled = !isSaving, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = telp, onValueChange = { telp = it }, label = { Text("Nomor Telepon") }, singleLine = true, enabled = !isSaving, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = alamat, onValueChange = { alamat = it }, label = { Text("Alamat Lengkap") }, minLines = 2, enabled = !isSaving, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
             LoewixPrimaryButton(
-                text = "Simpan Perubahan",
+                text = if (isSaving) "Menyimpan..." else "Simpan Perubahan",
+                enabled = !isSaving,
                 onClick = {
-                    onSave(
-                        UpdateProfilePayload(
-                            email = email.trim(),
-                            nomorHandphone = hp.trim(),
-                            nomorTelepon = telp.trim(),
-                            alamat = alamat.trim()
+                    scope.launch {
+                        isSaving = true
+                        errorMessage = null
+                        val err = onSubmit(
+                            UpdateProfilePayload(
+                                email = email.trim(),
+                                nomorHandphone = hp.trim(),
+                                nomorTelepon = telp.trim(),
+                                alamat = alamat.trim()
+                            )
                         )
-                    )
+                        isSaving = false
+                        if (err != null) errorMessage = err
+                    }
                 }
             )
         }

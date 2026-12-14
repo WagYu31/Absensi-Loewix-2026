@@ -1,8 +1,13 @@
 package com.gravittitech.absensiloewix.ui.theme
 
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -11,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +38,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +51,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -89,11 +98,17 @@ fun LoewixCard(
 ) {
     val c = DS.colors
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (c.isDark) 0.dp else 6.dp,
+                shape = RoundedCornerShape(radius),
+                ambientColor = Color(0xFF1864C8),
+                spotColor = Color(0xFF1864C8)
+            ),
         shape = RoundedCornerShape(radius),
         color = backgroundColor,
-        border = BorderStroke(0.8.dp, c.border),
-        shadowElevation = if (c.isDark) 0.dp else 1.dp
+        border = BorderStroke(0.8.dp, c.border)
     ) {
         Column(modifier = Modifier.padding(padding), content = content)
     }
@@ -318,7 +333,7 @@ fun FaceThumbnail(
             )
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Person, contentDescription = null, tint = c.inkTertiary, modifier = Modifier.size(size * 0.4f))
+                Icon(Icons.Rounded.Schedule, contentDescription = null, tint = c.inkTertiary, modifier = Modifier.size(size * 0.42f))
             }
         }
     }
@@ -547,18 +562,19 @@ fun ShiftTimelineBar(
 fun FintechBrandGlyph() {
     Box(
         modifier = Modifier
-            .size(width = 28.dp, height = 24.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .size(width = 30.dp, height = 25.dp)
+            .shadow(2.dp, RoundedCornerShape(8.dp), ambientColor = Color(0xFF047857), spotColor = Color(0xFF047857))
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xE0D4FBF0), Color(0xEBB8F0FF))
+                    listOf(Color(0xFFF6FFFC), Color(0xFFD2FAEE), Color(0xFFB8F0FF))
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "L",
-            fontSize = 14.sp,
+            fontSize = 14.5.sp,
             fontWeight = FontWeight.Black,
             color = Color(0xFF047857)
         )
@@ -568,31 +584,152 @@ fun FintechBrandGlyph() {
 @Composable
 fun EMVSmartChip() {
     Surface(
-        modifier = Modifier.size(width = 36.dp, height = 26.dp),
-        shape = RoundedCornerShape(6.dp),
+        modifier = Modifier
+            .size(width = 42.dp, height = 30.dp)
+            .shadow(2.dp, RoundedCornerShape(7.dp), ambientColor = Color(0xFF065F46), spotColor = Color(0xFF065F46)),
+        shape = RoundedCornerShape(7.dp),
         color = Color.Transparent,
-        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.72f))
+        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.78f))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFFF3F6FA), Color(0xFFD6E0EC), Color(0xFFEDF2F8))
+                        listOf(Color(0xFFF5F8FC), Color(0xFFD6E1EE), Color(0xFFEFF4FA))
                     )
                 )
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val lineColor = Color(0xFF64748B).copy(alpha = 0.42f)
-                drawLine(lineColor, Offset(0f, size.height * 0.34f), Offset(size.width * 0.35f, size.height * 0.34f), 1.4f)
-                drawLine(lineColor, Offset(0f, size.height * 0.66f), Offset(size.width * 0.35f, size.height * 0.66f), 1.4f)
-                drawLine(lineColor, Offset(size.width * 0.65f, size.height * 0.34f), Offset(size.width, size.height * 0.34f), 1.4f)
-                drawLine(lineColor, Offset(size.width * 0.65f, size.height * 0.66f), Offset(size.width, size.height * 0.66f), 1.4f)
-                drawLine(lineColor, Offset(size.width * 0.35f, 0f), Offset(size.width * 0.35f, size.height), 1.4f)
-                drawLine(lineColor, Offset(size.width * 0.65f, 0f), Offset(size.width * 0.65f, size.height), 1.4f)
+                val lineColor = Color(0xFF64748B).copy(alpha = 0.44f)
+                drawLine(lineColor, Offset(0f, size.height * 0.34f), Offset(size.width * 0.34f, size.height * 0.34f), 1.4f)
+                drawLine(lineColor, Offset(0f, size.height * 0.66f), Offset(size.width * 0.34f, size.height * 0.66f), 1.4f)
+                drawLine(lineColor, Offset(size.width * 0.66f, size.height * 0.34f), Offset(size.width, size.height * 0.34f), 1.4f)
+                drawLine(lineColor, Offset(size.width * 0.66f, size.height * 0.66f), Offset(size.width, size.height * 0.66f), 1.4f)
+                drawLine(lineColor, Offset(size.width * 0.5f, 0f), Offset(size.width * 0.5f, size.height * 0.25f), 1.4f)
+                drawLine(lineColor, Offset(size.width * 0.5f, size.height * 0.75f), Offset(size.width * 0.5f, size.height), 1.4f)
+                drawRoundRect(
+                    color = lineColor,
+                    topLeft = Offset(size.width * 0.34f, size.height * 0.25f),
+                    size = Size(size.width * 0.32f, size.height * 0.50f),
+                    cornerRadius = CornerRadius(4f, 4f),
+                    style = Stroke(width = 1.4f)
+                )
             }
         }
     }
+}
+
+@Composable
+fun OpticalRingsPattern(
+    color: Color = Color.White,
+    alpha: Float = 0.12f,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val center = Offset(size.width * 0.88f, size.height * 0.22f)
+        listOf(0.28f, 0.46f, 0.66f, 0.88f).forEachIndexed { i, factor ->
+            drawCircle(
+                color = color.copy(alpha = (alpha * (1f - i * 0.16f)).coerceAtLeast(0.02f)),
+                radius = size.maxDimension * factor,
+                center = center,
+                style = Stroke(width = 1.6f)
+            )
+        }
+    }
+}
+
+@Composable
+fun BrightFintechCardSurface(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 24.dp,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val c = DS.colors
+    val shape = RoundedCornerShape(cornerRadius)
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (c.isDark) 6.dp else 14.dp,
+                shape = shape,
+                ambientColor = Color(0xFF10C990),
+                spotColor = Color(0xFF10C990)
+            ),
+        shape = shape,
+        color = Color.Transparent,
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.16f)))
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF08B281), Color(0xFF16D296), Color(0xFF2CE6AE)),
+                        start = Offset(0f, 950f),
+                        end = Offset(950f, 0f)
+                    )
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFFA8FFE6).copy(alpha = 0.50f), Color.Transparent),
+                            center = Offset(880f, 80f),
+                            radius = 650f
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFF35D8FA).copy(alpha = 0.24f), Color.Transparent),
+                            center = Offset(860f, 520f),
+                            radius = 520f
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                            center = Offset(100f, 60f),
+                            radius = 420f
+                        )
+                    )
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+fun SkeletonBlock(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 14.dp
+) {
+    val c = DS.colors
+    val pulse = rememberInfiniteTransition(label = "skeleton")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        label = "alpha"
+    )
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(c.surfaceMuted.copy(alpha = alpha))
+    )
 }
 
 @Composable
@@ -623,7 +760,7 @@ fun StepperBarCard(
     onNext: () -> Unit
 ) {
     val c = DS.colors
-    LoewixCard(padding = 10.dp, radius = 22.dp) {
+    LoewixCard(padding = 8.dp, radius = 22.dp) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -631,7 +768,7 @@ fun StepperBarCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(tintColor)
                     .clickable { onPrevious() },
@@ -642,7 +779,7 @@ fun StepperBarCard(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = title,
-                    fontSize = 16.sp,
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = c.ink,
                     maxLines = 1,
@@ -659,7 +796,7 @@ fun StepperBarCard(
             }
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(tintColor)
                     .clickable { onNext() },

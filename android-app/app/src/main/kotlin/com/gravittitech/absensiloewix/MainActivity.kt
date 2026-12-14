@@ -7,6 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,20 +18,24 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CenterFocusWeak
-import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -207,7 +215,7 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
     DASHBOARD("Beranda", Icons.Rounded.Home),
     ATTENDANCE("Presensi", Icons.Rounded.CenterFocusWeak),
     SERVICES("Layanan", Icons.Rounded.Apps),
-    HISTORY("Riwayat", Icons.Rounded.EventNote),
+    HISTORY("Riwayat", Icons.Rounded.CalendarToday),
     PROFILE("Profil", Icons.Rounded.AccountCircle)
 }
 
@@ -232,92 +240,112 @@ private fun MainAppScaffold(
         }
     }
 
-    val route = activeServiceRoute
-    if (route != null) {
-        when (route) {
-            ServiceRoute.PAYSLIP -> PayslipScreen(authStore) { activeServiceRoute = null }
-            ServiceRoute.LEAVE -> LeaveScreen(authStore) { activeServiceRoute = null }
-            ServiceRoute.CASHBON -> CashbonScreen(authStore) { activeServiceRoute = null }
-            ServiceRoute.CALENDAR -> CalendarWorkScreen(authStore) { activeServiceRoute = null }
-            ServiceRoute.PERFORMANCE -> PerformanceScreen(authStore) { activeServiceRoute = null }
-            ServiceRoute.ANNOUNCEMENTS -> AnnouncementsScreen(authStore) { activeServiceRoute = null }
-        }
-    } else {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                when (selectedTab) {
-                    MainTab.DASHBOARD -> DashboardScreen(
-                        authStore = authStore,
-                        networkMonitor = networkMonitor,
-                        onOpenAttendance = { selectedTab = MainTab.ATTENDANCE },
-                        onNavigateService = { activeServiceRoute = it }
-                    )
-                    MainTab.ATTENDANCE -> AttendanceScreen(authStore, networkMonitor)
-                    MainTab.SERVICES -> ServicesHubScreen { activeServiceRoute = it }
-                    MainTab.HISTORY -> HistoryScreen(authStore)
-                    MainTab.PROFILE -> ProfileScreen(
-                        authStore = authStore,
-                        networkMonitor = networkMonitor,
-                        onPreviewSplash = onPreviewSplash,
-                        onPreviewCheckoutMascot = onPreviewCheckoutMascot
-                    )
-                }
+    Crossfade(
+        targetState = activeServiceRoute,
+        animationSpec = tween(220),
+        label = "serviceNavFade"
+    ) { route ->
+        if (route != null) {
+            when (route) {
+                ServiceRoute.PAYSLIP -> PayslipScreen(authStore) { activeServiceRoute = null }
+                ServiceRoute.LEAVE -> LeaveScreen(authStore) { activeServiceRoute = null }
+                ServiceRoute.CASHBON -> CashbonScreen(authStore) { activeServiceRoute = null }
+                ServiceRoute.CALENDAR -> CalendarWorkScreen(authStore) { activeServiceRoute = null }
+                ServiceRoute.PERFORMANCE -> PerformanceScreen(authStore) { activeServiceRoute = null }
+                ServiceRoute.ANNOUNCEMENTS -> AnnouncementsScreen(authStore) { activeServiceRoute = null }
             }
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Crossfade(
+                        targetState = selectedTab,
+                        animationSpec = tween(180),
+                        label = "tabFade"
+                    ) { tab ->
+                        when (tab) {
+                            MainTab.DASHBOARD -> DashboardScreen(
+                                authStore = authStore,
+                                networkMonitor = networkMonitor,
+                                onOpenAttendance = { selectedTab = MainTab.ATTENDANCE },
+                                onNavigateService = { activeServiceRoute = it }
+                            )
+                            MainTab.ATTENDANCE -> AttendanceScreen(authStore, networkMonitor)
+                            MainTab.SERVICES -> ServicesHubScreen { activeServiceRoute = it }
+                            MainTab.HISTORY -> HistoryScreen(authStore)
+                            MainTab.PROFILE -> ProfileScreen(
+                                authStore = authStore,
+                                networkMonitor = networkMonitor,
+                                onPreviewSplash = onPreviewSplash,
+                                onPreviewCheckoutMascot = onPreviewCheckoutMascot
+                            )
+                        }
+                    }
+                }
 
-            // Floating Glass Capsule Bottom Bar matching iOS TabBar pill
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .fillMaxWidth()
-                    .shadow(
-                        elevation = if (c.isDark) 8.dp else 14.dp,
-                        shape = RoundedCornerShape(32.dp),
-                        ambientColor = Color(0xFF0E3A78),
-                        spotColor = Color(0xFF0E3A78)
-                    ),
-                shape = RoundedCornerShape(32.dp),
-                color = c.surface.copy(alpha = if (c.isDark) 0.94f else 0.96f),
-                border = BorderStroke(0.85.dp, if (c.isDark) c.border else Color.White)
-            ) {
-                Row(
+                // Floating Glass Capsule Bottom Bar with spring-sliding active pill matching iOS
+                Surface(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 5.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                        .shadow(
+                            elevation = if (c.isDark) 8.dp else 14.dp,
+                            shape = RoundedCornerShape(32.dp),
+                            ambientColor = Color(0xFF0E3A78),
+                            spotColor = Color(0xFF0E3A78)
+                        ),
+                    shape = RoundedCornerShape(32.dp),
+                    color = c.surface.copy(alpha = if (c.isDark) 0.94f else 0.96f),
+                    border = BorderStroke(0.85.dp, if (c.isDark) c.border else Color.White)
                 ) {
-                    MainTab.entries.forEach { tab ->
-                        val active = selectedTab == tab
-                        Column(
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 5.dp, vertical = 4.dp)
+                    ) {
+                        val tabs = MainTab.entries
+                        val slotWidth = maxWidth / tabs.size
+                        val pillOffset by animateDpAsState(
+                            targetValue = slotWidth * selectedTab.ordinal,
+                            animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
+                            label = "tabIndicatorSlide"
+                        )
+                        Surface(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
-                                .clickable { selectedTab = tab },
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .offset(x = pillOffset)
+                                .width(slotWidth)
+                                .height(47.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            color = c.ceruleanTint.copy(alpha = 0.92f)
+                        ) {}
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(24.dp),
-                                color = if (active) c.ceruleanTint.copy(alpha = 0.92f) else Color.Transparent,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            tabs.forEach { tab ->
+                                val active = selectedTab == tab
                                 Column(
-                                    modifier = Modifier.padding(vertical = 5.5.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(47.dp)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .clickable { selectedTab = tab },
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
                                         imageVector = tab.icon,
                                         contentDescription = tab.label,
-                                        tint = if (active) c.cerulean else c.ink,
+                                        tint = if (active) c.cerulean else c.inkSecondary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
                                         text = tab.label,
                                         fontSize = 10.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (active) c.cerulean else c.ink,
+                                        color = if (active) c.cerulean else c.inkSecondary,
                                         maxLines = 1
                                     )
                                 }

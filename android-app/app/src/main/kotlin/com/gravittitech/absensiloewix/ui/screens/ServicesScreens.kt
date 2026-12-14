@@ -7,20 +7,27 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Cake
@@ -37,8 +44,11 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.EditCalendar
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.SouthEast
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WifiTethering
@@ -70,8 +80,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -93,10 +105,13 @@ import com.gravittitech.absensiloewix.models.LeavesData
 import com.gravittitech.absensiloewix.models.PayslipData
 import com.gravittitech.absensiloewix.models.PayslipLineItem
 import com.gravittitech.absensiloewix.models.PerformanceData
+import com.gravittitech.absensiloewix.ui.theme.BrightFintechCardSurface
 import com.gravittitech.absensiloewix.ui.theme.DS
+import com.gravittitech.absensiloewix.ui.theme.DualCircleCardMark
 import com.gravittitech.absensiloewix.ui.theme.EMVSmartChip
 import com.gravittitech.absensiloewix.ui.theme.EmployeeAvatar
 import com.gravittitech.absensiloewix.ui.theme.EmptyStateView
+import com.gravittitech.absensiloewix.ui.theme.FaceThumbnail
 import com.gravittitech.absensiloewix.ui.theme.FintechBrandGlyph
 import com.gravittitech.absensiloewix.ui.theme.InlineNotice
 import com.gravittitech.absensiloewix.ui.theme.LoewixCard
@@ -104,6 +119,8 @@ import com.gravittitech.absensiloewix.ui.theme.LoewixPrimaryButton
 import com.gravittitech.absensiloewix.ui.theme.LoewixProgressRing
 import com.gravittitech.absensiloewix.ui.theme.LoewixSectionHeader
 import com.gravittitech.absensiloewix.ui.theme.NoticeTone
+import com.gravittitech.absensiloewix.ui.theme.OpticalRingsPattern
+import com.gravittitech.absensiloewix.ui.theme.SkeletonBlock
 import com.gravittitech.absensiloewix.ui.theme.StatusPill
 import com.gravittitech.absensiloewix.ui.theme.StepperBarCard
 import com.gravittitech.absensiloewix.ui.theme.WorkflowStatusBadge
@@ -113,104 +130,91 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
 fun ServicesHubScreen(onNavigate: (ServiceRoute) -> Unit) {
     val c = DS.colors
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(c.canvas)
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            c.cerulean.copy(alpha = if (c.isDark) 0.14f else 0.08f),
-                            c.canvas.copy(alpha = 0f)
-                        )
-                    )
-                )
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 124.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Text("Layanan", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
+        Text("Layanan", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FeaturedServiceCard(
-                    eyebrow = "KEUANGAN",
-                    title = "Slip Gaji",
-                    subtitle = "Rincian & potongan",
-                    icon = Icons.Rounded.Description,
-                    colors = listOf(Color(0xFF15BD7B), Color(0xFF07895C)),
-                    modifier = Modifier.weight(1f),
-                    onClick = { onNavigate(ServiceRoute.PAYSLIP) }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FeaturedServiceCard(
+                eyebrow = "KEUANGAN",
+                title = "Slip Gaji",
+                subtitle = "Rincian & potongan",
+                icon = Icons.Rounded.Description,
+                colors = listOf(Color(0xFF15BD7B), Color(0xFF07895C)),
+                shadowColor = Color(0xFF07895C),
+                modifier = Modifier.weight(1f),
+                onClick = { onNavigate(ServiceRoute.PAYSLIP) }
+            )
+            FeaturedServiceCard(
+                eyebrow = "EVALUASI",
+                title = "Kinerja Saya",
+                subtitle = "Skor & peringkat tim",
+                icon = Icons.Rounded.BarChart,
+                colors = listOf(Color(0xFF2FA0FF), Color(0xFF1271E5)),
+                shadowColor = Color(0xFF1271E5),
+                modifier = Modifier.weight(1f),
+                onClick = { onNavigate(ServiceRoute.PERFORMANCE) }
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LoewixSectionHeader("Pengajuan & Keuangan", dotColor = c.emerald)
+            LoewixCard(padding = 0.dp) {
+                ServiceListRow(
+                    icon = Icons.Rounded.EditCalendar,
+                    tint = c.warning,
+                    bg = c.warningTint,
+                    title = "Cuti & Izin",
+                    subtitle = "Pantau kuota tahunan dan ajukan izin",
+                    onClick = { onNavigate(ServiceRoute.LEAVE) }
                 )
-                FeaturedServiceCard(
-                    eyebrow = "EVALUASI",
-                    title = "Kinerja Saya",
-                    subtitle = "Skor & peringkat tim",
-                    icon = Icons.Rounded.BarChart,
-                    colors = listOf(Color(0xFF2FA0FF), Color(0xFF1271E5)),
-                    modifier = Modifier.weight(1f),
-                    onClick = { onNavigate(ServiceRoute.PERFORMANCE) }
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = c.border)
+                ServiceListRow(
+                    icon = Icons.Rounded.Payments,
+                    tint = c.emerald,
+                    bg = c.emeraldTint,
+                    title = "Cashbon",
+                    subtitle = "Pengajuan pinjaman karyawan & cicilan",
+                    onClick = { onNavigate(ServiceRoute.CASHBON) }
                 )
             }
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LoewixSectionHeader("Pengajuan & Keuangan", dotColor = c.emerald)
-                LoewixCard(padding = 0.dp) {
-                    ServiceListRow(
-                        icon = Icons.Rounded.DateRange,
-                        tint = c.warning,
-                        bg = c.warningTint,
-                        title = "Cuti & Izin",
-                        subtitle = "Pantau kuota tahunan dan ajukan izin",
-                        onClick = { onNavigate(ServiceRoute.LEAVE) }
-                    )
-                    HorizontalDivider(color = c.border)
-                    ServiceListRow(
-                        icon = Icons.Rounded.AccountBalanceWallet,
-                        tint = c.emerald,
-                        bg = c.emeraldTint,
-                        title = "Cashbon",
-                        subtitle = "Pengajuan pinjaman karyawan & cicilan",
-                        onClick = { onNavigate(ServiceRoute.CASHBON) }
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LoewixSectionHeader("Jadwal & Informasi", dotColor = c.cerulean)
-                LoewixCard(padding = 0.dp) {
-                    ServiceListRow(
-                        icon = Icons.Rounded.CalendarMonth,
-                        tint = c.cerulean,
-                        bg = c.ceruleanTint,
-                        title = "Kalender Kerja",
-                        subtitle = "Hari libur nasional, acara kantor & ulang tahun",
-                        onClick = { onNavigate(ServiceRoute.CALENDAR) }
-                    )
-                    HorizontalDivider(color = c.border)
-                    ServiceListRow(
-                        icon = Icons.Rounded.Campaign,
-                        tint = c.danger,
-                        bg = c.dangerTint,
-                        title = "Pengumuman",
-                        subtitle = "Info penting dan pembaruan internal perusahaan",
-                        onClick = { onNavigate(ServiceRoute.ANNOUNCEMENTS) }
-                    )
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LoewixSectionHeader("Jadwal & Informasi", dotColor = c.cerulean)
+            LoewixCard(padding = 0.dp) {
+                ServiceListRow(
+                    icon = Icons.Rounded.CalendarMonth,
+                    tint = c.cerulean,
+                    bg = c.ceruleanTint,
+                    title = "Kalender Kerja",
+                    subtitle = "Hari libur nasional, acara kantor & ulang tahun",
+                    onClick = { onNavigate(ServiceRoute.CALENDAR) }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = c.border)
+                ServiceListRow(
+                    icon = Icons.Rounded.Campaign,
+                    tint = c.danger,
+                    bg = c.dangerTint,
+                    title = "Pengumuman",
+                    subtitle = "Info penting dan pembaruan internal perusahaan",
+                    onClick = { onNavigate(ServiceRoute.ANNOUNCEMENTS) }
+                )
             }
         }
     }
@@ -223,39 +227,62 @@ private fun FeaturedServiceCard(
     subtitle: String,
     icon: ImageVector,
     colors: List<Color>,
+    shadowColor: Color,
     modifier: Modifier,
     onClick: () -> Unit
 ) {
+    val c = DS.colors
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .shadow(
+                elevation = if (c.isDark) 2.dp else 10.dp,
+                shape = RoundedCornerShape(18.dp),
+                ambientColor = shadowColor,
+                spotColor = shadowColor
+            )
+            .clip(RoundedCornerShape(18.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(22.dp),
-        color = Color.Transparent,
-        shadowElevation = 6.dp
+        shape = RoundedCornerShape(18.dp),
+        color = Color.Transparent
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Brush.linearGradient(colors))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center
+            OpticalRingsPattern(color = Color.White, alpha = 0.16f, modifier = Modifier.matchParentSize())
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.NorthEast,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.88f),
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
-                Text(eyebrow, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.85f))
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(subtitle, fontSize = 11.5.sp, color = Color.White.copy(alpha = 0.85f))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(eyebrow, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.82f))
+                    Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                    Text(subtitle, fontSize = 12.sp, color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -275,22 +302,22 @@ private fun ServiceListRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .size(42.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(bg),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
-            Text(subtitle, fontSize = 12.sp, color = c.inkSecondary)
+            Text(subtitle, fontSize = 12.sp, color = c.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.inkTertiary)
     }
@@ -368,28 +395,26 @@ fun PayslipScreen(authStore: AuthStore, onBack: () -> Unit) {
 
                 if (error != null) InlineNotice(error!!, NoticeTone.ERROR)
 
-                slip?.let { s ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        color = Color.Transparent,
-                        shadowElevation = 8.dp
-                    ) {
+                val s = slip
+                if (s != null) {
+                    BrightFintechCardSurface(cornerRadius = 24.dp) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Brush.linearGradient(listOf(Color(0xFF08B281), Color(0xFF16D296), Color(0xFF2CE6AE))))
-                                .padding(18.dp),
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 FintechBrandGlyph()
                                 Spacer(Modifier.width(8.dp))
                                 Text("TAKE HOME PAY", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color.White, modifier = Modifier.weight(1f))
-                                Text(s.periodeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f))
+                                Text(s.periodeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f))
                                 Spacer(Modifier.width(8.dp))
                                 Box(
-                                    modifier = Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)).clickable { showSalary = !showSalary },
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .border(0.75.dp, Color.White.copy(alpha = 0.32f), CircleShape)
+                                        .clickable { showSalary = !showSalary },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(if (showSalary) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -399,39 +424,98 @@ fun PayslipScreen(authStore: AuthStore, onBack: () -> Unit) {
                                 EMVSmartChip()
                                 Icon(Icons.Rounded.WifiTethering, null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.weight(1f))
-                                Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.2f)) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.20f),
+                                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.30f))
+                                ) {
                                     Text("NIK ${s.nik}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                                 }
                             }
-                            Text(if (showSalary) s.gajiBersihFormatted else "Rp ••••••••", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("${s.nama.uppercase()} · Bayar ${s.tanggalBayar}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f))
+                            Text(if (showSalary) s.gajiBersihFormatted else "Rp ••••••••", fontSize = 31.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = Color.White.copy(alpha = 0.17f),
+                                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.28f)),
+                                    modifier = Modifier.widthIn(min = 122.dp, max = 176.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(s.jabatan.ifEmpty { "KARYAWAN" }.uppercase(), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(s.nama.uppercase(), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("TGL BAYAR", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp, color = Color.White.copy(alpha = 0.78f))
+                                    Text(FormatHelper.compactIndonesianDate(s.tanggalBayar), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                DualCircleCardMark(size = 25.dp)
+                            }
                         }
                     }
 
-                    BreakdownCard("Pendapatan", c.emerald, s.pendapatan, "Total Pendapatan", s.subtotalPendapatanFormatted, c.emerald)
-                    BreakdownCard("Potongan", c.danger, s.potongan, "Total Potongan", s.subtotalPotonganFormatted, c.danger, emptyText = "Tidak ada potongan bulan ini.")
+                    BreakdownCard("Pendapatan", c.emerald, s.pendapatan, "Total Pendapatan", s.subtotalPendapatanFormatted, c.emerald, showSalary = showSalary)
+                    BreakdownCard("Potongan", c.danger, s.potongan, "Total Potongan", s.subtotalPotonganFormatted, c.danger, emptyText = "Tidak ada potongan bulan ini.", showSalary = showSalary)
 
-                    LoewixCard(padding = 15.dp) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LoewixSectionHeader("Kuota Cuti Tahunan", dotColor = c.warning)
-                            Spacer(Modifier.height(2.dp))
-                            KeyValueRow("Jatah Tahunan", "${s.infoCuti.jatah} hari")
-                            KeyValueRow("Terpakai YTD", "${s.infoCuti.terpakaiYtd} hari")
-                            KeyValueRow("Hari Kena Denda", "${s.infoCuti.hariKenaDenda} hari")
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LoewixSectionHeader("Catatan Cuti Periode Ini", dotColor = c.warning)
+                        LoewixCard(padding = 14.dp) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                PayslipStatCol("Jatah / Thn", "${s.infoCuti.jatah} hr", c.ink, Modifier.weight(1f))
+                                Box(Modifier.width(0.8.dp).height(30.dp).background(c.border))
+                                PayslipStatCol("Terpakai YTD", "${s.infoCuti.terpakaiYtd} hr", c.ink, Modifier.weight(1f))
+                                Box(Modifier.width(0.8.dp).height(30.dp).background(c.border))
+                                PayslipStatCol(
+                                    "Kena Potong",
+                                    "${s.infoCuti.hariKenaDenda} hr",
+                                    if (s.infoCuti.hariKenaDenda > 0) c.danger else c.emerald,
+                                    Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
-                    LoewixCard(padding = 15.dp) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LoewixSectionHeader("Rekening Pembayaran", dotColor = c.cerulean)
-                            Spacer(Modifier.height(2.dp))
-                            KeyValueRow("Bank", s.namaBank)
-                            KeyValueRow("No. Rekening", s.nomorRekening)
-                            KeyValueRow("Jabatan", s.jabatan)
+
+                    LoewixCard(padding = 14.dp) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(
+                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(c.emeraldTint),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.AccountBalance, contentDescription = null, tint = c.emerald, modifier = Modifier.size(20.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Rekening Tujuan Transfer", fontSize = 12.sp, color = c.inkSecondary)
+                                Text(
+                                    text = "${s.namaBank.ifEmpty { "-" }} · ${s.nomorRekening.ifEmpty { "-" }}",
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = c.ink
+                                )
+                            }
                         }
                     }
+                } else if (isLoading) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(190.dp), 24.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(140.dp), 18.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(120.dp), 18.dp)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PayslipStatCol(label: String, value: String, valueColor: Color, modifier: Modifier) {
+    val c = DS.colors
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = valueColor)
+        Text(label, fontSize = 11.sp, color = c.inkSecondary)
     }
 }
 
@@ -443,7 +527,8 @@ private fun BreakdownCard(
     totalLabel: String,
     totalValue: String,
     valueColor: Color,
-    emptyText: String? = null
+    emptyText: String? = null,
+    showSalary: Boolean = true
 ) {
     val c = DS.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -456,26 +541,17 @@ private fun BreakdownCard(
                     items.forEach { item ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(item.deskripsi, fontSize = 13.sp, color = c.inkSecondary, modifier = Modifier.weight(1f))
-                            Text(item.jumlahFormatted, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                            Text(if (showSalary) item.jumlahFormatted else "Rp ••••••••", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
                         }
                     }
                 }
                 HorizontalDivider(color = c.border)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(totalLabel, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                    Text(totalValue, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = valueColor)
+                    Text(if (showSalary) totalValue else "Rp ••••••••", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = valueColor)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun KeyValueRow(label: String, value: String) {
-    val c = DS.colors
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, fontSize = 13.sp, color = c.inkSecondary)
-        Text(value.ifEmpty { "-" }, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
     }
 }
 
@@ -516,21 +592,45 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                 StepperBarCard("Tahun $year", onPrevious = { year-- }, onNext = { year++ })
                 if (notice != null) InlineNotice(notice!!, noticeTone)
 
-                data?.let { d ->
-                    val ratio = if (d.stats.jatah > 0) (d.stats.terpakaiPotong.toDouble() / d.stats.jatah.toDouble()).coerceIn(0.0, 1.0) else 0.0
+                val d = data
+                if (d != null) {
+                    val sisaColor = when {
+                        d.stats.sisa <= 0 -> c.danger
+                        d.stats.sisa <= 3 -> c.warning
+                        else -> c.cerulean
+                    }
+                    val usedRatio = if (d.stats.jatah > 0) (d.stats.terpakaiPotong.toFloat() / d.stats.jatah.toFloat()).coerceIn(0f, 1f) else 0f
+
                     LoewixCard(padding = 16.dp) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                LoewixProgressRing(progress = ratio, color = c.warning, size = 78.dp, strokeWidth = 8.dp)
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("${d.stats.sisa}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                                    Text("Sisa", fontSize = 10.sp, color = c.inkTertiary)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("SISA JATAH CUTI", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = c.inkTertiary)
+                                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("${d.stats.sisa}", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = sisaColor)
+                                        Text("hari", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary, modifier = Modifier.padding(bottom = 5.dp))
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("Total Kuota", fontSize = 11.sp, color = c.inkTertiary)
+                                    Text("${d.stats.jatah} hari", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
                                 }
                             }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                KeyValueRow("Jatah Tahunan", "${d.stats.jatah} hari")
-                                KeyValueRow("Terpakai (Potong)", "${d.stats.terpakaiPotong} hari")
-                                KeyValueRow("Cuti Khusus", "${d.stats.cutiKhusus} hari")
+
+                            Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.surfaceMuted)) {
+                                if (usedRatio > 0f) {
+                                    Box(modifier = Modifier.fillMaxWidth(usedRatio).height(8.dp).clip(CircleShape).background(sisaColor))
+                                }
+                            }
+
+                            HorizontalDivider(color = c.border)
+
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                PayslipStatCol("Potong Kuota", "${d.stats.terpakaiPotong} hr", c.warning, Modifier.weight(1f))
+                                Box(Modifier.width(0.8.dp).height(28.dp).background(c.border))
+                                PayslipStatCol("Non-Kuota", "${d.stats.tidakPotong} hr", c.emerald, Modifier.weight(1f))
+                                Box(Modifier.width(0.8.dp).height(28.dp).background(c.border))
+                                PayslipStatCol("Khusus", "${d.stats.cutiKhusus} hr", c.cerulean, Modifier.weight(1f))
                             }
                         }
                     }
@@ -560,6 +660,10 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                             }
                         }
                     }
+                } else if (isLoading) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(170.dp), 18.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(120.dp), 18.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(120.dp), 18.dp)
                 }
             }
         }
@@ -573,20 +677,26 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
         var showEndPicker by remember { mutableStateOf(false) }
         var keterangan by remember { mutableStateOf("") }
         var buktiBytes by remember { mutableStateOf<ByteArray?>(null) }
+        var buktiPreview by remember { mutableStateOf<Bitmap?>(null) }
         var submitting by remember { mutableStateOf(false) }
         var errText by remember { mutableStateOf<String?>(null) }
 
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
             if (uri != null) {
-                buktiBytes = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    val bmp = BitmapFactory.decodeStream(stream) ?: return@use null
-                    ByteArrayOutputStream().apply { bmp.compress(Bitmap.CompressFormat.JPEG, 82, this) }.toByteArray()
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val rawBmp = BitmapFactory.decodeStream(stream) ?: return@use
+                    val scaled = scaleBitmapMax(rawBmp, 1280)
+                    buktiPreview = scaled
+                    buktiBytes = ByteArrayOutputStream().apply { scaled.compress(Bitmap.CompressFormat.JPEG, 78, this) }.toByteArray()
                 }
             }
         }
 
         ModalBottomSheet(onDismissRequest = { if (!submitting) showCreateSheet = false }, containerColor = c.surface) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text("Ajukan Cuti / Izin", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
                 if (errText != null) InlineNotice(errText!!, NoticeTone.ERROR)
 
@@ -614,10 +724,19 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
 
                 OutlinedTextField(value = keterangan, onValueChange = { keterangan = it }, label = { Text("Alasan cuti / izin") }, minLines = 2, modifier = Modifier.fillMaxWidth())
 
+                if (buktiPreview != null) {
+                    Image(
+                        bitmap = buktiPreview!!.asImageBitmap(),
+                        contentDescription = "Preview Lampiran",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 170.dp).clip(RoundedCornerShape(10.dp))
+                    )
+                }
+
                 OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.PhotoLibrary, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (buktiBytes == null) "Lampirkan Foto Bukti (Opsional)" else "Foto Bukti Terlampir (Ganti)")
+                    Text(if (buktiBytes == null) "Lampirkan Foto Bukti (Opsional)" else "Ganti Foto Bukti")
                 }
 
                 LoewixPrimaryButton(
@@ -678,6 +797,13 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
     }
 }
 
+private fun scaleBitmapMax(src: Bitmap, maxDim: Int): Bitmap {
+    val longest = max(src.width, src.height)
+    if (longest <= maxDim) return src
+    val ratio = maxDim.toFloat() / longest.toFloat()
+    return Bitmap.createScaledBitmap(src, (src.width * ratio).roundToInt(), (src.height * ratio).roundToInt(), true)
+}
+
 // MARK: - 3. Cashbon
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -711,20 +837,26 @@ fun CashbonScreen(authStore: AuthStore, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (notice != null) InlineNotice(notice!!, noticeTone)
-                data?.let { d ->
-                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Color.Transparent, shadowElevation = 6.dp) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(c.emeraldCardTop, c.emeraldCardBottom))).padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("BATAS PENGAJUAN", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = c.champagne)
-                                Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.2f)) {
-                                    Text(if (d.eligibleTenure) "Memenuhi Syarat" else "Belum Eligible", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                val d = data
+                if (d != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(0.9.dp, c.champagne.copy(alpha = 0.24f))
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(c.emeraldCardTop, c.emeraldCardBottom)))) {
+                            OpticalRingsPattern(color = c.champagne, alpha = 0.14f, modifier = Modifier.matchParentSize())
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("BATAS PENGAJUAN", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = c.champagne)
+                                    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.2f)) {
+                                        Text(if (d.eligibleTenure) "Memenuhi Syarat" else "Belum Eligible", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                                    }
                                 }
+                                Text(d.maxLimitFormatted, fontSize = 31.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Cicilan dipotong otomatis melalui slip gaji bulanan.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
                             }
-                            Text(d.maxLimitFormatted, fontSize = 31.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Cicilan dipotong otomatis melalui slip gaji bulanan.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
                         }
                     }
 
@@ -736,23 +868,28 @@ fun CashbonScreen(authStore: AuthStore, onBack: () -> Unit) {
 
                     LoewixSectionHeader("Riwayat Cashbon", c.emerald, "${d.items.size} data")
                     if (d.items.isEmpty()) {
-                        EmptyStateView(Icons.Rounded.AccountBalanceWallet, "Belum Ada Riwayat", "Anda belum pernah mengajukan cashbon.", tint = c.emerald)
+                        EmptyStateView(Icons.Rounded.Payments, "Belum Ada Riwayat", "Anda belum pernah mengajukan cashbon.", tint = c.emerald)
                     } else {
                         d.items.forEach { item ->
                             LoewixCard(padding = 14.dp) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(item.jumlahFormatted, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                                            Text("${item.tanggalId} · Tenor ${item.cicil}x (${item.cicilanPerBulanFormatted}/bln)", fontSize = 12.sp, color = c.inkSecondary)
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(item.jumlahFormatted, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                            Text("${item.cicil}x cicilan · ${item.cicilanPerBulanFormatted}/bln", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.emerald)
                                         }
                                         WorkflowStatusBadge(item.status)
                                     }
                                     if (item.keterangan.isNotEmpty()) Text(item.keterangan, fontSize = 13.sp, color = c.inkSecondary)
+                                    HorizontalDivider(color = c.border)
+                                    Text("Tanggal pengajuan: ${item.tanggalId}", fontSize = 11.5.sp, color = c.inkTertiary)
                                 }
                             }
                         }
                     }
+                } else if (isLoading) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(150.dp), 22.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(120.dp), 18.dp)
                 }
             }
         }
@@ -760,7 +897,7 @@ fun CashbonScreen(authStore: AuthStore, onBack: () -> Unit) {
 
     if (showCreate) {
         var amountStr by remember { mutableStateOf("") }
-        var cicil by remember { mutableIntStateOf(3) }
+        var cicil by remember { mutableIntStateOf(1) }
         var ket by remember { mutableStateOf("") }
         var submitting by remember { mutableStateOf(false) }
         var errText by remember { mutableStateOf<String?>(null) }
@@ -791,7 +928,16 @@ fun CashbonScreen(authStore: AuthStore, onBack: () -> Unit) {
                     }
                 }
                 if (amount > 0) {
-                    Text("Estimasi cicilan: ${FormatHelper.rupiah(amount.toDouble() / cicil)} / bln", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.emerald)
+                    Surface(shape = RoundedCornerShape(12.dp), color = c.emeraldTint) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Estimasi Cicilan / bln", fontSize = 12.5.sp, color = c.inkSecondary)
+                            Text(FormatHelper.rupiah(amount.toDouble() / cicil), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.emerald)
+                        }
+                    }
                 }
                 OutlinedTextField(value = ket, onValueChange = { ket = it }, label = { Text("Keperluan cashbon") }, minLines = 2, modifier = Modifier.fillMaxWidth())
 
@@ -865,21 +1011,55 @@ fun CalendarWorkScreen(authStore: AuthStore, onBack: () -> Unit) {
                 )
                 if (error != null) InlineNotice(error!!, NoticeTone.ERROR)
 
-                data?.let { d ->
+                val d = data
+                if (d != null) {
                     if (d.todayBirthdays.isNotEmpty()) {
-                        LoewixCard(padding = 14.dp, backgroundColor = c.warningTint) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(Icons.Rounded.Cake, null, tint = c.warning)
-                                Text("Ulang tahun hari ini: ${d.todayBirthdays.joinToString { it.nama }}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = c.warningTint,
+                            border = BorderStroke(0.9.dp, c.warning.copy(alpha = 0.45f))
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Icon(Icons.Rounded.Cake, null, tint = c.warning, modifier = Modifier.size(16.dp))
+                                    Text("ULANG TAHUN HARI INI", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, color = c.warning)
+                                }
+                                d.todayBirthdays.forEach { person ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        EmployeeAvatar(person.photoUrl, person.initials, size = 40.dp, ringColor = c.warning)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(person.nama, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                            if (person.jabatan.isNotEmpty()) {
+                                                Text(person.jabatan, fontSize = 11.5.sp, color = c.inkSecondary)
+                                            }
+                                        }
+                                        if (person.umur > 0) {
+                                            Surface(shape = CircleShape, color = c.surface) {
+                                                Text("${person.umur} thn", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.warning, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // Calendar Grid Card
-                    CalendarMonthGrid(year = year, month = month, todayYmd = d.todayYmd, events = d.events)
+                    CalendarMonthGrid(
+                        year = year,
+                        month = month,
+                        todayYmd = d.todayYmd,
+                        totalLibur = d.totalLibur,
+                        totalAcara = d.totalAcara,
+                        totalUltah = d.totalUltah,
+                        events = d.events
+                    )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("all" to "Semua", "libur" to "Libur", "acara" to "Acara", "ultah" to "Ultah").forEach { (id, label) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("all" to "Semua", "libur" to "Libur", "acara" to "Acara", "ultah" to "Ulang Tahun").forEach { (id, label) ->
                             val active = filter == id
                             Surface(
                                 modifier = Modifier.clip(CircleShape).clickable { filter = id },
@@ -905,21 +1085,30 @@ fun CalendarWorkScreen(authStore: AuthStore, onBack: () -> Unit) {
                             }
                             LoewixCard(padding = 14.dp) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Box(
-                                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.14f)),
-                                        contentAlignment = Alignment.Center
+                                    Surface(
+                                        modifier = Modifier.size(44.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = tint.copy(alpha = 0.14f)
                                     ) {
-                                        Text("${ev.dayNumber}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = tint)
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                            Text("%02d".format(ev.dayNumber), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = tint)
+                                            Text(ev.dayName.take(3).uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = tint.copy(alpha = 0.85f))
+                                        }
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(ev.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
                                         Text("${ev.dayName}, ${ev.dateId}", fontSize = 12.sp, color = c.inkSecondary)
                                     }
-                                    StatusPill(ev.label, tint, tint.copy(alpha = 0.14f))
+                                    Surface(shape = CircleShape, color = tint.copy(alpha = 0.14f)) {
+                                        Text(ev.label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = tint, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
+                                    }
                                 }
                             }
                         }
                     }
+                } else if (isLoading) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(250.dp), 18.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(90.dp), 18.dp)
                 }
             }
         }
@@ -927,18 +1116,33 @@ fun CalendarWorkScreen(authStore: AuthStore, onBack: () -> Unit) {
 }
 
 @Composable
-private fun CalendarMonthGrid(year: Int, month: Int, todayYmd: String, events: List<CalendarEvent>) {
+private fun CalendarMonthGrid(
+    year: Int,
+    month: Int,
+    todayYmd: String,
+    totalLibur: Int,
+    totalAcara: Int,
+    totalUltah: Int,
+    events: List<CalendarEvent>
+) {
     val c = DS.colors
     val ym = remember(year, month) { YearMonth.of(year, month) }
-    val firstDow = ym.atDay(1).dayOfWeek.value % 7 // Sunday = 0
+    val firstDow = ym.atDay(1).dayOfWeek.value % 7
     val daysInMonth = ym.lengthOfMonth()
     val eventDays = remember(events) { events.groupBy { it.dayNumber } }
 
     LoewixCard(padding = 14.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth()) {
-                listOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab").forEach { d ->
-                    Text(d, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = c.inkTertiary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                listOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab").forEachIndexed { idx, d ->
+                    Text(
+                        text = d,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (idx == 0) c.danger else c.inkTertiary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
             val totalCells = ((firstDow + daysInMonth + 6) / 7) * 7
@@ -947,33 +1151,42 @@ private fun CalendarMonthGrid(year: Int, month: Int, todayYmd: String, events: L
                     for (col in 0 until 7) {
                         val idx = rowStart + col
                         val day = idx - firstDow + 1
-                        Box(modifier = Modifier.weight(1f).height(38.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.weight(1f).height(40.dp), contentAlignment = Alignment.Center) {
                             if (day in 1..daysInMonth) {
                                 val ymd = "%04d-%02d-%02d".format(year, month, day)
                                 val isToday = ymd == todayYmd
                                 val dayEvents = eventDays[day].orEmpty()
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                val hasLibur = dayEvents.any { it.category == "libur" }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Box(
                                         modifier = Modifier
-                                            .size(26.dp)
+                                            .size(27.dp)
                                             .clip(CircleShape)
-                                            .background(if (isToday) c.cerulean else Color.Transparent),
+                                            .background(if (isToday) c.cerulean else if (hasLibur) c.dangerTint else Color.Transparent),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "$day",
                                             fontSize = 12.5.sp,
                                             fontWeight = if (isToday || dayEvents.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isToday) Color.White else if (col == 0) c.danger else c.ink
+                                            color = when {
+                                                isToday -> Color.White
+                                                hasLibur || col == 0 -> c.danger
+                                                else -> c.ink
+                                            }
                                         )
                                     }
                                     if (dayEvents.isNotEmpty()) {
-                                        val dotColor = when (dayEvents.first().category) {
-                                            "libur" -> c.danger
-                                            "ultah" -> c.warning
-                                            else -> c.cerulean
+                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            dayEvents.map { it.category }.distinct().take(3).forEach { cat ->
+                                                val dotColor = when (cat) {
+                                                    "libur" -> c.danger
+                                                    "ultah" -> c.warning
+                                                    else -> c.cerulean
+                                                }
+                                                Box(Modifier.size(4.5.dp).clip(CircleShape).background(dotColor))
+                                            }
                                         }
-                                        Box(Modifier.size(4.5.dp).clip(CircleShape).background(dotColor))
                                     }
                                 }
                             }
@@ -981,7 +1194,24 @@ private fun CalendarMonthGrid(year: Int, month: Int, todayYmd: String, events: L
                     }
                 }
             }
+
+            HorizontalDivider(color = c.border)
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                LegendChip("Libur ($totalLibur)", c.danger)
+                LegendChip("Acara ($totalAcara)", c.cerulean)
+                LegendChip("Ultah ($totalUltah)", c.warning)
+            }
         }
+    }
+}
+
+@Composable
+private fun LegendChip(text: String, color: Color) {
+    val c = DS.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary)
     }
 }
 
@@ -1020,15 +1250,18 @@ fun PerformanceScreen(authStore: AuthStore, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("monthly" to "Bulanan", "yearly" to "Tahunan").forEach { (id, lbl) ->
-                        val active = filterType == id
-                        Surface(
-                            modifier = Modifier.weight(1f).clip(CircleShape).clickable { filterType = id },
-                            shape = CircleShape,
-                            color = if (active) c.cerulean else c.surfaceMuted
-                        ) {
-                            Text(lbl, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else c.inkSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 9.dp))
+                Surface(shape = CircleShape, color = c.surfaceMuted, border = BorderStroke(0.75.dp, c.border)) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("monthly" to "Bulanan", "yearly" to "Tahunan").forEach { (id, lbl) ->
+                            val active = filterType == id
+                            Surface(
+                                modifier = Modifier.weight(1f).clip(CircleShape).clickable { filterType = id },
+                                shape = CircleShape,
+                                color = if (active) c.surface else Color.Transparent,
+                                shadowElevation = if (active) 2.dp else 0.dp
+                            ) {
+                                Text(lbl, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (active) c.ink else c.inkSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
+                            }
                         }
                     }
                 }
@@ -1045,41 +1278,93 @@ fun PerformanceScreen(authStore: AuthStore, onBack: () -> Unit) {
 
                 if (error != null) InlineNotice(error!!, NoticeTone.ERROR)
 
-                data?.let { d ->
+                val d = data
+                if (d != null) {
                     d.myPerformance?.let { me ->
                         val ringColor = when {
                             me.performanceScore >= 85 -> c.emerald
                             me.performanceScore >= 65 -> c.cerulean
                             else -> c.warning
                         }
-                        LoewixCard(padding = 16.dp) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    LoewixProgressRing(me.performanceScore / 100.0, ringColor, size = 94.dp, strokeWidth = 10.dp)
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(String.format("%.1f", me.performanceScore), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                                        Text("Skor", fontSize = 10.sp, color = c.inkTertiary)
+                        val aboveAvg = me.performanceScore >= d.teamAvgScore
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(if (c.isDark) 0.dp else 6.dp, RoundedCornerShape(20.dp), ambientColor = Color(0xFF1864C8), spotColor = Color(0xFF1864C8)),
+                            shape = RoundedCornerShape(20.dp),
+                            color = c.surface,
+                            border = BorderStroke(0.8.dp, c.border)
+                        ) {
+                            Box {
+                                OpticalRingsPattern(color = c.cerulean, alpha = 0.06f, modifier = Modifier.matchParentSize())
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            LoewixProgressRing(me.performanceScore / 100.0, ringColor, size = 98.dp, strokeWidth = 10.dp)
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(String.format(Locale.US, "%.1f", me.performanceScore), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                                Text("Skor", fontSize = 10.sp, color = c.inkTertiary)
+                                            }
+                                        }
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("PERINGKAT ANDA", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp, color = c.inkTertiary)
+                                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                Text("#${me.rank}", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
+                                                Text("dari ${d.totalEmployees} orang", fontSize = 12.sp, color = c.inkSecondary, modifier = Modifier.padding(bottom = 4.dp))
+                                            }
+                                            Surface(shape = CircleShape, color = if (aboveAvg) c.emeraldTint else c.warningTint) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (aboveAvg) Icons.Rounded.NorthEast else Icons.Rounded.SouthEast,
+                                                        contentDescription = null,
+                                                        tint = if (aboveAvg) c.emerald else c.warning,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                    Text(
+                                                        text = "Rata-rata tim ${String.format(Locale.US, "%.1f", d.teamAvgScore)}",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (aboveAvg) c.emerald else c.warning
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                }
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("Peringkat #${me.rank} dari ${d.totalEmployees}", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                                    Text("Rata-rata tim: ${String.format("%.1f", d.teamAvgScore)}", fontSize = 12.sp, color = c.inkSecondary)
-                                    Text("Hadir ${me.hadirCount}x · Telat ${me.totalTelatMenit} mnt", fontSize = 12.sp, color = c.cerulean, fontWeight = FontWeight.SemiBold)
+
+                                    HorizontalDivider(color = c.border)
+
+                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        PayslipStatCol("Hadir", "${me.hadirCount}x", c.emerald, Modifier.weight(1f))
+                                        Box(Modifier.width(0.8.dp).height(26.dp).background(c.border))
+                                        PayslipStatCol("Jam Kerja", "${me.totalJamKerja}j", c.cerulean, Modifier.weight(1f))
+                                        Box(Modifier.width(0.8.dp).height(26.dp).background(c.border))
+                                        PayslipStatCol("Telat", "${me.totalTelatMenit}m", if (me.totalTelatMenit > 0) c.warning else c.ink, Modifier.weight(1f))
+                                        Box(Modifier.width(0.8.dp).height(26.dp).background(c.border))
+                                        PayslipStatCol("Cuti", "${me.totalCutiDays} hr", c.inkSecondary, Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Top", "Semua", "Telat", "Cuti").forEachIndexed { idx, lbl ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("Top 5", "Semua", "Terlambat", "Cuti").forEachIndexed { idx, lbl ->
                             val active = boardTab == idx
                             Surface(
-                                modifier = Modifier.weight(1f).clip(CircleShape).clickable { boardTab = idx },
+                                modifier = Modifier.clip(CircleShape).clickable { boardTab = idx },
                                 shape = CircleShape,
                                 color = if (active) c.cerulean else c.surface,
                                 border = BorderStroke(0.8.dp, if (active) Color.Transparent else c.border)
                             ) {
-                                Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (active) Color.White else c.inkSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
+                                Text(lbl, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = if (active) Color.White else c.inkSecondary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                             }
                         }
                     }
@@ -1090,22 +1375,63 @@ fun PerformanceScreen(authStore: AuthStore, onBack: () -> Unit) {
                         2 -> d.topTelat
                         else -> d.topCuti
                     }
-                    list.forEach { emp ->
-                        LoewixCard(
-                            padding = 13.dp,
-                            backgroundColor = if (emp.isMe) c.ceruleanTint else c.surface
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("#${emp.rank}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.cerulean, modifier = Modifier.width(30.dp))
-                                EmployeeAvatar(emp.photoUrl, emp.initials, size = 38.dp)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(emp.nama, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${emp.jabatan} · Telat ${emp.totalTelatMenit} mnt", fontSize = 11.5.sp, color = c.inkSecondary, maxLines = 1)
+                    if (list.isEmpty()) {
+                        LoewixCard(padding = 8.dp) {
+                            EmptyStateView(Icons.Rounded.BarChart, "Belum Ada Data", "Belum ada data peringkat untuk kategori ini.")
+                        }
+                    } else {
+                        list.forEach { emp ->
+                            val rankColor = when (emp.rank) {
+                                1 -> c.warning
+                                2, 3 -> c.cerulean
+                                else -> c.inkSecondary
+                            }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (emp.isMe) c.ceruleanTint.copy(alpha = 0.65f) else c.surface,
+                                border = BorderStroke(if (emp.isMe) 1.1.dp else 0.8.dp, if (emp.isMe) c.cerulean else c.border)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(13.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text("#${emp.rank}", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = rankColor, modifier = Modifier.width(30.dp))
+                                    EmployeeAvatar(emp.photoUrl, emp.initials, size = 38.dp, ringColor = if (emp.isMe) c.cerulean else c.border)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(emp.nama, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                            if (emp.isMe) {
+                                                Surface(shape = CircleShape, color = c.cerulean) {
+                                                    Text("Saya", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp))
+                                                }
+                                            }
+                                        }
+                                        when (boardTab) {
+                                            2 -> Text("${emp.jabatan} · Hadir ${emp.hadirCount}x", fontSize = 11.5.sp, color = c.inkSecondary, maxLines = 1)
+                                            3 -> Text("${emp.jabatan} · Hadir ${emp.hadirCount}x", fontSize = 11.5.sp, color = c.inkSecondary, maxLines = 1)
+                                            else -> {
+                                                val ratio = (emp.performanceScore / 100.0).toFloat().coerceIn(0f, 1f)
+                                                Box(modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(c.surfaceMuted)) {
+                                                    Box(modifier = Modifier.fillMaxWidth(ratio).height(5.dp).clip(CircleShape).background(if (emp.performanceScore >= 85) c.emerald else c.cerulean))
+                                                }
+                                            }
+                                        }
+                                    }
+                                    when (boardTab) {
+                                        2 -> Text("${emp.totalTelatMenit}m", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.warning)
+                                        3 -> Text("${emp.totalCutiDays} hr", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.cerulean)
+                                        else -> Text(String.format(Locale.US, "%.1f", emp.performanceScore), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.emerald)
+                                    }
                                 }
-                                Text(String.format("%.1f", emp.performanceScore), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.emerald)
                             }
                         }
                     }
+                } else if (isLoading) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(170.dp), 20.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(70.dp), 16.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(70.dp), 16.dp)
                 }
             }
         }
@@ -1169,20 +1495,37 @@ fun AnnouncementsScreen(authStore: AuthStore, onBack: () -> Unit) {
 
                 if (error != null) InlineNotice(error!!, NoticeTone.ERROR)
 
-                if (filtered.isEmpty() && !isLoading) {
+                if (isLoading && items.isEmpty()) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(110.dp), 18.dp)
+                    SkeletonBlock(Modifier.fillMaxWidth().height(110.dp), 18.dp)
+                } else if (filtered.isEmpty()) {
                     EmptyStateView(Icons.Rounded.Campaign, "Belum Ada Pengumuman", "Semua pengumuman terbaru dari perusahaan akan muncul di sini.")
                 } else {
                     filtered.forEach { item ->
                         val urgent = item.jenis.equals("urgent", ignoreCase = true)
                         val accent = if (urgent) c.danger else c.cerulean
-                        LoewixCard(modifier = Modifier.clickable { selected = item }, padding = 14.dp) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                    StatusPill(item.jenisLabel, accent, if (urgent) c.dangerTint else c.ceruleanTint)
-                                    Text(item.createdAtLabel, fontSize = 11.sp, color = c.inkTertiary)
+                        LoewixCard(modifier = Modifier.clickable { selected = item }, padding = 0.dp) {
+                            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                                Box(modifier = Modifier.width(3.5.dp).fillMaxHeight().background(accent))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Surface(shape = CircleShape, color = if (urgent) c.dangerTint else c.ceruleanTint) {
+                                                Text(item.jenisLabel.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = accent, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                            }
+                                            Text(item.createdAtLabel, fontSize = 11.sp, color = c.inkTertiary)
+                                        }
+                                        Text(item.judul, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                        Text(item.snippet, fontSize = 13.sp, color = c.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    if (!item.gambarUrl.isNullOrBlank()) {
+                                        FaceThumbnail(urlString = item.gambarUrl, size = 64.dp, cornerRadius = 12.dp)
+                                    }
                                 }
-                                Text(item.judul, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                                Text(item.snippet, fontSize = 13.sp, color = c.inkSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -1192,14 +1535,23 @@ fun AnnouncementsScreen(authStore: AuthStore, onBack: () -> Unit) {
     }
 
     selected?.let { item ->
+        val urgent = item.jenis.equals("urgent", ignoreCase = true)
+        val accent = if (urgent) c.danger else c.cerulean
         ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = c.surface) {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                StatusPill(item.jenisLabel, if (item.jenis.equals("urgent", true)) c.danger else c.cerulean, if (item.jenis.equals("urgent", true)) c.dangerTint else c.ceruleanTint)
-                Text(item.judul, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                Text(item.createdAtLabel, fontSize = 12.sp, color = c.inkTertiary)
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Detail Pengumuman", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                    TextButton(onClick = { selected = null }) { Text("Tutup") }
+                }
+                HorizontalDivider(color = c.border)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusPill(item.jenisLabel, accent, if (urgent) c.dangerTint else c.ceruleanTint)
+                    Text(item.createdAtLabel, fontSize = 12.sp, color = c.inkTertiary)
+                }
+                Text(item.judul, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = c.ink)
                 if (!item.gambarUrl.isNullOrBlank()) {
                     SubcomposeAsyncImage(
                         model = item.gambarUrl,
@@ -1209,14 +1561,30 @@ fun AnnouncementsScreen(authStore: AuthStore, onBack: () -> Unit) {
                     )
                 }
                 Text(item.isiPlain, fontSize = 14.sp, color = c.ink, lineHeight = 20.sp)
-                item.links.forEach { link ->
-                    OutlinedButton(
-                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url))) } },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(link.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+                if (item.links.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    LoewixSectionHeader("Tautan Terkait", dotColor = c.cerulean)
+                    LoewixCard(padding = 0.dp) {
+                        item.links.forEachIndexed { idx, link ->
+                            if (idx > 0) HorizontalDivider(color = c.border)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url))) } }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(link.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (link.subtitle.isNotEmpty()) {
+                                        Text(link.subtitle, fontSize = 12.sp, color = c.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.inkTertiary)
+                            }
+                        }
                     }
                 }
             }
