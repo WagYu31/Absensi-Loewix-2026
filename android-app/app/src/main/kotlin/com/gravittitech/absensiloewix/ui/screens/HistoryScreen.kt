@@ -114,6 +114,8 @@ private data class MonthlyFineSummary(
     val carryOutMinutes: Int,
     val leaveFromMissing: Int,
     val totalLeaveDeducted: Int,
+    val free300Aktif: Boolean,
+    val free300Sisa: Int,
     val isWahyuSpecialQuota: Boolean,
     val freeQuotaMinutes: Int,
     val tier1MaxMinutes: Int,
@@ -263,6 +265,8 @@ private data class MonthlyFineSummary(
                 carryOutMinutes = carryOut,
                 leaveFromMissing = leaveFromMiss,
                 totalLeaveDeducted = totalLeaveDed,
+                free300Aktif = skema?.free300Aktif ?: false,
+                free300Sisa = skema?.free300Sisa ?: 0,
                 isWahyuSpecialQuota = isWahyu,
                 freeQuotaMinutes = b1,
                 tier1MaxMinutes = b2,
@@ -874,7 +878,8 @@ private fun DendaHeroCard(data: MonthlyHistoryData, fines: MonthlyFineSummary) {
                             }
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = if (fines.carryInMinutes > 0) "Carry-in +${fines.carryInMinutes} mnt · Total ${fines.totalMinutesCombined} mnt"
+                                    text = if (fines.free300Aktif) "Bonus Free 300m aktif · Sisa ${fines.free300Sisa}/300 mnt"
+                                    else if (fines.carryInMinutes > 0) "Carry-in +${fines.carryInMinutes} mnt · Total ${fines.totalMinutesCombined} mnt"
                                     else "Tanpa kuota gratis · Dibawa ke bln berikut",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -1184,7 +1189,8 @@ private fun FineSchemeCollapsibleCard(fines: MonthlyFineSummary) {
                         SchemeTierRow("Sisa menit (< 480 mnt)", "Dibawa ke bln depan", fines.carryOutMinutes > 0, c.emerald)
                         SchemeTierRow("Tidak absen masuk", "1 Cuti / kejadian", fines.missingInCount > 0, c.danger)
                         SchemeTierRow("Lupa absen pulang", "Tidak potong cuti", false, c.emerald)
-                        SchemeTierRow("Saat jatah 12 cuti habis", "(Gaji+Tunj) / 25", false, c.danger)
+                        SchemeTierRow("Jatah cuti tahunan (12 + 3 free)", "15 Hari / thn", true, c.cerulean)
+                        SchemeTierRow("Saat 15 cuti habis (Bonus + Potong)", "Free 300m -> / 25", fines.free300Aktif, c.danger)
                     } else {
                         SchemeTierRow("Telat 0 s/d $b1 menit pertama", "Gratis", fines.activeTierIndex == 0, c.emerald)
                         SchemeTierRow("Menit ke-${b1 + 1} s/d $b2", "Rp 300 / mnt", fines.activeTierIndex == 1, c.warning)

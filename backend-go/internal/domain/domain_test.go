@@ -111,4 +111,27 @@ func TestComputeSequentialLeaveConversion(t *testing.T) {
 	if daysOverflow != 1 || math.Round(amountOverflow) != 200000 {
 		t.Fatalf("expected 1 overflow day / Rp 200.000 (divisor 25), got %d / %f", daysOverflow, amountOverflow)
 	}
+
+	// Cek 12 cuti + 3 free = 15 hari, dan free 300 menit aktif setelah 15 hari habis
+	if got := EffectiveAnnualLeaveQuota(12, 2027, true); got != 15 {
+		t.Fatalf("expected effective quota 15 when DB has 12, got %d", got)
+	}
+	if got := EffectiveAnnualLeaveQuota(15, 2027, true); got != 15 {
+		t.Fatalf("expected effective quota 15 (no double add) when DB has 15, got %d", got)
+	}
+
+	ledger := SimulateYearlyLeaveLedger([]MonthlyLeaveLedgerInput{
+		{Year: 2027, Month: 1, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 15, RawLateMinutes: 0},
+		{Year: 2027, Month: 2, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 0, RawLateMinutes: 200},
+		{Year: 2027, Month: 3, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 0, RawLateMinutes: 580},
+	})
+	if !ledger[0].Free300Active || ledger[0].Free300Remaining != 300 || ledger[0].OverflowDaysMonth != 0 {
+		t.Fatalf("expected month 1 to activate 300m free after 15d used: %+v", ledger[0])
+	}
+	if ledger[1].Free300UsedMonth != 200 || ledger[1].Free300Remaining != 100 || ledger[1].OverflowDaysMonth != 0 {
+		t.Fatalf("expected month 2 200m absorbed cleanly: %+v", ledger[1])
+	}
+	if ledger[2].Free300UsedMonth != 100 || ledger[2].Free300Remaining != 0 || ledger[2].OverflowDaysMonth != 1 {
+		t.Fatalf("expected month 3 100m free + 480m => 1 overflow day: %+v", ledger[2])
+	}
 }

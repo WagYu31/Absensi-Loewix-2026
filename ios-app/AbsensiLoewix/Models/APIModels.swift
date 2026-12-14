@@ -287,6 +287,8 @@ struct AttendancePenaltySummary: Decodable {
     let ytdCutiTelat: Int
     let ytdCutiLupa: Int
     let ytdPotongCutiAbsensi: Int
+    let free300Aktif: Bool?
+    let free300Sisa: Int?
 
     enum CodingKeys: String, CodingKey {
         case isNewRule = "is_new_rule"
@@ -304,6 +306,8 @@ struct AttendancePenaltySummary: Decodable {
         case ytdCutiTelat = "ytd_cuti_telat"
         case ytdCutiLupa = "ytd_cuti_lupa"
         case ytdPotongCutiAbsensi = "ytd_potong_cuti_absensi"
+        case free300Aktif = "free_300_aktif"
+        case free300Sisa = "free_300_sisa"
     }
 }
 
@@ -364,6 +368,8 @@ struct PayslipLeaveMeta: Decodable {
     let isNewRule: Bool?
     let potongAbsensiBulanLalu: Int?
     let sisaMenitCarry: Int?
+    let free300Aktif: Bool?
+    let free300Sisa: Int?
 
     enum CodingKeys: String, CodingKey {
         case jatah
@@ -373,6 +379,8 @@ struct PayslipLeaveMeta: Decodable {
         case isNewRule = "is_new_rule"
         case potongAbsensiBulanLalu = "potong_absensi_bulan_lalu"
         case sisaMenitCarry = "sisa_menit_carry"
+        case free300Aktif = "free_300_aktif"
+        case free300Sisa = "free_300_sisa"
     }
 }
 
@@ -427,6 +435,8 @@ struct LeaveStats: Decodable {
     let potongTelat: Int?
     let potongLupa: Int?
     let sisaMenitCarry: Int?
+    let free300Aktif: Bool?
+    let free300Sisa: Int?
 
     enum CodingKeys: String, CodingKey {
         case tahun, jatah, sisa
@@ -440,6 +450,8 @@ struct LeaveStats: Decodable {
         case potongTelat = "potong_telat"
         case potongLupa = "potong_lupa"
         case sisaMenitCarry = "sisa_menit_carry"
+        case free300Aktif = "free_300_aktif"
+        case free300Sisa = "free_300_sisa"
     }
 }
 

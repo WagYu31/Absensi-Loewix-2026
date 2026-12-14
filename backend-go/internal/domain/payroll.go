@@ -77,11 +77,147 @@ const (
 	AttendanceLeaveCutoffYear = 2027
 	// MinutesPerLeaveDay adalah nilai 1 hari cuti dalam menit keterlambatan (8 jam kerja).
 	MinutesPerLeaveDay = 480
+	// AnnualBonusFreeDays2027 adalah tambahan 3 hari free di atas 12 cuti tahunan (total 15 hari).
+	AnnualBonusFreeDays2027 = 3
+	// PostQuotaFreeLateMinutes adalah jatah gratis 300 menit keterlambatan yang aktif setelah 15 hari cuti habis.
+	PostQuotaFreeLateMinutes = 300
 )
 
 // IsAttendanceLeaveRuleActive mengembalikan true jika periode absensi mengikuti aturan baru (>= 1 Jan 2027).
 func IsAttendanceLeaveRuleActive(year int) bool {
 	return year >= AttendanceLeaveCutoffYear
+}
+
+// EffectiveAnnualLeaveQuota mengembalikan jatah cuti efektif per tahun untuk karyawan memenuhi masa kerja.
+// Mulai 2027: 12 cuti tahunan + 3 hari free = 15 hari (tidak mendobel jika admin sudah mengisi >= 15).
+func EffectiveAnnualLeaveQuota(globalJatah, year int, eligibleSixMonths bool) int {
+	if !eligibleSixMonths {
+		return 0
+	}
+	if !IsAttendanceLeaveRuleActive(year) {
+		return globalJatah
+	}
+	if globalJatah <= 0 {
+		return 12 + AnnualBonusFreeDays2027
+	}
+	if globalJatah <= 12 {
+		return globalJatah + AnnualBonusFreeDays2027
+	}
+	return globalJatah
+}
+
+// MonthlyLeaveLedgerInput adalah input bulanan untuk simulasi kronologis cuti, free 300m, dan denda gaji.
+type MonthlyLeaveLedgerInput struct {
+	Year                 int
+	Month                int
+	EffectiveQuota       int
+	EligibleForPostQuota bool
+	PaidLeaveDays        int
+	RawLateMinutes       int
+	MissingCheckInCount  int
+}
+
+// MonthlyLeaveLedgerResult adalah hasil bulanan lengkap setelah memperhitungkan 12+3 cuti, 480m, carry-over, dan free 300m.
+type MonthlyLeaveLedgerResult struct {
+	Year               int
+	Month              int
+	EffectiveQuota     int
+	RawLateMinutes     int
+	CarryInMinutes     int
+	TotalMinutes       int
+	LeaveFromLate      int
+	CarryOutMinutes    int
+	MissingCheckIn     int
+	PaidLeaveDays      int
+	TotalLeaveAbsensi  int
+	QuotaRemaining     int
+	Free300Active      bool
+	Free300UsedMonth   int
+	Free300Remaining   int
+	OverflowDaysMonth  int
+}
+
+// SimulateYearlyLeaveLedger menjalankan simulasi berurutan lintas bulan/tahun.
+func SimulateYearlyLeaveLedger(inputs []MonthlyLeaveLedgerInput) []MonthlyLeaveLedgerResult {
+	out := make([]MonthlyLeaveLedgerResult, 0, len(inputs))
+	carry := 0
+	currYear := -1
+	quotaRem := 0
+	free300Rem := 0
+
+	for _, in := range inputs {
+		if in.Year != currYear {
+			currYear = in.Year
+			quotaRem = in.EffectiveQuota
+			if in.EligibleForPostQuota && IsAttendanceLeaveRuleActive(in.Year) {
+				free300Rem = PostQuotaFreeLateMinutes
+			} else {
+				free300Rem = 0
+			}
+		}
+
+		rawLate := max(0, in.RawLateMinutes)
+		missIn := max(0, in.MissingCheckInCount)
+		paidLeave := max(0, in.PaidLeaveDays)
+		totalMenit := carry + rawLate
+		overflow := 0
+
+		fixedDays := paidLeave + missIn
+		if fixedDays > 0 {
+			if quotaRem >= fixedDays {
+				quotaRem -= fixedDays
+			} else {
+				overflow += fixedDays - quotaRem
+				quotaRem = 0
+			}
+		}
+
+		cutiTelat := 0
+		remMenit := totalMenit
+		for remMenit >= MinutesPerLeaveDay && quotaRem > 0 {
+			remMenit -= MinutesPerLeaveDay
+			quotaRem--
+			cutiTelat++
+		}
+
+		free300Active := in.EligibleForPostQuota && quotaRem <= 0
+		free300Used := 0
+		if quotaRem <= 0 && remMenit > 0 {
+			if free300Rem > 0 {
+				absorb := min(remMenit, free300Rem)
+				free300Rem -= absorb
+				remMenit -= absorb
+				free300Used = absorb
+			}
+			if remMenit >= MinutesPerLeaveDay {
+				extraDays := remMenit / MinutesPerLeaveDay
+				remMenit = remMenit % MinutesPerLeaveDay
+				cutiTelat += extraDays
+				overflow += extraDays
+			}
+		}
+
+		out = append(out, MonthlyLeaveLedgerResult{
+			Year:              in.Year,
+			Month:             in.Month,
+			EffectiveQuota:    in.EffectiveQuota,
+			RawLateMinutes:    rawLate,
+			CarryInMinutes:    carry,
+			TotalMinutes:      totalMenit,
+			LeaveFromLate:     cutiTelat,
+			CarryOutMinutes:   remMenit,
+			MissingCheckIn:    missIn,
+			PaidLeaveDays:     paidLeave,
+			TotalLeaveAbsensi: cutiTelat + missIn,
+			QuotaRemaining:    quotaRem,
+			Free300Active:     free300Active,
+			Free300UsedMonth:  free300Used,
+			Free300Remaining:  free300Rem,
+			OverflowDaysMonth: overflow,
+		})
+		carry = remMenit
+	}
+	return out
 }
 
 // MonthlyAttendanceRaw adalah input akumulasi mentah per bulan untuk perhitungan konversi cuti.

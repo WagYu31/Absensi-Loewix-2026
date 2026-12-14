@@ -799,14 +799,16 @@ func (r *MySQLRepo) GetDashboardMetrics(ctx context.Context, emp *Employee, now 
 		}
 	}
 
+	var dendaCuti float64
 	if domain.IsAttendanceLeaveRuleActive(lmYear) {
 		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, lmYear, int(lmMonth), now); penErr == nil && absPen != nil {
-			cutiYTD += absPen.YTDCutiAbsensi
-			cutiBln += absPen.TotalLeaveDeducted
+			if absPen.OverflowDaysMonth > 0 {
+				dendaCuti = (gajiPokok + tunJabatan + tmk) / 25.0 * float64(absPen.OverflowDaysMonth)
+			}
 		}
+	} else {
+		_, dendaCuti = domain.ComputeLeavePenaltyForYear(lmYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiBln)
 	}
-
-	_, dendaCuti := domain.ComputeLeavePenaltyForYear(lmYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiBln)
 	totalTunjLain := totalGanti + totalBonus
 	gajiBersih := gajiPokok + tunJabatan + tmk + totalTunjLain - totalDenda - dendaCuti - totalCashbon - gaji1
 

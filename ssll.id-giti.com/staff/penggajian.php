@@ -532,31 +532,31 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
 
                                                 $total_cuti_terpakai_ytd = 0;
                                                 $total_cuti_terpakai_bulan_ini = 0;
-                                                
-                                                $user_cuti_ytd = $cuti_ytd_map[$nip] ?? [];
-                                                foreach ($user_cuti_ytd as $cuti_row) {
-                                                    $cuti_start = new DateTime(max($cuti_row['tgl_mulai'], $year_start_denda_str));
-                                                    $cuti_end = new DateTime(min($cuti_row['tgl_selesai'], $end_date_denda_month_str));
-                                                    $total_cuti_terpakai_ytd += hitungHariKerjaCuti($cuti_start->format('Y-m-d'), $cuti_end->format('Y-m-d'), $holidays);
-                                                }
-
-                                                $user_cuti_bln = $cuti_bulan_map[$nip] ?? [];
-                                                foreach ($user_cuti_bln as $cuti_row_bulan) {
-                                                    $cuti_start_bulan = new DateTime(max($cuti_row_bulan['tgl_mulai'], $start_date_denda_month_str));
-                                                    $cuti_end_bulan = new DateTime(min($cuti_row_bulan['tgl_selesai'], $end_date_denda_month_str));
-                                                    $total_cuti_terpakai_bulan_ini += hitungHariKerjaCuti($cuti_start_bulan->format('Y-m-d'), $cuti_end_bulan->format('Y-m-d'), $holidays);
-                                                }
+                                                $hari_kena_denda = 0;
 
                                                 if (isset($absensi_leave_denda_map[$nip])) {
-                                                    $total_cuti_terpakai_ytd += (int)($absensi_leave_denda_map[$nip]['ytd_potong_cuti_absensi'] ?? 0);
-                                                    $total_cuti_terpakai_bulan_ini += (int)($absensi_leave_denda_map[$nip]['potong_cuti_bulan'] ?? 0);
-                                                }
-                                                
-                                                $hari_kena_denda = 0;
-                                                $sisa_cuti_sebelum_bulan_ini = $jatah_cuti_karyawan_ini - ($total_cuti_terpakai_ytd - $total_cuti_terpakai_bulan_ini);
-                                                
-                                                if ($sisa_cuti_sebelum_bulan_ini < $total_cuti_terpakai_bulan_ini) {
-                                                    $hari_kena_denda = $total_cuti_terpakai_bulan_ini - max(0, $sisa_cuti_sebelum_bulan_ini);
+                                                    $jatah_cuti_karyawan_ini = (int)($absensi_leave_denda_map[$nip]['jatah_efektif'] ?? $jatah_cuti_karyawan_ini);
+                                                    $total_cuti_terpakai_ytd = (int)($absensi_leave_denda_map[$nip]['ytd_total_terpakai'] ?? 0);
+                                                    $hari_kena_denda = (int)($absensi_leave_denda_map[$nip]['hari_denda_bulan'] ?? 0);
+                                                } else {
+                                                    $user_cuti_ytd = $cuti_ytd_map[$nip] ?? [];
+                                                    foreach ($user_cuti_ytd as $cuti_row) {
+                                                        $cuti_start = new DateTime(max($cuti_row['tgl_mulai'], $year_start_denda_str));
+                                                        $cuti_end = new DateTime(min($cuti_row['tgl_selesai'], $end_date_denda_month_str));
+                                                        $total_cuti_terpakai_ytd += hitungHariKerjaCuti($cuti_start->format('Y-m-d'), $cuti_end->format('Y-m-d'), $holidays);
+                                                    }
+
+                                                    $user_cuti_bln = $cuti_bulan_map[$nip] ?? [];
+                                                    foreach ($user_cuti_bln as $cuti_row_bulan) {
+                                                        $cuti_start_bulan = new DateTime(max($cuti_row_bulan['tgl_mulai'], $start_date_denda_month_str));
+                                                        $cuti_end_bulan = new DateTime(min($cuti_row_bulan['tgl_selesai'], $end_date_denda_month_str));
+                                                        $total_cuti_terpakai_bulan_ini += hitungHariKerjaCuti($cuti_start_bulan->format('Y-m-d'), $cuti_end_bulan->format('Y-m-d'), $holidays);
+                                                    }
+
+                                                    $sisa_cuti_sebelum_bulan_ini = $jatah_cuti_karyawan_ini - ($total_cuti_terpakai_ytd - $total_cuti_terpakai_bulan_ini);
+                                                    if ($sisa_cuti_sebelum_bulan_ini < $total_cuti_terpakai_bulan_ini) {
+                                                        $hari_kena_denda = $total_cuti_terpakai_bulan_ini - max(0, $sisa_cuti_sebelum_bulan_ini);
+                                                    }
                                                 }
                                                 
                                                 // Samakan dengan slip gaji: Gaji Pokok + Tunjangan Jabatan + Masa Kerja (tanpa Tunjangan Lain-lain/Biaya Pengganti)

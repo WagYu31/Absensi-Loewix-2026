@@ -195,18 +195,18 @@ $stmt_cuti_bulan->close();
 
 include_once __DIR__ . '/../attendance_penalty_helper.php';
 $absensi_cuti_bulan_ini_slip = 0;
+$hari_kena_denda = 0;
 if (isAttendanceLeaveRuleActive($tahun_sebelumnya, $bulan_sebelumnya)) {
     $abs_leave_slip = computeAttendanceLeaveForEmployee($conn, $employee, (int)$tahun_sebelumnya, (int)$bulan_sebelumnya);
-    $total_cuti_terpakai_ytd += (int)($abs_leave_slip['ytd_potong_cuti_absensi'] ?? 0);
+    $jatah_cuti_karyawan_ini = (int)($abs_leave_slip['jatah_efektif'] ?? $jatah_cuti_karyawan_ini);
+    $total_cuti_terpakai_ytd = (int)($abs_leave_slip['ytd_total_terpakai'] ?? $total_cuti_terpakai_ytd);
     $absensi_cuti_bulan_ini_slip = (int)($abs_leave_slip['potong_cuti_bulan'] ?? 0);
-    $total_cuti_terpakai_bulan_sebelumnya += $absensi_cuti_bulan_ini_slip;
-}
-
-$hari_kena_denda = 0;
-$sisa_cuti_sebelum_bulan_lalu = $jatah_cuti_karyawan_ini - ($total_cuti_terpakai_ytd - $total_cuti_terpakai_bulan_sebelumnya);
-
-if ($sisa_cuti_sebelum_bulan_lalu < $total_cuti_terpakai_bulan_sebelumnya) {
-    $hari_kena_denda = $total_cuti_terpakai_bulan_sebelumnya - max(0, $sisa_cuti_sebelum_bulan_lalu);
+    $hari_kena_denda = (int)($abs_leave_slip['hari_denda_bulan'] ?? 0);
+} else {
+    $sisa_cuti_sebelum_bulan_lalu = $jatah_cuti_karyawan_ini - ($total_cuti_terpakai_ytd - $total_cuti_terpakai_bulan_sebelumnya);
+    if ($sisa_cuti_sebelum_bulan_lalu < $total_cuti_terpakai_bulan_sebelumnya) {
+        $hari_kena_denda = $total_cuti_terpakai_bulan_sebelumnya - max(0, $sisa_cuti_sebelum_bulan_lalu);
+    }
 }
 
 if ($hari_kena_denda > 0) {

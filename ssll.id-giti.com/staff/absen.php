@@ -315,7 +315,7 @@ if ($res_kar_drop) {
                     <?php if ($is_new_leave_rule): ?>
                     <div class="alert alert-info border-0 rounded-0 mb-0 px-3 py-2 small" style="background: rgba(14, 165, 233, 0.08); color: #0369a1; border-bottom: 1px solid rgba(14, 165, 233, 0.18) !important;">
                         <i class="fa-solid fa-circle-info me-1.5"></i>
-                        <strong>Kebijakan Baru (Mulai 1 Jan 2027):</strong> Tidak ada kuota gratis telat & denda Rupiah absensi. Setiap <strong>480 menit</strong> telat = <strong>potong 1 cuti</strong> (sisa menit dibawa ke bulan berikut) &amp; <strong>lupa absen masuk = potong 1 cuti</strong> (lupa absen pulang tidak memotong cuti). Kelebihan di atas 12 cuti otomatis memotong gaji.
+                        <strong>Kebijakan Baru (Mulai 1 Jan 2027):</strong> Tidak ada kuota gratis telat bulanan & denda Rupiah absensi. Jatah cuti tahunan <strong>12 + 3 free = 15 hari</strong>. Setiap <strong>480 menit</strong> telat = potong 1 cuti (sisa dibawa ke bln berikut) &amp; <strong>lupa absen masuk = potong 1 cuti</strong> (lupa pulang tidak potong). Setelah 15 cuti habis, aktif <strong>Free 300 menit</strong> sebelum dipotong gaji (/ 25).
                     </div>
                     <?php endif; ?>
 

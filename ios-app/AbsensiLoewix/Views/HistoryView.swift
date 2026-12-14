@@ -32,6 +32,8 @@ private struct MonthlyFineSummary {
     let carryOutMinutes: Int
     let leaveFromMissing: Int
     let totalLeaveDeducted: Int
+    let free300Aktif: Bool
+    let free300Sisa: Int
 
     let isWahyuSpecialQuota: Bool
     let freeQuotaMinutes: Int     // b1 (60 for Wahyu NIK 577, 20 for others)
@@ -212,6 +214,8 @@ private struct MonthlyFineSummary {
             carryOutMinutes: carryOut,
             leaveFromMissing: leaveFromMiss,
             totalLeaveDeducted: totalLeaveDed,
+            free300Aktif: skema?.free300Aktif ?? false,
+            free300Sisa: skema?.free300Sisa ?? 0,
             isWahyuSpecialQuota: isWahyu,
             freeQuotaMinutes: b1,
             tier1MaxMinutes: b2,
@@ -969,9 +973,11 @@ struct HistoryView: View {
 
                         HStack {
                             Text(
-                                fines.carryInMinutes > 0
-                                    ? "Carry-in +\(fines.carryInMinutes) mnt · Total \(fines.totalMinutesCombined) mnt"
-                                    : "Tanpa kuota gratis · Dibawa ke bln berikut"
+                                fines.free300Aktif
+                                    ? "Bonus Free 300m aktif · Sisa \(fines.free300Sisa)/300 mnt"
+                                    : (fines.carryInMinutes > 0
+                                        ? "Carry-in +\(fines.carryInMinutes) mnt · Total \(fines.totalMinutesCombined) mnt"
+                                        : "Tanpa kuota gratis · Dibawa ke bln berikut")
                             )
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Color.white.opacity(0.92))
@@ -1481,9 +1487,15 @@ struct HistoryView: View {
                             accent: DS.emerald
                         )
                         schemeRow(
-                            label: "Saat jatah 12 cuti habis",
-                            rate: "(Gaji+Tunj) / 25",
-                            isActive: false,
+                            label: "Jatah cuti tahunan (12 + 3 free)",
+                            rate: "15 Hari / thn",
+                            isActive: true,
+                            accent: DS.cerulean
+                        )
+                        schemeRow(
+                            label: "Saat 15 cuti habis (Bonus + Potong)",
+                            rate: "Free 300m -> / 25",
+                            isActive: fines.free300Aktif,
                             accent: DS.danger
                         )
                     } else {

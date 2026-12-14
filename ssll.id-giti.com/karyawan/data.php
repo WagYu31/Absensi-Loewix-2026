@@ -383,12 +383,11 @@ if ($employee_dash) {
     include_once __DIR__ . '/../attendance_penalty_helper.php';
     if (isAttendanceLeaveRuleActive((int)$thn_prev_dash, (int)$bln_prev_dash)) {
         $abs_dash = computeAttendanceLeaveForEmployee($conn, $employee_dash, (int)$thn_prev_dash, (int)$bln_prev_dash);
-        $cuti_ytd_dash += (int)($abs_dash['ytd_potong_cuti_absensi'] ?? 0);
-        $cuti_bln_dash += (int)($abs_dash['potong_cuti_bulan'] ?? 0);
+        $hari_denda_cuti_dash = (int)($abs_dash['hari_denda_bulan'] ?? 0);
+    } else {
+        $sisa_sebelum_dash = $jatah_dash - ($cuti_ytd_dash - $cuti_bln_dash);
+        $hari_denda_cuti_dash = ($sisa_sebelum_dash < $cuti_bln_dash) ? $cuti_bln_dash - max(0, $sisa_sebelum_dash) : 0;
     }
-
-    $sisa_sebelum_dash = $jatah_dash - ($cuti_ytd_dash - $cuti_bln_dash);
-    $hari_denda_cuti_dash = ($sisa_sebelum_dash < $cuti_bln_dash) ? $cuti_bln_dash - max(0, $sisa_sebelum_dash) : 0;
     if ($hari_denda_cuti_dash > 0) {
         $pembagi_hari_dash = getLeavePenaltyWorkdaysDivisor((int)$thn_prev_dash);
         $denda_cuti_dash = ($gajiIt_dash + $tunJabatan_dash + $tunjangan_masa_kerja_dash) / $pembagi_hari_dash * $hari_denda_cuti_dash;

@@ -143,10 +143,17 @@ $sql_stats->close();
 include_once __DIR__ . '/../attendance_penalty_helper.php';
 $stats['potong_absensi'] = 0;
 $stats['sisa_menit_carry'] = 0;
+$stats['free300_aktif'] = false;
+$stats['free300_sisa'] = 0;
 if (isAttendanceLeaveRuleActive($current_year, (int)date('n')) && !empty($emp_row_cuti)) {
     $abs_cuti_res = computeAttendanceLeaveForEmployee($conn, $emp_row_cuti, (int)$current_year, (int)date('n'));
+    if (isset($abs_cuti_res['jatah_efektif'])) {
+        $stats['jatah'] = (int)$abs_cuti_res['jatah_efektif'];
+    }
     $stats['potong_absensi'] = (int)($abs_cuti_res['ytd_potong_cuti_absensi'] ?? 0);
     $stats['sisa_menit_carry'] = (int)($abs_cuti_res['carry_out_menit'] ?? 0);
+    $stats['free300_aktif'] = !empty($abs_cuti_res['free300_aktif']);
+    $stats['free300_sisa'] = (int)($abs_cuti_res['free300_sisa'] ?? 0);
     $stats['terpakai_potong'] += $stats['potong_absensi'];
 }
 $stats['sisa'] = $stats['jatah'] - $stats['terpakai_potong'];
@@ -418,7 +425,11 @@ $asset_version = time();
                                 <div class="stat-card-title text-success">Sisa Cuti</div>
                                 <div class="stat-card-val"><?php echo $stats['sisa']; ?></div>
                                 <?php if (isAttendanceLeaveRuleActive($current_year, (int)date('n'))): ?>
-                                    <div class="text-muted mt-1" style="font-size:0.65rem;font-weight:700;">Sisa telat: <?php echo (int)($stats['sisa_menit_carry'] ?? 0); ?>/480m</div>
+                                    <?php if (!empty($stats['free300_aktif'])): ?>
+                                        <div class="text-primary mt-1" style="font-size:0.65rem;font-weight:700;">Free 300m: <?php echo (int)$stats['free300_sisa']; ?>/300m</div>
+                                    <?php else: ?>
+                                        <div class="text-muted mt-1" style="font-size:0.65rem;font-weight:700;">Sisa telat: <?php echo (int)($stats['sisa_menit_carry'] ?? 0); ?>/480m</div>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </div>
                         </div>

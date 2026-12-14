@@ -303,7 +303,11 @@ struct PayslipView: View {
                     )
                 }
                 if (meta.isNewRule ?? false) || (meta.potongAbsensiBulanLalu ?? 0) > 0 || (meta.sisaMenitCarry ?? 0) > 0 {
-                    Text("Termasuk potongan absensi bln lalu: \(meta.potongAbsensiBulanLalu ?? 0) hr · Sisa akumulasi telat: \(meta.sisaMenitCarry ?? 0)/480 mnt")
+                    Text(
+                        (meta.free300Aktif ?? false)
+                            ? "Termasuk absensi bln lalu: \(meta.potongAbsensiBulanLalu ?? 0) hr · Bonus Free 300m sisa \(meta.free300Sisa ?? 0) mnt"
+                            : "Termasuk potongan absensi bln lalu: \(meta.potongAbsensiBulanLalu ?? 0) hr · Sisa akumulasi telat: \(meta.sisaMenitCarry ?? 0)/480 mnt"
+                    )
                         .font(.system(size: 11.5))
                         .foregroundStyle(DS.inkSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)

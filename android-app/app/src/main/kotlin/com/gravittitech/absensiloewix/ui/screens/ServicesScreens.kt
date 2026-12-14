@@ -482,7 +482,8 @@ fun PayslipScreen(authStore: AuthStore, onBack: () -> Unit) {
                                 }
                                 if (s.infoCuti.isNewRule || s.infoCuti.potongAbsensiBulanLalu > 0 || s.infoCuti.sisaMenitCarry > 0) {
                                     Text(
-                                        "Termasuk potongan absensi bln lalu: ${s.infoCuti.potongAbsensiBulanLalu} hr · Sisa telat berjalan: ${s.infoCuti.sisaMenitCarry}/480 mnt",
+                                        if (s.infoCuti.free300Aktif) "Termasuk absensi bln lalu: ${s.infoCuti.potongAbsensiBulanLalu} hr · Bonus Free 300m sisa ${s.infoCuti.free300Sisa} mnt"
+                                        else "Termasuk potongan absensi bln lalu: ${s.infoCuti.potongAbsensiBulanLalu} hr · Sisa telat berjalan: ${s.infoCuti.sisaMenitCarry}/480 mnt",
                                         fontSize = 11.5.sp,
                                         color = c.inkSecondary
                                     )
@@ -646,7 +647,8 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                             if (d.stats.isNewRule || d.stats.potongAbsensi > 0 || d.stats.sisaMenitCarry > 0) {
                                 Surface(shape = RoundedCornerShape(10.dp), color = c.ceruleanTint.copy(alpha = 0.65f)) {
                                     Text(
-                                        "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa msk) · Sisa telat ${d.stats.sisaMenitCarry}/480 mnt",
+                                        if (d.stats.free300Aktif) "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa msk) · Free 300m sisa ${d.stats.free300Sisa}m"
+                                        else "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa msk) · Sisa telat ${d.stats.sisaMenitCarry}/480 mnt",
                                         fontSize = 11.5.sp,
                                         color = c.inkSecondary,
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)

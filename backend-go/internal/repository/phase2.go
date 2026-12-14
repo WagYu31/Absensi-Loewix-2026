@@ -31,6 +31,8 @@ type PayslipLeaveMeta struct {
 	IsNewRule              bool `json:"is_new_rule"`
 	PotongAbsensiBulanLalu int  `json:"potong_absensi_bulan_lalu"`
 	SisaMenitCarry         int  `json:"sisa_menit_carry"`
+	Free300Active          bool `json:"free_300_aktif"`
+	Free300Remaining       int  `json:"free_300_sisa"`
 }
 
 type PayslipResponse struct {
@@ -156,17 +158,29 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 	isNewPayslipRule := domain.IsAttendanceLeaveRuleActive(prevYear)
 	potongAbsensiBulanLalu := 0
 	sisaMenitCarrySlip := 0
+	free300ActiveSlip := false
+	free300RemSlip := 0
+	hariDenda := 0
+	dendaCuti := 0.0
+
 	if isNewPayslipRule {
 		_, prevMonthEnum, _ := prevMonthStart.Date()
 		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, prevYear, int(prevMonthEnum), now); penErr == nil && absPen != nil {
-			cutiYTD += absPen.YTDCutiAbsensi
+			jatah = absPen.JatahEfektif
+			cutiYTD = absPen.YTDTotalTerpakai
 			potongAbsensiBulanLalu = absPen.TotalLeaveDeducted
 			cutiPrevMonth += potongAbsensiBulanLalu
 			sisaMenitCarrySlip = absPen.CarryOutMinutes
+			free300ActiveSlip = absPen.Free300Active
+			free300RemSlip = absPen.Free300Remaining
+			hariDenda = absPen.OverflowDaysMonth
+			if hariDenda > 0 {
+				dendaCuti = (gajiPokok + tunJabatan + tmk) / 25.0 * float64(hariDenda)
+			}
 		}
+	} else {
+		hariDenda, dendaCuti = domain.ComputeLeavePenaltyForYear(prevYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiPrevMonth)
 	}
-
-	hariDenda, dendaCuti := domain.ComputeLeavePenaltyForYear(prevYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiPrevMonth)
 
 	pendapatan := []PayslipLineItem{
 		{Deskripsi: "Gaji Pokok", Jumlah: gajiPokok, JumlahFormatted: domain.FormatRupiah(gajiPokok)},
@@ -237,6 +251,8 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 			IsNewRule:              isNewPayslipRule,
 			PotongAbsensiBulanLalu: potongAbsensiBulanLalu,
 			SisaMenitCarry:         sisaMenitCarrySlip,
+			Free300Active:          free300ActiveSlip,
+			Free300Remaining:       free300RemSlip,
 		},
 	}, nil
 }
@@ -267,19 +283,21 @@ func (r *MySQLRepo) loadHolidays(ctx context.Context, y1, y2 int) map[string]boo
 // ==================== CUTI ====================
 
 type LeaveStats struct {
-	Tahun          int  `json:"tahun"`
-	Jatah          int  `json:"jatah"`
-	TerpakaiPotong int  `json:"terpakai_potong"`
-	TidakPotong    int  `json:"tidak_potong"`
-	Sisa           int  `json:"sisa"`
-	CutiHak        int  `json:"cuti_hak"`
-	CutiKhusus     int  `json:"cuti_khusus"`
-	CutiLainnya    int  `json:"cuti_lainnya"`
-	IsNewRule      bool `json:"is_new_rule"`
-	PotongAbsensi  int  `json:"potong_absensi"`
-	PotongTelat    int  `json:"potong_telat"`
-	PotongLupa     int  `json:"potong_lupa"`
-	SisaMenitCarry int  `json:"sisa_menit_carry"`
+	Tahun            int  `json:"tahun"`
+	Jatah            int  `json:"jatah"`
+	TerpakaiPotong   int  `json:"terpakai_potong"`
+	TidakPotong      int  `json:"tidak_potong"`
+	Sisa             int  `json:"sisa"`
+	CutiHak          int  `json:"cuti_hak"`
+	CutiKhusus       int  `json:"cuti_khusus"`
+	CutiLainnya      int  `json:"cuti_lainnya"`
+	IsNewRule        bool `json:"is_new_rule"`
+	PotongAbsensi    int  `json:"potong_absensi"`
+	PotongTelat      int  `json:"potong_telat"`
+	PotongLupa       int  `json:"potong_lupa"`
+	SisaMenitCarry   int  `json:"sisa_menit_carry"`
+	Free300Active    bool `json:"free_300_aktif"`
+	Free300Remaining int  `json:"free_300_sisa"`
 }
 
 type LeaveItem struct {
@@ -386,10 +404,13 @@ func (r *MySQLRepo) GetLeaves(ctx context.Context, emp *Employee, year int, now 
 			cutoffMonth = 1
 		}
 		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, year, cutoffMonth, now); penErr == nil && absPen != nil {
+			stats.Jatah = absPen.JatahEfektif
 			stats.PotongTelat = absPen.YTDCutiTelat
 			stats.PotongLupa = absPen.YTDCutiLupa
 			stats.PotongAbsensi = absPen.YTDCutiAbsensi
 			stats.SisaMenitCarry = absPen.CarryOutMinutes
+			stats.Free300Active = absPen.Free300Active
+			stats.Free300Remaining = absPen.Free300Remaining
 			stats.TerpakaiPotong += absPen.YTDCutiAbsensi
 		}
 	}

@@ -197,7 +197,9 @@ data class AttendancePenaltySummary(
     @SerialName("potong_cuti_bulan") val potongCutiBulan: Int = 0,
     @SerialName("ytd_cuti_telat") val ytdCutiTelat: Int = 0,
     @SerialName("ytd_cuti_lupa") val ytdCutiLupa: Int = 0,
-    @SerialName("ytd_potong_cuti_absensi") val ytdPotongCutiAbsensi: Int = 0
+    @SerialName("ytd_potong_cuti_absensi") val ytdPotongCutiAbsensi: Int = 0,
+    @SerialName("free_300_aktif") val free300Aktif: Boolean = false,
+    @SerialName("free_300_sisa") val free300Sisa: Int = 0
 )
 
 @Serializable
@@ -236,7 +238,9 @@ data class PayslipLeaveMeta(
     @SerialName("hari_kena_denda") val hariKenaDenda: Int = 0,
     @SerialName("is_new_rule") val isNewRule: Boolean = false,
     @SerialName("potong_absensi_bulan_lalu") val potongAbsensiBulanLalu: Int = 0,
-    @SerialName("sisa_menit_carry") val sisaMenitCarry: Int = 0
+    @SerialName("sisa_menit_carry") val sisaMenitCarry: Int = 0,
+    @SerialName("free_300_aktif") val free300Aktif: Boolean = false,
+    @SerialName("free_300_sisa") val free300Sisa: Int = 0
 )
 
 @Serializable
@@ -276,7 +280,9 @@ data class LeaveStats(
     @SerialName("potong_absensi") val potongAbsensi: Int = 0,
     @SerialName("potong_telat") val potongTelat: Int = 0,
     @SerialName("potong_lupa") val potongLupa: Int = 0,
-    @SerialName("sisa_menit_carry") val sisaMenitCarry: Int = 0
+    @SerialName("sisa_menit_carry") val sisaMenitCarry: Int = 0,
+    @SerialName("free_300_aktif") val free300Aktif: Boolean = false,
+    @SerialName("free_300_sisa") val free300Sisa: Int = 0
 )
 
 @Serializable

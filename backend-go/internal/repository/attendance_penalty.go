@@ -9,11 +9,12 @@ import (
 	"absensi-api/internal/domain"
 )
 
-// AttendancePenaltySummary merangkum hasil perhitungan konversi keterlambatan (480m = 1 cuti + carry-over)
-// dan lupa absen (1x = 1 cuti) untuk periode >= 1 Januari 2027.
+// AttendancePenaltySummary merangkum hasil perhitungan konversi keterlambatan (480m = 1 cuti + carry-over),
+// lupa absen masuk (1x = 1 cuti; lupa pulang tidak memotong), jatah 15 hari (12+3 free), dan free 300m saat 15 hari habis.
 type AttendancePenaltySummary struct {
 	IsNewRule          bool `json:"is_new_rule"`
 	MenitPerCuti       int  `json:"menit_per_cuti"`
+	JatahEfektif       int  `json:"jatah_efektif"`
 	RawLateMinutes     int  `json:"raw_telat_menit"`
 	CarryInMinutes     int  `json:"carry_in_menit"`
 	TotalMinutes       int  `json:"total_menit_terhitung"`
@@ -27,6 +28,14 @@ type AttendancePenaltySummary struct {
 	YTDCutiTelat       int  `json:"ytd_cuti_telat"`
 	YTDCutiLupa        int  `json:"ytd_cuti_lupa"`
 	YTDCutiAbsensi     int  `json:"ytd_potong_cuti_absensi"`
+	YTDPaidLeave       int  `json:"ytd_paid_leave"`
+	YTDTotalTerpakai   int  `json:"ytd_total_terpakai"`
+	SisaCutiTahun      int  `json:"sisa_cuti_tahun"`
+	Free300Active      bool `json:"free_300_aktif"`
+	Free300UsedMonth   int  `json:"free_300_terpakai_bulan"`
+	Free300UsedYTD     int  `json:"free_300_terpakai_ytd"`
+	Free300Remaining   int  `json:"free_300_sisa"`
+	OverflowDaysMonth  int  `json:"hari_denda_bulan"`
 }
 
 func isBypassAttendanceEmployee(emp *Employee) bool {
@@ -82,8 +91,8 @@ type absenDaySpan struct {
 	outDT time.Time
 }
 
-// ComputeAttendancePenaltySummary menghitung konversi potongan cuti & carry-over menit
-// dari Januari 2027 sampai (targetYear, targetMonth). Untuk tahun <= 2026 mengembalikan IsNewRule = false.
+// ComputeAttendancePenaltySummary menghitung konversi potongan cuti, carry-over menit,
+// kuota efektif (12 + 3 free = 15 hari), serta free 300m pasca kuota habis dari Jan 2027 s/d (targetYear, targetMonth).
 func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Employee, targetYear, targetMonth int, now time.Time) (*AttendancePenaltySummary, error) {
 	if !domain.IsAttendanceLeaveRuleActive(targetYear) || targetMonth < 1 || targetMonth > 12 {
 		return &AttendancePenaltySummary{
@@ -96,6 +105,7 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 		return &AttendancePenaltySummary{
 			IsNewRule:    true,
 			MenitPerCuti: domain.MinutesPerLeaveDay,
+			JatahEfektif: 15,
 		}, nil
 	}
 
@@ -104,6 +114,18 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 	rangeStartStr := fmt.Sprintf("%04d-01-01", domain.AttendanceLeaveCutoffYear)
 	targetMonthEnd := time.Date(targetYear, time.Month(targetMonth)+1, 0, 23, 59, 59, 0, loc)
 	rangeEndStr := targetMonthEnd.Format("2006-01-02")
+
+	// 0. Global jatah per year
+	globalJatahByYear := make(map[int]int)
+	if rowsJ, err := r.db.QueryContext(ctx, `SELECT tahun, jumlah FROM jatah_cuti_tahunan`); err == nil {
+		defer rowsJ.Close()
+		for rowsJ.Next() {
+			var thn, jml int
+			if rowsJ.Scan(&thn, &jml) == nil {
+				globalJatahByYear[thn] = jml
+			}
+		}
+	}
 
 	// 1. Holidays across range
 	holidays := make(map[string]bool)
@@ -126,9 +148,10 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 
 	// 2. Approved leaves overlapping range
 	leaveDates := make(map[string]bool)
+	paidLeaveByMonth := make(map[string]int)
 	rowsC, err := r.db.QueryContext(
 		ctx,
-		`SELECT DATE_FORMAT(tgl_mulai, '%Y-%m-%d'), DATE_FORMAT(tgl_selesai, '%Y-%m-%d')
+		`SELECT DATE_FORMAT(tgl_mulai, '%Y-%m-%d'), DATE_FORMAT(tgl_selesai, '%Y-%m-%d'), COALESCE(potong_gaji, 0)
 		 FROM cuti
 		 WHERE nip = ? AND verif LIKE 'Disetujui%' AND deleted_at IS NULL
 		   AND tgl_selesai >= ? AND tgl_mulai <= ?`,
@@ -140,7 +163,8 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 		rangeEndDT, _ := time.ParseInLocation("2006-01-02", rangeEndStr, loc)
 		for rowsC.Next() {
 			var sStr, eStr string
-			if rowsC.Scan(&sStr, &eStr) != nil {
+			var potong int
+			if rowsC.Scan(&sStr, &eStr, &potong) != nil {
 				continue
 			}
 			sDT, err1 := time.ParseInLocation("2006-01-02", sStr, loc)
@@ -155,7 +179,12 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 				eDT = rangeEndDT
 			}
 			for d := sDT; !d.After(eDT); d = d.AddDate(0, 0, 1) {
-				leaveDates[d.Format("2006-01-02")] = true
+				dStr := d.Format("2006-01-02")
+				leaveDates[dStr] = true
+				if potong == 1 && d.Weekday() != time.Sunday && !holidays[dStr] {
+					ym := d.Format("2006-01")
+					paidLeaveByMonth[ym]++
+				}
 			}
 		}
 	}
@@ -227,18 +256,31 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 		}
 	}
 
-	var monthlyRaw []domain.MonthlyAttendanceRaw
+	var tglMasukDT time.Time
+	if emp.TanggalMasuk != "" && emp.TanggalMasuk != "0000-00-00" {
+		tglMasukDT, _ = time.ParseInLocation("2006-01-02", emp.TanggalMasuk[:min(10, len(emp.TanggalMasuk))], loc)
+	}
+
 	type missingDetail struct {
 		inCount  int
 		outCount int
 	}
 	missingByYM := make(map[string]missingDetail)
+	var ledgerInputs []domain.MonthlyLeaveLedgerInput
 
 	for y := domain.AttendanceLeaveCutoffYear; y <= targetYear; y++ {
 		maxM := 12
 		if y == targetYear {
 			maxM = targetMonth
 		}
+		cutoffMonth := 12
+		if y == targetYear {
+			cutoffMonth = targetMonth
+		}
+		cutoffDT := time.Date(y, time.Month(cutoffMonth)+1, 0, 0, 0, 0, 0, loc)
+		eligible := !tglMasukDT.IsZero() && !tglMasukDT.AddDate(0, 6, 0).After(cutoffDT)
+		effQuota := domain.EffectiveAnnualLeaveQuota(globalJatahByYear[y], y, eligible)
+
 		for m := 1; m <= maxM; m++ {
 			ymKey := fmt.Sprintf("%04d-%02d", y, m)
 			dayMap := absenByMonth[ymKey]
@@ -304,32 +346,42 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 			}
 
 			missingByYM[ymKey] = missingDetail{inCount: missIn, outCount: missOut}
-			monthlyRaw = append(monthlyRaw, domain.MonthlyAttendanceRaw{
-				Year:              y,
-				Month:             m,
-				RawLateMinutes:    lateMenit,
-				MissingPunchCount: missIn, // Hanya lupa absen masuk yang memotong cuti; lupa pulang tidak memotong cuti
+			ledgerInputs = append(ledgerInputs, domain.MonthlyLeaveLedgerInput{
+				Year:                 y,
+				Month:                m,
+				EffectiveQuota:       effQuota,
+				EligibleForPostQuota: eligible,
+				PaidLeaveDays:        paidLeaveByMonth[ymKey],
+				RawLateMinutes:       lateMenit,
+				MissingCheckInCount:  missIn,
 			})
 		}
 	}
 
-	converted := domain.ComputeSequentialLeaveConversion(monthlyRaw)
+	converted := domain.SimulateYearlyLeaveLedger(ledgerInputs)
 	ytdTelat := 0
 	ytdLupa := 0
+	ytdPaid := 0
+	ytdFreeUsed := 0
 	for _, c := range converted {
 		if c.Year == targetYear {
 			ytdTelat += c.LeaveFromLate
-			ytdLupa += c.MissingPunchCount
+			ytdLupa += c.MissingCheckIn
+			ytdPaid += c.PaidLeaveDays
+			ytdFreeUsed += c.Free300UsedMonth
 		}
 	}
 
 	last := converted[len(converted)-1]
 	lastYM := fmt.Sprintf("%04d-%02d", last.Year, last.Month)
 	md := missingByYM[lastYM]
+	ytdAbsensi := ytdTelat + ytdLupa
+	ytdTotal := ytdPaid + ytdAbsensi
 
 	return &AttendancePenaltySummary{
 		IsNewRule:          true,
 		MenitPerCuti:       domain.MinutesPerLeaveDay,
+		JatahEfektif:       last.EffectiveQuota,
 		RawLateMinutes:     last.RawLateMinutes,
 		CarryInMinutes:     last.CarryInMinutes,
 		TotalMinutes:       last.TotalMinutes,
@@ -339,9 +391,17 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 		MissingOutCount:    md.outCount,
 		MissingTotalCount:  md.inCount + md.outCount,
 		LeaveFromMissing:   md.inCount,
-		TotalLeaveDeducted: last.TotalLeaveDeducted,
+		TotalLeaveDeducted: last.TotalLeaveAbsensi,
 		YTDCutiTelat:       ytdTelat,
 		YTDCutiLupa:        ytdLupa,
-		YTDCutiAbsensi:     ytdTelat + ytdLupa,
+		YTDCutiAbsensi:     ytdAbsensi,
+		YTDPaidLeave:       ytdPaid,
+		YTDTotalTerpakai:   ytdTotal,
+		SisaCutiTahun:      last.EffectiveQuota - ytdTotal,
+		Free300Active:      last.Free300Active,
+		Free300UsedMonth:   last.Free300UsedMonth,
+		Free300UsedYTD:     ytdFreeUsed,
+		Free300Remaining:   last.Free300Remaining,
+		OverflowDaysMonth:  last.OverflowDaysMonth,
 	}, nil
 }
