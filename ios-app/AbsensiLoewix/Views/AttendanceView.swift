@@ -120,6 +120,7 @@ struct AttendanceView: View {
             .fullScreenCover(isPresented: $showFaceVerify) {
                 FaceScannerView(
                     mode: .verify(punchLabel: pendingPunchType == "pulang" ? "Absen Pulang" : "Absen Masuk"),
+                    authToken: authStore.token,
                     onVerifyComplete: { image, livenessOK in
                         capturedLivenessPassed = livenessOK
                         capturedImage = image

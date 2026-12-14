@@ -366,4 +366,32 @@ final class APIClient {
 
         return try await perform(req)
     }
+
+    func verifyFace(
+        token: String,
+        imageData: Data,
+        livenessPassed: Bool
+    ) async throws -> (data: FaceVerifyResult, message: String) {
+        let url = try makeURL(path: "/face/verify")
+        let boundary = "Boundary-\(UUID().uuidString)"
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"liveness_passed\"\r\n\r\n".utf8))
+        body.append(Data("\(livenessPassed ? "1" : "0")\r\n".utf8))
+
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"photo\"; filename=\"face_verify.jpg\"\r\n".utf8))
+        body.append(Data("Content-Type: image/jpeg\r\n\r\n".utf8))
+        body.append(imageData)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        req.httpBody = body
+
+        return try await perform(req)
+    }
 }

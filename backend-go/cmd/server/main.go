@@ -112,6 +112,7 @@ func main() {
 	// Verifikasi Wajah (Staged Rollout & Enrollment)
 	mux.HandleFunc("GET /api/v1/face/status", jwtMgr.RequireAuth(faceHandler.GetStatus, onUnauth))
 	mux.HandleFunc("POST /api/v1/face/enroll", jwtMgr.RequireAuth(faceHandler.Enroll, onUnauth))
+	mux.HandleFunc("POST /api/v1/face/verify", jwtMgr.RequireAuth(faceHandler.Verify, onUnauth))
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

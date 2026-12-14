@@ -132,6 +132,14 @@ data class FaceVerificationInfo(
 }
 
 @Serializable
+data class FaceVerifyResult(
+    val matched: Boolean = true,
+    val mode: String = "off",
+    val status: String = "",
+    @SerialName("score_pct") val scorePct: Double = 0.0
+)
+
+@Serializable
 data class DashboardData(
     @SerialName("server_time_wib") val serverTimeWib: String = "",
     @SerialName("server_date_label") val serverDateLabel: String = "",

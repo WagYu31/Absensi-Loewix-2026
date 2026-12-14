@@ -437,10 +437,8 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
                 if now - (holdStartTime ?? now) >= 0.20 {
                     if let img = makeUIImage(from: pixelBuffer) {
                         DispatchQueue.main.async {
-                            Haptics.success()
-                            self.ringProgress = 1.0
+                            self.ringProgress = 0.92
                             self.isAligned = true
-                            self.isSuccessFlash = true
                             self.verifiedImage = img
                             self.task = .verifyDone
                             self.updatePromptsForCurrentTask()
@@ -583,6 +581,7 @@ private struct FaceIDRadialRing: View {
 
 struct FaceScannerView: View {
     let mode: FaceScannerMode
+    var authToken: String? = nil
     var onEnrollComplete: ((FaceEnrollPhotos) -> Void)? = nil
     var onVerifyComplete: ((UIImage, Bool) -> Void)? = nil
 
@@ -590,13 +589,17 @@ struct FaceScannerView: View {
     @StateObject private var engine: FaceCameraEngine
     @State private var simPickedImage: UIImage?
     @State private var showSimLibrary = false
+    @State private var isCheckingIdentity = false
+    @State private var identityRejectMessage: String? = nil
 
     init(
         mode: FaceScannerMode,
+        authToken: String? = nil,
         onEnrollComplete: ((FaceEnrollPhotos) -> Void)? = nil,
         onVerifyComplete: ((UIImage, Bool) -> Void)? = nil
     ) {
         self.mode = mode
+        self.authToken = authToken
         self.onEnrollComplete = onEnrollComplete
         self.onVerifyComplete = onVerifyComplete
         _engine = StateObject(wrappedValue: FaceCameraEngine(mode: mode))
@@ -626,11 +629,7 @@ struct FaceScannerView: View {
         .onDisappear { engine.stop() }
         .onChange(of: engine.verifiedImage) { img in
             guard let img else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.48) {
-                engine.stop()
-                onVerifyComplete?(img, true)
-                dismiss()
-            }
+            verifyIdentityAndFinish(with: img)
         }
         .sheet(isPresented: $showSimLibrary) {
             CameraPicker(selectedImage: $simPickedImage)
@@ -715,7 +714,26 @@ struct FaceScannerView: View {
                     isComplete: engine.isSuccessFlash
                 )
 
-                if engine.isSuccessFlash {
+                if isCheckingIdentity {
+                    ZStack {
+                        Circle()
+                            .fill(Color.black.opacity(0.45))
+                            .frame(width: 248, height: 248)
+                        ProgressView()
+                            .tint(.white)
+                            .scaleEffect(1.5)
+                    }
+                } else if identityRejectMessage != nil {
+                    ZStack {
+                        Circle()
+                            .fill(Color(hex: 0xF43F5E).opacity(0.32))
+                            .frame(width: 248, height: 248)
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 64, weight: .bold))
+                            .foregroundStyle(Color(hex: 0xFB7185))
+                    }
+                    .transition(.scale.combined(with: .opacity))
+                } else if engine.isSuccessFlash {
                     ZStack {
                         Circle()
                             .fill(Color(hex: 0x0FB87E).opacity(0.28))
@@ -732,7 +750,49 @@ struct FaceScannerView: View {
 
             // Dynamic Prompt & Status Pill
             VStack(spacing: 10) {
-                if let err = engine.cameraError {
+                if let rejectMsg = identityRejectMessage {
+                    Text("Wajah Tidak Cocok!")
+                        .font(.system(size: 21, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color(hex: 0xFB7185))
+                        .multilineTextAlignment(.center)
+
+                    Text(rejectMsg)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.84))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+
+                    Button {
+                        Haptics.light()
+                        identityRejectMessage = nil
+                        isCheckingIdentity = false
+                        engine.resetFlow()
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 13.5, weight: .bold))
+                            Text("Scan Ulang Wajah")
+                                .font(.system(size: 14.5, weight: .bold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 12)
+                        .background(Capsule().fill(Color(hex: 0xF43F5E)))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                } else if isCheckingIdentity {
+                    Text("Mencocokkan Wajah...")
+                        .font(.system(size: 21, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color(hex: 0x7DD3FC))
+                        .multilineTextAlignment(.center)
+
+                    Text("Memverifikasi identitas Anda dengan profil wajah terdaftar")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.75))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+                } else if let err = engine.cameraError {
                     Text(err)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color(hex: 0xFB7185))
@@ -930,6 +990,70 @@ struct FaceScannerView: View {
             .padding(.horizontal, 28)
 
             Spacer()
+        }
+    }
+
+    private func verifyIdentityAndFinish(with img: UIImage) {
+        guard let token = authToken,
+              !token.isEmpty,
+              let jpeg = img.jpegData(compressionQuality: 0.78) else {
+            Haptics.success()
+            engine.ringProgress = 1.0
+            engine.isSuccessFlash = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) {
+                engine.stop()
+                onVerifyComplete?(img, true)
+                dismiss()
+            }
+            return
+        }
+
+        isCheckingIdentity = true
+        identityRejectMessage = nil
+        Task {
+            do {
+                _ = try await APIClient.shared.verifyFace(
+                    token: token,
+                    imageData: jpeg,
+                    livenessPassed: true
+                )
+                await MainActor.run {
+                    isCheckingIdentity = false
+                    Haptics.success()
+                    engine.ringProgress = 1.0
+                    engine.isSuccessFlash = true
+                }
+                try? await Task.sleep(nanoseconds: 420_000_000)
+                await MainActor.run {
+                    engine.stop()
+                    onVerifyComplete?(img, true)
+                    dismiss()
+                }
+            } catch {
+                let msg = error.localizedDescription
+                if msg.contains("HTTP 404") || msg.contains("HTTP 405") {
+                    await MainActor.run {
+                        isCheckingIdentity = false
+                        Haptics.success()
+                        engine.ringProgress = 1.0
+                        engine.isSuccessFlash = true
+                    }
+                    try? await Task.sleep(nanoseconds: 420_000_000)
+                    await MainActor.run {
+                        engine.stop()
+                        onVerifyComplete?(img, true)
+                        dismiss()
+                    }
+                } else {
+                    await MainActor.run {
+                        isCheckingIdentity = false
+                        engine.ringProgress = 0.0
+                        engine.isSuccessFlash = false
+                        Haptics.error()
+                        identityRejectMessage = msg
+                    }
+                }
+            }
         }
     }
 }

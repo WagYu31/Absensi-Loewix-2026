@@ -257,3 +257,129 @@ func (h *FaceHandler) Enroll(w http.ResponseWriter, r *http.Request) {
 	info := h.repo.GetFaceVerificationInfo(r.Context(), emp)
 	WriteOK(w, "Wajah berhasil didaftarkan! Menunggu persetujuan HR/Admin agar aktif.", info)
 }
+
+type FaceVerifyResponse struct {
+	Matched  bool    `json:"matched"`
+	Mode     string  `json:"mode"`
+	Status   string  `json:"status"`
+	ScorePct float64 `json:"score_pct"`
+}
+
+// POST /api/v1/face/verify (multipart: photo, liveness_passed)
+// Memeriksa kecocokan identitas wajah sebelum layar Konfirmasi Presensi ditampilkan.
+func (h *FaceHandler) Verify(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.ClaimsFromContext(r.Context())
+	if !ok {
+		WriteError(w, http.StatusUnauthorized, "Sesi login tidak ditemukan.")
+		return
+	}
+	emp, err := h.repo.FindEmployeeByNIP(r.Context(), claims.NIP)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			WriteError(w, http.StatusNotFound, "Data karyawan tidak ditemukan.")
+			return
+		}
+		WriteError(w, http.StatusInternalServerError, "Gagal memuat data karyawan.")
+		return
+	}
+
+	faceMode := h.repo.GetEmployeeFaceMode(r.Context(), emp.NIP)
+	if faceMode == "off" {
+		WriteOK(w, "", FaceVerifyResponse{Matched: true, Mode: "off", Status: "off", ScorePct: 100})
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
+		WriteError(w, http.StatusBadRequest, "Gagal membaca foto verifikasi wajah.")
+		return
+	}
+
+	lv := strings.ToLower(strings.TrimSpace(r.FormValue("liveness_passed")))
+	livenessPassed := (lv == "1" || lv == "true" || lv == "yes")
+	if faceMode == "strict" && !livenessPassed {
+		WriteError(w, http.StatusBadRequest, "Verifikasi liveness wajah diperlukan. Kedipkan mata di kamera.")
+		return
+	}
+
+	f, _, err := r.FormFile("photo")
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "Foto wajah wajib dilampirkan.")
+		return
+	}
+	defer f.Close()
+	imageBytes, err := io.ReadAll(io.LimitReader(f, 8<<20))
+	if err != nil || len(imageBytes) == 0 {
+		WriteError(w, http.StatusBadRequest, "Data foto wajah kosong.")
+		return
+	}
+
+	prof, profErr := h.repo.GetFaceProfile(r.Context(), emp.NIP)
+	profStatus := "unregistered"
+	if profErr == nil && prof != nil {
+		profStatus = strings.ToLower(strings.TrimSpace(prof.Status))
+	}
+
+	if profStatus != "approved" || prof == nil || len(prof.Embeddings) == 0 {
+		if faceMode == "strict" {
+			if profStatus == "pending" {
+				WriteError(w, http.StatusForbidden, "Data wajah Anda sedang menunggu persetujuan HR/Admin.")
+				return
+			}
+			WriteError(w, http.StatusForbidden, "Verifikasi wajah wajib aktif. Silakan daftarkan wajah Anda terlebih dahulu.")
+			return
+		}
+		WriteOK(w, "Mode Uji Coba: profil wajah belum aktif.", FaceVerifyResponse{
+			Matched:  true,
+			Mode:     faceMode,
+			Status:   "trial_" + profStatus,
+			ScorePct: 0,
+		})
+		return
+	}
+
+	embRes, embErr := h.faceClient.ExtractEmbedding(r.Context(), imageBytes)
+	if embErr != nil {
+		var fvErr *face.FaceValidationError
+		if errors.As(embErr, &fvErr) {
+			if faceMode == "strict" {
+				WriteError(w, http.StatusUnprocessableEntity, fvErr.Error())
+				return
+			}
+			WriteOK(w, fvErr.Error(), FaceVerifyResponse{Matched: false, Mode: faceMode, Status: "trial_" + fvErr.Code})
+			return
+		}
+		if faceMode == "strict" {
+			WriteError(w, http.StatusServiceUnavailable, "Layanan pengenalan wajah server sedang belum aktif. Coba sebentar lagi.")
+			return
+		}
+		WriteOK(w, "", FaceVerifyResponse{Matched: true, Mode: faceMode, Status: "service_unavailable"})
+		return
+	}
+
+	bestCos := face.BestCosine(embRes.Embedding, prof.Embeddings)
+	scorePct := face.CosineToPercent(bestCos, h.cfg.FaceMatchThreshold)
+	matched := bestCos >= h.cfg.FaceMatchThreshold
+
+	if !matched && faceMode == "strict" {
+		WriteError(
+			w,
+			http.StatusForbidden,
+			fmt.Sprintf("Wajah tidak cocok (skor %.0f%%). Gunakan wajah Anda sendiri di tempat yang terang.", scorePct),
+		)
+		return
+	}
+
+	msg := fmt.Sprintf("Wajah & Liveness terverifikasi (%.0f%% cocok)", scorePct)
+	status := "matched"
+	if !matched {
+		status = "trial_mismatch"
+		msg = fmt.Sprintf("Uji Coba Wajah: skor %.0f%% (tidak memblokir)", scorePct)
+	}
+	WriteOK(w, msg, FaceVerifyResponse{
+		Matched:  matched,
+		Mode:     faceMode,
+		Status:   status,
+		ScorePct: scorePct,
+	})
+}

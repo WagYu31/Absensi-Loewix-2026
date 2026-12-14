@@ -10,6 +10,7 @@ import com.gravittitech.absensiloewix.models.CashbonData
 import com.gravittitech.absensiloewix.models.DashboardData
 import com.gravittitech.absensiloewix.models.Employee
 import com.gravittitech.absensiloewix.models.FaceVerificationInfo
+import com.gravittitech.absensiloewix.models.FaceVerifyResult
 import com.gravittitech.absensiloewix.models.LeavesData
 import com.gravittitech.absensiloewix.models.LoginPayload
 import com.gravittitech.absensiloewix.models.MonthlyHistoryData
@@ -291,5 +292,23 @@ class APIClient(private val context: Context) {
             .post(builder.build())
             .build()
         return execute(req, FaceVerificationInfo.serializer())
+    }
+
+    suspend fun verifyFaceIdentity(
+        token: String,
+        imageBytes: ByteArray,
+        livenessPassed: Boolean
+    ): APIResult<FaceVerifyResult> {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("liveness_passed", if (livenessPassed) "1" else "0")
+            .addFormDataPart("photo", "face_verify.jpg", imageBytes.toRequestBody("image/jpeg".toMediaType()))
+            .build()
+        val req = Request.Builder()
+            .url(buildUrl("/face/verify"))
+            .addHeader("Authorization", "Bearer $token")
+            .post(body)
+            .build()
+        return execute(req, FaceVerifyResult.serializer())
     }
 }

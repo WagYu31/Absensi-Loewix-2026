@@ -500,6 +500,8 @@ fun AttendanceScreen(
     captureMode?.let { mode ->
         CameraSelfieOrFaceDialog(
             mode = mode,
+            apiClient = authStore.api,
+            authToken = token,
             onDismiss = { captureMode = null },
             onSelfieCaptured = { bytes, livenessOk ->
                 captureMode = null

@@ -191,6 +191,18 @@ struct FaceVerificationInfo: Decodable, Equatable {
     var isRejected: Bool { profileState == "rejected" }
 }
 
+struct FaceVerifyResult: Decodable {
+    let matched: Bool
+    let mode: String
+    let status: String
+    let scorePct: Double
+
+    enum CodingKeys: String, CodingKey {
+        case matched, mode, status
+        case scorePct = "score_pct"
+    }
+}
+
 struct DashboardData: Decodable {
     let serverTimeWIB: String
     let serverDateLabel: String

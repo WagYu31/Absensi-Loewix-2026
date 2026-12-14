@@ -62,11 +62,13 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.FlipCameraAndroid
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -110,6 +112,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import com.gravittitech.absensiloewix.data.APIClient
 import kotlinx.coroutines.delay
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
@@ -151,10 +154,13 @@ private val GojekEmerald = Color(0xFF00AA13)
 private val GojekEmeraldGlow = Color(0xFF22C55E)
 private val GojekWarnAmber = Color(0xFFF59E0B)
 private val GojekScanBlue = Color(0xFF38BDF8)
+private val GojekRejectRed = Color(0xFFF43F5E)
 
 @Composable
 fun CameraSelfieOrFaceDialog(
     mode: CameraCaptureMode,
+    apiClient: APIClient? = null,
+    authToken: String? = null,
     onDismiss: () -> Unit,
     onSelfieCaptured: (jpegBytes: ByteArray, livenessPassed: Boolean) -> Unit = { _, _ -> },
     onEnrollCaptured: (FaceEnrollResult) -> Unit = {}
@@ -207,9 +213,50 @@ fun CameraSelfieOrFaceDialog(
     var leftBytes by remember { mutableStateOf<ByteArray?>(null) }
     var firstYawSign by remember { mutableIntStateOf(0) }
 
+    // Server identity verification state before leaving camera
+    var pendingServerCheckBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var isCheckingIdentity by remember { mutableStateOf(false) }
+    var identityRejectMessage by remember { mutableStateOf<String?>(null) }
+
     // Pending result triggers green celebration check before returning to caller
     var pendingVerifySuccess by remember { mutableStateOf<ByteArray?>(null) }
     var pendingEnrollSuccess by remember { mutableStateOf<FaceEnrollResult?>(null) }
+
+    LaunchedEffect(pendingServerCheckBytes) {
+        val bytes = pendingServerCheckBytes ?: return@LaunchedEffect
+        val client = apiClient
+        val tok = authToken
+        if (client == null || tok.isNullOrBlank()) {
+            pendingServerCheckBytes = null
+            ringProgress = 1.0
+            pendingVerifySuccess = bytes
+            return@LaunchedEffect
+        }
+        isCheckingIdentity = true
+        identityRejectMessage = null
+        try {
+            client.verifyFaceIdentity(token = tok, imageBytes = bytes, livenessPassed = true)
+            isCheckingIdentity = false
+            pendingServerCheckBytes = null
+            ringProgress = 1.0
+            pendingVerifySuccess = bytes
+        } catch (err: Throwable) {
+            val msg = err.message ?: "Verifikasi wajah gagal."
+            if (msg.contains("HTTP 404") || msg.contains("HTTP 405")) {
+                isCheckingIdentity = false
+                pendingServerCheckBytes = null
+                ringProgress = 1.0
+                pendingVerifySuccess = bytes
+            } else {
+                isCheckingIdentity = false
+                pendingServerCheckBytes = null
+                ringProgress = 0.0
+                isAligned = false
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                identityRejectMessage = msg
+            }
+        }
+    }
 
     LaunchedEffect(pendingVerifySuccess) {
         val bytes = pendingVerifySuccess ?: return@LaunchedEffect
@@ -367,9 +414,9 @@ fun CameraSelfieOrFaceDialog(
                                                 if (blinked) sawEyeClose = true
                                                 if ((sawEyeClose && leftOpen > 0.58f && rightOpen > 0.58f) || turned) {
                                                     capturedLock = true
-                                                    ringProgress = 1.0
+                                                    ringProgress = 0.92
                                                     val bmp = imageProxyToBitmap(proxy, flipHorizontal = useFrontCamera)
-                                                    pendingVerifySuccess = compressBitmapJpeg(bmp)
+                                                    pendingServerCheckBytes = compressBitmapJpeg(bmp)
                                                 } else {
                                                     ringProgress = if (sawEyeClose) 0.82 else 0.55
                                                 }
@@ -492,10 +539,13 @@ fun CameraSelfieOrFaceDialog(
     }
 
     val isSuccess = pendingVerifySuccess != null || pendingEnrollSuccess != null
+    val isRejected = identityRejectMessage != null
     val animatedProgress by animateFloatAsState(targetValue = ringProgress.toFloat(), label = "scanRing")
     val ringColor by animateColorAsState(
         targetValue = when {
+            isRejected -> GojekRejectRed
             isSuccess -> GojekEmeraldGlow
+            isCheckingIdentity -> GojekScanBlue
             isAligned -> GojekEmeraldGlow
             framingState == FramingState.NO_FACE -> Color.White.copy(alpha = 0.55f)
             framingState == FramingState.TOO_FAR || framingState == FramingState.TOO_CLOSE || framingState == FramingState.OFF_CENTER -> GojekWarnAmber
@@ -602,7 +652,7 @@ fun CameraSelfieOrFaceDialog(
                         drawArc(
                             color = ringColor,
                             startAngle = -90f,
-                            sweepAngle = 360f * animatedProgress.coerceAtLeast(if (isAligned) 0.08f else 0f),
+                            sweepAngle = if (isRejected) 360f else 360f * animatedProgress.coerceAtLeast(if (isAligned) 0.08f else 0f),
                             useCenter = false,
                             topLeft = Offset(ovalLeft, ovalTop),
                             size = Size(oW, oH),
@@ -612,9 +662,40 @@ fun CameraSelfieOrFaceDialog(
                 }
             }
 
-            // Center green success badge dead-center inside the oval aperture
+            // Center spinner / reject X / green success badge dead-center inside the oval aperture
             AnimatedVisibility(
-                visible = isSuccess && hasPermission && cameraError == null,
+                visible = isCheckingIdentity && hasPermission && cameraError == null,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = ovalTopDp + ovalH * 0.5f - 28.dp)
+            ) {
+                CircularProgressIndicator(color = Color.White, strokeWidth = 4.dp, modifier = Modifier.size(56.dp))
+            }
+
+            AnimatedVisibility(
+                visible = isRejected && hasPermission && cameraError == null,
+                enter = scaleIn(tween(240)) + fadeIn(tween(200)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = ovalTopDp + ovalH * 0.5f - 38.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(CircleShape)
+                        .background(GojekRejectRed)
+                        .border(3.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(42.dp))
+                }
+            }
+
+            AnimatedVisibility(
+                visible = isSuccess && !isRejected && hasPermission && cameraError == null,
                 enter = scaleIn(tween(240)) + fadeIn(tween(200)),
                 exit = fadeOut(tween(150)),
                 modifier = Modifier
@@ -746,13 +827,25 @@ fun CameraSelfieOrFaceDialog(
                     Spacer(Modifier.weight(1f))
 
                     // Dynamic Gojek Instruction Card
-                    val (promptTitle, promptSubtitle, badgeTint) = resolveLivePrompt(
-                        mode = mode,
-                        isSuccess = isSuccess,
-                        framing = framingState,
-                        verifyStep = verifyStep,
-                        enrollStep = enrollStep
-                    )
+                    val (promptTitle, promptSubtitle, badgeTint) = when {
+                        isRejected -> Triple(
+                            "Wajah Tidak Cocok!",
+                            identityRejectMessage ?: "Gunakan wajah Anda sendiri.",
+                            GojekRejectRed
+                        )
+                        isCheckingIdentity -> Triple(
+                            "Mencocokkan Wajah...",
+                            "Memverifikasi identitas Anda dengan profil wajah terdaftar",
+                            GojekScanBlue
+                        )
+                        else -> resolveLivePrompt(
+                            mode = mode,
+                            isSuccess = isSuccess,
+                            framing = framingState,
+                            verifyStep = verifyStep,
+                            enrollStep = enrollStep
+                        )
+                    }
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -816,6 +909,25 @@ fun CameraSelfieOrFaceDialog(
                                 lineHeight = 17.sp,
                                 textAlign = TextAlign.Center
                             )
+
+                            if (isRejected) {
+                                Button(
+                                    onClick = {
+                                        identityRejectMessage = null
+                                        verifyStep = VerifyStep.CENTER
+                                        holdMs = 0L
+                                        sawEyeClose = false
+                                        ringProgress = 0.0
+                                        capturedLock = false
+                                    },
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(containerColor = GojekRejectRed)
+                                ) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Scan Ulang Wajah", fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
 
