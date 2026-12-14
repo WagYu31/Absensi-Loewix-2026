@@ -61,7 +61,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.FlipCameraAndroid
-import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WbSunny
@@ -698,15 +698,7 @@ fun CameraSelfieOrFaceDialog(
                             Icon(Icons.Rounded.FlipCameraAndroid, contentDescription = "Putar Kamera", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                     } else {
-                        IconButton(
-                            onClick = { galleryFallback.launch("image/*") },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                        ) {
-                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Galeri", tint = Color.White, modifier = Modifier.size(19.dp))
-                        }
+                        Spacer(Modifier.size(40.dp))
                     }
                 }
 
@@ -847,36 +839,16 @@ fun CameraSelfieOrFaceDialog(
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Rounded.WbSunny, contentDescription = null, tint = GojekWarnAmber, modifier = Modifier.size(15.dp))
-                                Text(
-                                    text = "Lepas masker & pastikan wajah terang",
-                                    color = Color(0xFF9FB0C8),
-                                    fontSize = 11.5.sp
-                                )
-                            }
-
-                            Surface(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable(enabled = !isTakingPhoto && !isSuccess) { takeManualCapture() },
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.12f)
-                            ) {
-                                Text(
-                                    text = "Ambil Manual",
-                                    color = Color.White.copy(alpha = 0.88f),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
+                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = GojekEmeraldGlow, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Anti-Foto & Liveness Detection aktif · Lepas masker",
+                                color = Color(0xFF9FB0C8),
+                                fontSize = 11.5.sp
+                            )
                         }
                     }
                     Spacer(Modifier.height(6.dp))
