@@ -112,6 +112,7 @@ private data class MonthlyFineSummary(
     val totalMinutesCombined: Int,
     val leaveFromLate: Int,
     val carryOutMinutes: Int,
+    val leaveFromMissing: Int,
     val totalLeaveDeducted: Int,
     val isWahyuSpecialQuota: Boolean,
     val freeQuotaMinutes: Int,
@@ -241,7 +242,8 @@ private data class MonthlyFineSummary(
             val carryOut = skema?.carryOutMenit ?: (combinedMin % 480)
             val effMissIn = skema?.tidakAbsenMasuk ?: missIn
             val effMissOut = skema?.tidakAbsenPulang ?: missOut
-            val totalLeaveDed = skema?.potongCutiBulan ?: (cutiTelat + effMissIn + effMissOut)
+            val leaveFromMiss = if (isNewRule) (skema?.potongCutiLupa ?: effMissIn) else 0
+            val totalLeaveDed = skema?.potongCutiBulan ?: (cutiTelat + leaveFromMiss)
 
             val lateFine = if (isNewRule) {
                 0.0
@@ -259,6 +261,7 @@ private data class MonthlyFineSummary(
                 totalMinutesCombined = combinedMin,
                 leaveFromLate = cutiTelat,
                 carryOutMinutes = carryOut,
+                leaveFromMissing = leaveFromMiss,
                 totalLeaveDeducted = totalLeaveDed,
                 isWahyuSpecialQuota = isWahyu,
                 freeQuotaMinutes = b1,
@@ -940,8 +943,8 @@ private fun DendaBreakdownGrid(fines: MonthlyFineSummary) {
             primaryMetric = "${fines.totalMissingCount}",
             unit = "kali",
             subtitle = if (fines.totalMissingCount > 0) "${fines.missingInCount} masuk · ${fines.missingOutCount} pulang" else "Lengkap masuk & pulang",
-            amountText = if (fines.isNewRule) "${fines.totalMissingCount} Hari Cuti" else FormatHelper.rupiah(fines.missingFineRupiah),
-            accent = if (fines.isNewRule) (if (fines.totalMissingCount > 0) c.danger else c.inkSecondary) else (if (fines.missingFineRupiah > 0) c.danger else c.inkSecondary),
+            amountText = if (fines.isNewRule) "${fines.leaveFromMissing} Hari Cuti" else FormatHelper.rupiah(fines.missingFineRupiah),
+            accent = if (fines.isNewRule) (if (fines.leaveFromMissing > 0) c.danger else c.inkSecondary) else (if (fines.missingFineRupiah > 0) c.danger else c.inkSecondary),
             iconBg = c.dangerTint,
             iconColor = c.danger,
             modifier = Modifier.weight(1f)
@@ -1080,9 +1083,9 @@ private fun PenaltyDayCard(record: DailyPenaltyRecord, selectedMonth: Int, isNew
                     PenaltyDetailTag(
                         icon = Icons.Rounded.Cancel,
                         title = "Tidak Absen Pulang",
-                        trailing = if (isNewRule) "Potong 1 Cuti" else "Rp 25.000",
-                        fg = c.danger,
-                        bg = c.dangerTint
+                        trailing = if (isNewRule) "Tidak Potong Cuti" else "Rp 25.000",
+                        fg = if (isNewRule) c.inkSecondary else c.danger,
+                        bg = if (isNewRule) c.surfaceMuted else c.dangerTint
                     )
                 }
             }
@@ -1179,7 +1182,8 @@ private fun FineSchemeCollapsibleCard(fines: MonthlyFineSummary) {
                         SchemeTierRow("Kuota gratis telat bulanan", "Tidak ada", true, c.cerulean)
                         SchemeTierRow("Akumulasi keterlambatan", "480 mnt = 1 Cuti", fines.leaveFromLate > 0, c.warning)
                         SchemeTierRow("Sisa menit (< 480 mnt)", "Dibawa ke bln depan", fines.carryOutMinutes > 0, c.emerald)
-                        SchemeTierRow("Tidak absen (masuk / pulang)", "1 Cuti / kejadian", fines.totalMissingCount > 0, c.danger)
+                        SchemeTierRow("Tidak absen masuk", "1 Cuti / kejadian", fines.missingInCount > 0, c.danger)
+                        SchemeTierRow("Lupa absen pulang", "Tidak potong cuti", false, c.emerald)
                         SchemeTierRow("Saat jatah 12 cuti habis", "(Gaji+Tunj) / 25", false, c.danger)
                     } else {
                         SchemeTierRow("Telat 0 s/d $b1 menit pertama", "Gratis", fines.activeTierIndex == 0, c.emerald)

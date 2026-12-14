@@ -108,7 +108,7 @@ type MonthlyAttendanceLeaveResult struct {
 
 // ComputeSequentialLeaveConversion menghitung konversi menit telat & lupa absen secara berurutan per bulan.
 // Aturan mulai Jan 2027: tidak ada kuota gratis telat; 480 menit = 1 cuti; sisa < 480 menit dibawa ke bulan berikutnya;
-// 1x lupa absen (masuk/pulang) = potong 1 hari cuti.
+// lupa absen masuk = potong 1 hari cuti (lupa absen pulang tidak memotong cuti).
 func ComputeSequentialLeaveConversion(months []MonthlyAttendanceRaw) []MonthlyAttendanceLeaveResult {
 	out := make([]MonthlyAttendanceLeaveResult, 0, len(months))
 	carry := 0

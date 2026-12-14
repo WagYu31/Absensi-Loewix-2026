@@ -193,6 +193,7 @@ data class AttendancePenaltySummary(
     @SerialName("tidak_absen_masuk") val tidakAbsenMasuk: Int = 0,
     @SerialName("tidak_absen_pulang") val tidakAbsenPulang: Int = 0,
     @SerialName("lupa_absen_count") val lupaAbsenCount: Int = 0,
+    @SerialName("potong_cuti_lupa") val potongCutiLupa: Int? = null,
     @SerialName("potong_cuti_bulan") val potongCutiBulan: Int = 0,
     @SerialName("ytd_cuti_telat") val ytdCutiTelat: Int = 0,
     @SerialName("ytd_cuti_lupa") val ytdCutiLupa: Int = 0,

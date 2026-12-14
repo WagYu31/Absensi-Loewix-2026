@@ -30,6 +30,7 @@ private struct MonthlyFineSummary {
     let totalMinutesCombined: Int
     let leaveFromLate: Int
     let carryOutMinutes: Int
+    let leaveFromMissing: Int
     let totalLeaveDeducted: Int
 
     let isWahyuSpecialQuota: Bool
@@ -179,7 +180,8 @@ private struct MonthlyFineSummary {
         let carryOut = skema?.carryOutMenit ?? (combinedMin % 480)
         let effMissIn = skema?.tidakAbsenMasuk ?? missIn
         let effMissOut = skema?.tidakAbsenPulang ?? missOut
-        let totalLeaveDed = skema?.potongCutiBulan ?? (cutiTelat + effMissIn + effMissOut)
+        let leaveFromMiss = isNewRule ? (skema?.potongCutiLupa ?? effMissIn) : 0
+        let totalLeaveDed = skema?.potongCutiBulan ?? (cutiTelat + leaveFromMiss)
 
         // Progressive late fine calculation (legacy <= Dec 2026)
         let rate1: Double = 300
@@ -208,6 +210,7 @@ private struct MonthlyFineSummary {
             totalMinutesCombined: combinedMin,
             leaveFromLate: cutiTelat,
             carryOutMinutes: carryOut,
+            leaveFromMissing: leaveFromMiss,
             totalLeaveDeducted: totalLeaveDed,
             isWahyuSpecialQuota: isWahyu,
             freeQuotaMinutes: b1,
@@ -1090,9 +1093,9 @@ struct HistoryView: View {
                 unit: "kali",
                 subtitle: missingSubtitle(fines),
                 amountText: fines.isNewRule
-                    ? "\(fines.totalMissingCount) Hari Cuti"
+                    ? "\(fines.leaveFromMissing) Hari Cuti"
                     : FormatHelper.rupiah(fines.missingFineRupiah),
-                accent: (fines.isNewRule ? fines.totalMissingCount > 0 : fines.missingFineRupiah > 0) ? DS.danger : DS.inkSecondary,
+                accent: (fines.isNewRule ? fines.leaveFromMissing > 0 : fines.missingFineRupiah > 0) ? DS.danger : DS.inkSecondary,
                 iconBg: DS.dangerTint,
                 iconColor: DS.danger
             )
@@ -1314,11 +1317,11 @@ struct HistoryView: View {
 
                 if record.isMissingOut {
                     penaltyDetailTag(
-                        icon: "xmark.circle.fill",
+                        icon: selectedYear >= 2027 ? "info.circle.fill" : "xmark.circle.fill",
                         title: "Tidak Absen Pulang",
-                        trailing: selectedYear >= 2027 ? "Potong 1 Cuti" : "Rp 25.000",
-                        fg: DS.danger,
-                        bg: DS.dangerTint
+                        trailing: selectedYear >= 2027 ? "Tidak Potong Cuti" : "Rp 25.000",
+                        fg: selectedYear >= 2027 ? DS.inkSecondary : DS.danger,
+                        bg: selectedYear >= 2027 ? DS.surfaceMuted : DS.dangerTint
                     )
                 }
             }
@@ -1466,10 +1469,16 @@ struct HistoryView: View {
                             accent: DS.emerald
                         )
                         schemeRow(
-                            label: "Tidak absen (masuk / pulang)",
+                            label: "Tidak absen masuk",
                             rate: "1 Cuti / kejadian",
-                            isActive: fines.totalMissingCount > 0,
+                            isActive: fines.missingInCount > 0,
                             accent: DS.danger
+                        )
+                        schemeRow(
+                            label: "Lupa absen pulang",
+                            rate: "Tidak potong cuti",
+                            isActive: false,
+                            accent: DS.emerald
                         )
                         schemeRow(
                             label: "Saat jatah 12 cuti habis",

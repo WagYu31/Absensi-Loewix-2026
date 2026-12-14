@@ -10,6 +10,8 @@ if (isAttendanceLeaveRuleActive($tahun, $bulan)) {
     $cutiTelat = (int)($stat['cuti_dari_telat'] ?? 0);
     $carryOut = (int)($stat['carry_out_menit'] ?? 0);
     $lupa = (int)($stat['lupa_absen_count'] ?? 0);
+    $lupaMasuk = (int)($stat['tidak_absen_masuk'] ?? 0);
+    $lupaPulang = (int)($stat['tidak_absen_pulang'] ?? 0);
     $totalHadir = (int)($stat['hadir_bulan'] ?? 0);
     $totalCuti = (int)($stat['cuti_hari_bulan'] ?? 0);
     $totalAlfa = (int)($stat['alfa_bulan'] ?? 0);
@@ -26,11 +28,12 @@ if (isAttendanceLeaveRuleActive($tahun, $bulan)) {
 
     $tidakAbsenBadge = ($lupa > 0)
         ? "<span class='badge bg-danger-subtle text-danger border border-danger-subtle fw-bold px-2 py-1'>" . $lupa . "x</span>"
+          . " <small class='text-muted d-block'>(M:" . $lupaMasuk . " P:" . $lupaPulang . ")</small>"
         : "<span class='text-muted'>0</span>";
 
-    $lupaCutiCell = ($lupa > 0)
-        ? "<span class='badge bg-danger-subtle text-danger border border-danger-subtle fw-bold px-2 py-1'>" . $lupa . " Hari</span>"
-        : "<span class='text-muted'>0</span>";
+    $lupaCutiCell = ($lupaMasuk > 0)
+        ? "<span class='badge bg-danger-subtle text-danger border border-danger-subtle fw-bold px-2 py-1'>" . $lupaMasuk . " Hari</span>"
+        : ($lupaPulang > 0 ? "<span class='text-muted small'>0 Hari (Plg)</span>" : "<span class='text-muted'>0</span>");
 
     $hadirBadge = "<span class='badge bg-success-subtle text-success border border-success-subtle fw-bold px-2 py-1'>" . $totalHadir . "</span>";
     $cutiBadge = ($totalCuti > 0)

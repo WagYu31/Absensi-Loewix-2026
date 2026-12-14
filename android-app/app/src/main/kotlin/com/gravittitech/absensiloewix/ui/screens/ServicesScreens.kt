@@ -646,7 +646,7 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                             if (d.stats.isNewRule || d.stats.potongAbsensi > 0 || d.stats.sisaMenitCarry > 0) {
                                 Surface(shape = RoundedCornerShape(10.dp), color = c.ceruleanTint.copy(alpha = 0.65f)) {
                                     Text(
-                                        "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa) · Sisa telat ${d.stats.sisaMenitCarry}/480 mnt",
+                                        "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa msk) · Sisa telat ${d.stats.sisaMenitCarry}/480 mnt",
                                         fontSize = 11.5.sp,
                                         color = c.inkSecondary,
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)

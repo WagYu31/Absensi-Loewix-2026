@@ -22,6 +22,7 @@ type AttendancePenaltySummary struct {
 	MissingInCount     int  `json:"tidak_absen_masuk"`
 	MissingOutCount    int  `json:"tidak_absen_pulang"`
 	MissingTotalCount  int  `json:"lupa_absen_count"`
+	LeaveFromMissing   int  `json:"potong_cuti_lupa"`
 	TotalLeaveDeducted int  `json:"potong_cuti_bulan"`
 	YTDCutiTelat       int  `json:"ytd_cuti_telat"`
 	YTDCutiLupa        int  `json:"ytd_cuti_lupa"`
@@ -307,7 +308,7 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 				Year:              y,
 				Month:             m,
 				RawLateMinutes:    lateMenit,
-				MissingPunchCount: missIn + missOut,
+				MissingPunchCount: missIn, // Hanya lupa absen masuk yang memotong cuti; lupa pulang tidak memotong cuti
 			})
 		}
 	}
@@ -336,7 +337,8 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 		CarryOutMinutes:    last.CarryOutMinutes,
 		MissingInCount:     md.inCount,
 		MissingOutCount:    md.outCount,
-		MissingTotalCount:  last.MissingPunchCount,
+		MissingTotalCount:  md.inCount + md.outCount,
+		LeaveFromMissing:   md.inCount,
 		TotalLeaveDeducted: last.TotalLeaveDeducted,
 		YTDCutiTelat:       ytdTelat,
 		YTDCutiLupa:        ytdLupa,

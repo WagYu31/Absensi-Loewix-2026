@@ -386,7 +386,7 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                 <hr class="my-2">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <?php if ($is_new_leave_rule): ?>
-                                    <p class="mb-0 text-sm">Potong: <strong class="text-danger"><?php echo ($jumlah_tidak_absen_masuk + $jumlah_tidak_absen_pulang); ?> Hari Cuti</strong></p>
+                                    <p class="mb-0 text-sm">Potong: <strong class="text-danger"><?php echo (int)$jumlah_tidak_absen_masuk; ?> Hari Cuti</strong> <small class="text-muted">(Lupa pulang tdk potong)</small></p>
                                     <?php else: ?>
                                     <p class="mb-0 text-sm">Denda: <strong class="text-danger">Rp <?php echo number_format($denda_tidak_absen, 0, ',', '.'); ?></strong></p>
                                     <?php endif; ?>
@@ -437,8 +437,12 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                 <div class="fine-info-amount">Tidak hangus (dibawa ke bulan berikutnya)</div>
                             </div>
                             <div class="fine-info-row">
-                                <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Tidak absen (masuk/pulang)</div>
+                                <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Tidak absen masuk</div>
                                 <div class="fine-info-amount">1 hari cuti <span class="per-unit">/kejadian</span></div>
+                            </div>
+                            <div class="fine-info-row">
+                                <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Lupa absen pulang</div>
+                                <div class="fine-info-amount">Tidak memotong cuti</div>
                             </div>
                             <div class="fine-info-row">
                                 <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Jika jatah cuti tahunan (12 hari) habis</div>
@@ -526,7 +530,7 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                     <div class="text-muted small fw-semibold">Total Tidak Absen</div>
                                     <div class="fs-4 fw-bold text-dark my-1"><?php echo ($jumlah_tidak_absen_masuk + $jumlah_tidak_absen_pulang); ?> <small class="fs-6 text-muted">kali</small></div>
                                     <?php if ($is_new_leave_rule): ?>
-                                    <div class="small text-danger fw-semibold">Potong <?php echo ($jumlah_tidak_absen_masuk + $jumlah_tidak_absen_pulang); ?> Hari Cuti</div>
+                                    <div class="small text-danger fw-semibold">Potong <?php echo (int)$jumlah_tidak_absen_masuk; ?> Hari Cuti (Pulang tdk potong)</div>
                                     <?php else: ?>
                                     <div class="small text-danger fw-semibold">Denda: Rp <?php echo number_format($denda_tidak_absen, 0, ',', '.'); ?></div>
                                     <?php endif; ?>

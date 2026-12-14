@@ -7,7 +7,8 @@
  * - Tidak ada kuota gratis keterlambatan (menit ke-1 langsung dihitung).
  * - 1 hari cuti = 480 menit keterlambatan.
  * - Sisa menit keterlambatan (< 480 menit) TIDAK hangus, dibawa otomatis ke bulan berikutnya.
- * - 1 kali lupa absen (tidak absen masuk / tidak absen pulang) = potong 1 hari cuti.
+ * - Lupa absen masuk (tidak absen masuk) = potong 1 hari cuti.
+ * - Lupa absen pulang (tidak absen pulang) = TIDAK memotong cuti tahunan.
  * - Jika jatah cuti tahunan (12 hari) habis, kelebihan hari cuti memotong gaji proporsional
  *   (Gaji Pokok + Tunjangan Jabatan + TMK) / 25 per hari melalui perhitungan Denda Cuti.
  * - Periode <= Desember 2026 tetap menggunakan aturan denda Rupiah lama.
@@ -110,6 +111,7 @@ if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
                 'tidak_absen_masuk' => 0,
                 'tidak_absen_pulang' => 0,
                 'lupa_absen' => 0,
+                'lupa_absen_potong' => 0,
                 'hadir' => count($attendanceByDate),
                 'cuti' => 0,
                 'alfa' => 0,
@@ -206,6 +208,7 @@ if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
             'tidak_absen_masuk' => $tidakAbsenMasuk,
             'tidak_absen_pulang' => $tidakAbsenPulang,
             'lupa_absen' => $tidakAbsenMasuk + $tidakAbsenPulang,
+            'lupa_absen_potong' => $tidakAbsenMasuk,
             'hadir' => $totalHadir,
             'cuti' => $totalCuti,
             'alfa' => $totalAlfa,
@@ -450,7 +453,7 @@ if (!function_exists('computeAttendanceLeaveMapForAll')) {
                 $totalMenit = $carry + $m['menit_terlambat'];
                 $cutiTelat = intdiv($totalMenit, MINUTES_PER_LEAVE_DAY);
                 $carryOut = $totalMenit % MINUTES_PER_LEAVE_DAY;
-                $cutiLupa = $m['lupa_absen'];
+                $cutiLupa = (int)($m['lupa_absen_potong'] ?? $m['tidak_absen_masuk']);
                 $potongBulan = $cutiTelat + $cutiLupa;
 
                 if ($cursorY === $targetYear) {
@@ -621,7 +624,7 @@ if (!function_exists('computeAttendanceLeaveForEmployee')) {
             $totalMenit = $carry + $m['menit_terlambat'];
             $cutiTelat = intdiv($totalMenit, MINUTES_PER_LEAVE_DAY);
             $carryOut = $totalMenit % MINUTES_PER_LEAVE_DAY;
-            $cutiLupa = $m['lupa_absen'];
+            $cutiLupa = (int)($m['lupa_absen_potong'] ?? $m['tidak_absen_masuk']);
             $potongBulan = $cutiTelat + $cutiLupa;
 
             if ($cursorY === $targetYear) {

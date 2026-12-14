@@ -173,7 +173,7 @@ struct LeaveView: View {
                     Image(systemName: "clock.badge.exclamationmark")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(DS.cerulean)
-                    Text("Absensi: \(stats.potongAbsensi ?? 0) hr (\(stats.potongTelat ?? 0) telat, \(stats.potongLupa ?? 0) lupa) · Sisa telat \(stats.sisaMenitCarry ?? 0)/480 mnt")
+                    Text("Absensi: \(stats.potongAbsensi ?? 0) hr (\(stats.potongTelat ?? 0) telat, \(stats.potongLupa ?? 0) lupa msk) · Sisa telat \(stats.sisaMenitCarry ?? 0)/480 mnt")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(DS.inkSecondary)
                     Spacer(minLength: 0)

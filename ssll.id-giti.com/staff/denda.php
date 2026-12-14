@@ -276,7 +276,7 @@ if ($result_locked && $result_locked->num_rows > 0) {
                     <i class="fa-solid fa-calendar-minus fs-4 text-primary mt-1"></i>
                     <div class="small">
                         <strong>Kebijakan Baru Mulai 1 Jan 2027 (Periode Absensi <?php echo ($bulanNames[sprintf('%02d', $absensi_bulan)] ?? $absensi_bulan) . ' ' . $absensi_tahun; ?>):</strong><br>
-                        Keterlambatan &amp; lupa absen tidak lagi menghasilkan denda Rupiah otomatis di halaman ini. Setiap <strong>480 menit</strong> telat = potong 1 cuti (sisa menit terbawa ke bulan berikut) &amp; <strong>1x lupa absen</strong> = potong 1 cuti. Hanya denda manual (bila ada) yang tercatat pada tabel di bawah.
+                        Keterlambatan &amp; lupa absen masuk tidak lagi menghasilkan denda Rupiah otomatis di halaman ini. Setiap <strong>480 menit</strong> telat = potong 1 cuti (sisa menit terbawa ke bulan berikut) &amp; <strong>lupa absen masuk</strong> = potong 1 cuti (lupa absen pulang tidak memotong cuti). Hanya denda manual (bila ada) yang tercatat pada tabel di bawah.
                     </div>
                 </div>
                 <?php endif; ?>
@@ -477,7 +477,14 @@ if ($result_locked && $result_locked->num_rows > 0) {
                                                 <?php endif; ?>
                                             </td>
                                             <td class="text-center">
-                                                <?php echo ((int)$aRow['lupa_absen_count'] > 0) ? '<span class="badge bg-danger-subtle text-danger fw-bold">' . (int)$aRow['lupa_absen_count'] . 'x</span>' : '<span class="text-muted">0</span>'; ?>
+                                                <?php if ((int)$aRow['lupa_absen_count'] > 0): ?>
+                                                    <span class="badge bg-danger-subtle text-danger fw-bold"><?php echo (int)$aRow['tidak_absen_masuk']; ?>x Msk</span>
+                                                    <?php if ((int)$aRow['tidak_absen_pulang'] > 0): ?>
+                                                        <small class="text-muted d-block"><?php echo (int)$aRow['tidak_absen_pulang']; ?>x Plg (tdk potong)</small>
+                                                    <?php endif; ?>
+                                                <?php else: ?>
+                                                    <span class="text-muted">0</span>
+                                                <?php endif; ?>
                                             </td>
                                             <td class="text-center">
                                                 <?php echo ((int)$aRow['potong_cuti_bulan'] > 0) ? '<span class="badge bg-warning text-dark fw-bold px-2.5 py-1">' . (int)$aRow['potong_cuti_bulan'] . ' Hari Cuti</span>' : '<span class="text-muted">0 Hari</span>'; ?>

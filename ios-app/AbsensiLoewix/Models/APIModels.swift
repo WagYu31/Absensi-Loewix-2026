@@ -282,6 +282,7 @@ struct AttendancePenaltySummary: Decodable {
     let tidakAbsenMasuk: Int
     let tidakAbsenPulang: Int
     let lupaAbsenCount: Int
+    let potongCutiLupa: Int?
     let potongCutiBulan: Int
     let ytdCutiTelat: Int
     let ytdCutiLupa: Int
@@ -298,6 +299,7 @@ struct AttendancePenaltySummary: Decodable {
         case tidakAbsenMasuk = "tidak_absen_masuk"
         case tidakAbsenPulang = "tidak_absen_pulang"
         case lupaAbsenCount = "lupa_absen_count"
+        case potongCutiLupa = "potong_cuti_lupa"
         case potongCutiBulan = "potong_cuti_bulan"
         case ytdCutiTelat = "ytd_cuti_telat"
         case ytdCutiLupa = "ytd_cuti_lupa"
