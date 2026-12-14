@@ -5,6 +5,7 @@ if (!isset($_SESSION['nip']) || !in_array($_SESSION['role'], ['admin', 'superadm
     exit();
 }
 include '../conn.php';
+include_once __DIR__ . '/../attendance_penalty_helper.php';
 
 $role = $_SESSION['role'];
 
@@ -13,6 +14,7 @@ $tahun = $_REQUEST['tahun'] ?? date('Y');
 $selected_karyawan = $_REQUEST['karyawan'] ?? '';
 $selected_shift = $_REQUEST['shift'] ?? '';
 $selected_status = $_REQUEST['status_filter'] ?? '';
+$is_new_leave_rule = isAttendanceLeaveRuleActive($tahun, $bulan);
 
 $bulanNames = [
     '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
@@ -310,6 +312,13 @@ if ($res_kar_drop) {
                         </div>
                     </div>
 
+                    <?php if ($is_new_leave_rule): ?>
+                    <div class="alert alert-info border-0 rounded-0 mb-0 px-3 py-2 small" style="background: rgba(14, 165, 233, 0.08); color: #0369a1; border-bottom: 1px solid rgba(14, 165, 233, 0.18) !important;">
+                        <i class="fa-solid fa-circle-info me-1.5"></i>
+                        <strong>Kebijakan Baru (Mulai 1 Jan 2027):</strong> Tidak ada kuota gratis telat & denda Rupiah absensi. Setiap <strong>480 menit</strong> telat = <strong>potong 1 cuti</strong> (sisa menit dibawa ke bulan berikut) &amp; <strong>1x lupa absen = potong 1 cuti</strong>. Kelebihan di atas 12 cuti otomatis memotong gaji.
+                    </div>
+                    <?php endif; ?>
+
                     <div class="card-body p-0">
                         <div class="table-responsive">
                             <table class="table table-hover text-center align-middle mb-0" id="rekapTable" style="font-size: 0.86rem;">
@@ -323,13 +332,20 @@ if ($res_kar_drop) {
                                         <th rowspan="2" class="border-start">Hadir</th>
                                         <th rowspan="2">Cuti</th>
                                         <th rowspan="2">Alfa</th>
-                                        <th rowspan="2" class="border-start" style="background:#e2e8f0; color:#0f172a;">Total Denda</th>
+                                        <th rowspan="2" class="border-start" style="background:#e2e8f0; color:#0f172a;"><?php echo $is_new_leave_rule ? 'Total Potong Cuti' : 'Total Denda'; ?></th>
                                     </tr>
                                     <tr>
-                                        <th class="border-start">Menit</th>
-                                        <th>Rupiah</th>
-                                        <th class="border-start">Jumlah</th>
-                                        <th>Rupiah</th>
+                                        <?php if ($is_new_leave_rule): ?>
+                                            <th class="border-start">Menit (+Sisa Lalu)</th>
+                                            <th>Potong Cuti &amp; Sisa</th>
+                                            <th class="border-start">Jumlah</th>
+                                            <th>Potong Cuti</th>
+                                        <?php else: ?>
+                                            <th class="border-start">Menit</th>
+                                            <th>Rupiah</th>
+                                            <th class="border-start">Jumlah</th>
+                                            <th>Rupiah</th>
+                                        <?php endif; ?>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -345,9 +361,13 @@ if ($res_kar_drop) {
                                     
                                     $sql .= " ORDER BY nama ASC";
                                     $result = $conn->query($sql);
+                                    $rows_karyawan_absen = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+                                    $absensi_penalty_map = $is_new_leave_rule
+                                        ? computeAttendanceLeaveMapForAll($conn, $rows_karyawan_absen, (int)$tahun, (int)$bulan)
+                                        : [];
                                     
-                                    if ($result && $result->num_rows > 0) {
-                                        while ($row = $result->fetch_assoc()) {
+                                    if (!empty($rows_karyawan_absen)) {
+                                        foreach ($rows_karyawan_absen as $row) {
                                             $nik = $row['nik'] ?? '-'; 
                                             $nama = $row['nama'] ?? '-';
                                             $shifting = $row['shifting'] ?? '-';

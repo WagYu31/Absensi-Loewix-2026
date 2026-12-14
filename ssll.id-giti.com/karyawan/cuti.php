@@ -69,12 +69,14 @@ if ($result_quota && $result_quota->num_rows > 0) {
 $result_quota->close();
 
 $tanggal_masuk_karyawan = null;
-$stmt_tgl = $conn->prepare("SELECT tanggal_masuk FROM karyawan WHERE nip = ? LIMIT 1");
+$emp_row_cuti = [];
+$stmt_tgl = $conn->prepare("SELECT nip, nik, pin_absen, shifting, nama, tanggal_masuk FROM karyawan WHERE nip = ? LIMIT 1");
 $stmt_tgl->bind_param("s", $loggedInUserNip);
 $stmt_tgl->execute();
 $result_tgl = $stmt_tgl->get_result();
 if ($row_tgl = $result_tgl->fetch_assoc()) {
     $tanggal_masuk_karyawan = $row_tgl['tanggal_masuk'];
+    $emp_row_cuti = $row_tgl;
 }
 $stmt_tgl->close();
 
@@ -138,6 +140,15 @@ if ($result_stats) {
     $result_stats->close();
 }
 $sql_stats->close();
+include_once __DIR__ . '/../attendance_penalty_helper.php';
+$stats['potong_absensi'] = 0;
+$stats['sisa_menit_carry'] = 0;
+if (isAttendanceLeaveRuleActive($current_year, (int)date('n')) && !empty($emp_row_cuti)) {
+    $abs_cuti_res = computeAttendanceLeaveForEmployee($conn, $emp_row_cuti, (int)$current_year, (int)date('n'));
+    $stats['potong_absensi'] = (int)($abs_cuti_res['ytd_potong_cuti_absensi'] ?? 0);
+    $stats['sisa_menit_carry'] = (int)($abs_cuti_res['carry_out_menit'] ?? 0);
+    $stats['terpakai_potong'] += $stats['potong_absensi'];
+}
 $stats['sisa'] = $stats['jatah'] - $stats['terpakai_potong'];
 
 $riwayat_cuti_list = [];
@@ -397,12 +408,18 @@ $asset_version = time();
                             <div class="stat-card-3d stat-card-terpakai">
                                 <div class="stat-card-title text-danger">Terpakai</div>
                                 <div class="stat-card-val"><?php echo $stats['terpakai_potong']; ?></div>
+                                <?php if (($stats['potong_absensi'] ?? 0) > 0): ?>
+                                    <div class="text-danger mt-1" style="font-size:0.65rem;font-weight:700;">Termasuk <?php echo $stats['potong_absensi']; ?>hr telat/lupa</div>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <div class="col-4 col-md-2">
                             <div class="stat-card-3d stat-card-sisa">
                                 <div class="stat-card-title text-success">Sisa Cuti</div>
                                 <div class="stat-card-val"><?php echo $stats['sisa']; ?></div>
+                                <?php if (isAttendanceLeaveRuleActive($current_year, (int)date('n'))): ?>
+                                    <div class="text-muted mt-1" style="font-size:0.65rem;font-weight:700;">Sisa telat: <?php echo (int)($stats['sisa_menit_carry'] ?? 0); ?>/480m</div>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>

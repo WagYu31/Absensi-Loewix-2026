@@ -7,7 +7,8 @@ if (!isset($_SESSION['nip']) || !in_array($_SESSION['role'], ['admin', 'superadm
 }
 
 include '../conn.php';
-include '../get-kar-login-data.php'; 
+include '../get-kar-login-data.php';
+include_once __DIR__ . '/../attendance_penalty_helper.php';
 
 $real_current_month = date('Y-m');
 $selected_month = $_GET['month'] ?? $real_current_month;
@@ -51,9 +52,11 @@ $result_quota->close();
 
 $employees = [];
 $nik_to_nip_map = [];
-$result_kar = $conn->query("SELECT nip, nik, nama, tanggal_masuk FROM karyawan WHERE status_karyawan = 'aktif' AND nip != '001' ORDER BY nama ASC");
+$karyawan_rows_for_absensi = [];
+$result_kar = $conn->query("SELECT nip, nik, nama, tanggal_masuk, shifting, pin_absen FROM karyawan WHERE status_karyawan = 'aktif' AND nip != '001' ORDER BY nama ASC");
 if ($result_kar) {
     while ($row = $result_kar->fetch_assoc()) {
+        $karyawan_rows_for_absensi[] = $row;
         $nip = $row['nip'];
         $nik = $row['nik'];
         $nik_to_nip_map[$nik] = $nip;
@@ -78,6 +81,8 @@ if ($result_kar) {
             'cuti_khusus' => 0,
             'cuti_lainnya' => 0,
             'terpakai_potong' => 0,
+            'potong_absensi' => 0,
+            'sisa_menit_carry' => 0,
             'tidak_potong' => 0,
             'hadir_bulan' => 0,
             'hadir_ytd' => 0,
@@ -157,6 +162,18 @@ if ($result_cuti) {
         }
     }
     $result_cuti->close();
+}
+
+if (isAttendanceLeaveRuleActive($current_year, $month_num)) {
+    $absensi_cuti_map = computeAttendanceLeaveMapForAll($conn, $karyawan_rows_for_absensi, (int)$current_year, (int)$month_num);
+    foreach ($absensi_cuti_map as $nipKey => $absStats) {
+        if (isset($employees[$nipKey])) {
+            $potAbs = (int)($absStats['ytd_potong_cuti_absensi'] ?? 0);
+            $employees[$nipKey]['potong_absensi'] = $potAbs;
+            $employees[$nipKey]['sisa_menit_carry'] = (int)($absStats['carry_out_menit'] ?? 0);
+            $employees[$nipKey]['terpakai_potong'] += $potAbs;
+        }
+    }
 }
 
 foreach ($employees as &$data) { 
@@ -248,7 +265,12 @@ unset($data);
                                                 <td class="text-center"><?php echo $data['cuti_khusus']; ?></td>
                                                 <td class="text-center"><?php echo $data['cuti_lainnya']; ?></td>
                                                 <td class="text-center text-bold <?php echo ($data['tidak_potong'] > 0) ? 'text-success-custom' : ''; ?>"><?php echo $data['tidak_potong']; ?></td>
-                                                <td class="text-center text-bold <?php echo ($data['terpakai_potong'] > 0) ? 'text-danger-custom' : ''; ?>"><?php echo $data['terpakai_potong']; ?></td>
+                                                <td class="text-center text-bold <?php echo ($data['terpakai_potong'] > 0) ? 'text-danger-custom' : ''; ?>">
+                                                    <?php echo $data['terpakai_potong']; ?>
+                                                    <?php if (($data['potong_absensi'] ?? 0) > 0 || ($data['sisa_menit_carry'] ?? 0) > 0): ?>
+                                                        <div style="font-size:0.7rem;" class="text-muted fw-normal">Abs: <?php echo $data['potong_absensi']; ?>hr (<?php echo $data['sisa_menit_carry']; ?>/480m)</div>
+                                                    <?php endif; ?>
+                                                </td>
                                                 <td class="text-center text-bold"><?php echo $data['jatah']; ?></td>
                                                 <td class="text-center text-bold text-danger-custom"><?php echo $data['terpakai_potong']; ?></td>
                                                 <?php $sisa_cuti_class = ($data['sisa'] < 0) ? 'text-danger' : 'text-success'; ?>

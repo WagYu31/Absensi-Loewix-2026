@@ -7,6 +7,7 @@ if (!isset($_SESSION['nip']) || $_SESSION['role'] !== 'superadmin') {
 }
 
 include '../conn.php';
+include_once __DIR__ . '/../attendance_penalty_helper.php';
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['bulan'])) {
     $bulan_gaji = $_POST["bulan"];
@@ -54,7 +55,7 @@ if (isset($_GET['deleteID'])) {
 }
 
 // Query List Karyawan Aktif
-$sql_karyawan = "SELECT nip, nik, nama, gaji_pokok, tunjangan, jenis_gaji, nama_bank, nama_pemilik_rekening, nomor_rekening, tanggal_masuk FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326') ";
+$sql_karyawan = "SELECT nip, nik, nama, gaji_pokok, tunjangan, jenis_gaji, nama_bank, nama_pemilik_rekening, nomor_rekening, tanggal_masuk, shifting, pin_absen FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326') ";
 
 if (!empty($selected_karyawan)) {
     $sql_karyawan .= " AND (nik = '$selected_karyawan' OR nip = '$selected_karyawan') ";
@@ -148,6 +149,9 @@ if (!function_exists('hitungHariKerjaCuti')) {
 // --- BULK HIGH-PERFORMANCE QUERY 2 & 3: LEAVE RECORDS ---
 $cuti_ytd_map = [];
 $cuti_bulan_map = [];
+$absensi_leave_denda_map = isAttendanceLeaveRuleActive($tahun_denda, $bulan_denda)
+    ? computeAttendanceLeaveMapForAll($conn, $karyawan_list, (int)$tahun_denda, (int)$bulan_denda)
+    : [];
 
 $year_start_denda_str = "$tahun_denda-01-01";
 $end_date_denda_month_str = $end_date_denda_dt->format('Y-m-d');
@@ -541,6 +545,11 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
                                                     $cuti_start_bulan = new DateTime(max($cuti_row_bulan['tgl_mulai'], $start_date_denda_month_str));
                                                     $cuti_end_bulan = new DateTime(min($cuti_row_bulan['tgl_selesai'], $end_date_denda_month_str));
                                                     $total_cuti_terpakai_bulan_ini += hitungHariKerjaCuti($cuti_start_bulan->format('Y-m-d'), $cuti_end_bulan->format('Y-m-d'), $holidays);
+                                                }
+
+                                                if (isset($absensi_leave_denda_map[$nip])) {
+                                                    $total_cuti_terpakai_ytd += (int)($absensi_leave_denda_map[$nip]['ytd_potong_cuti_absensi'] ?? 0);
+                                                    $total_cuti_terpakai_bulan_ini += (int)($absensi_leave_denda_map[$nip]['potong_cuti_bulan'] ?? 0);
                                                 }
                                                 
                                                 $hari_kena_denda = 0;

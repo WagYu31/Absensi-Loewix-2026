@@ -1,4 +1,63 @@
 <?php
+include_once __DIR__ . '/../attendance_penalty_helper.php';
+
+if (isAttendanceLeaveRuleActive($tahun, $bulan)) {
+    $nipRow = $row['nip'] ?? '';
+    $stat = $absensi_penalty_map[$nipRow] ?? computeAttendanceLeaveForEmployee($conn, $row, (int)$tahun, (int)$bulan);
+    $rawTelat = (int)($stat['raw_telat_menit'] ?? 0);
+    $carryIn = (int)($stat['carry_in_menit'] ?? 0);
+    $totalMenit = (int)($stat['total_menit_terhitung'] ?? 0);
+    $cutiTelat = (int)($stat['cuti_dari_telat'] ?? 0);
+    $carryOut = (int)($stat['carry_out_menit'] ?? 0);
+    $lupa = (int)($stat['lupa_absen_count'] ?? 0);
+    $totalHadir = (int)($stat['hadir_bulan'] ?? 0);
+    $totalCuti = (int)($stat['cuti_hari_bulan'] ?? 0);
+    $totalAlfa = (int)($stat['alfa_bulan'] ?? 0);
+    $totalPotongCuti = (int)($stat['potong_cuti_bulan'] ?? 0);
+
+    $menitBadge = ($totalMenit > 0)
+        ? "<span class='badge bg-warning-subtle text-dark border border-warning fw-bold px-2 py-1'>" . $rawTelat . " m</span>"
+          . ($carryIn > 0 ? " <small class='text-muted d-block'>(+" . $carryIn . "m lalu)</small>" : "")
+        : "<span class='text-muted'>0</span>";
+
+    $telatCutiCell = ($cutiTelat > 0)
+        ? "<span class='badge bg-warning text-dark fw-bold px-2 py-1'>" . $cutiTelat . " Hari</span> <small class='text-muted d-block'>Sisa " . $carryOut . "/480m</small>"
+        : ($carryOut > 0 ? "<span class='text-secondary fw-semibold'>0 Hari</span> <small class='text-muted d-block'>Akum. " . $carryOut . "/480m</small>" : "<span class='text-muted'>0</span>");
+
+    $tidakAbsenBadge = ($lupa > 0)
+        ? "<span class='badge bg-danger-subtle text-danger border border-danger-subtle fw-bold px-2 py-1'>" . $lupa . "x</span>"
+        : "<span class='text-muted'>0</span>";
+
+    $lupaCutiCell = ($lupa > 0)
+        ? "<span class='badge bg-danger-subtle text-danger border border-danger-subtle fw-bold px-2 py-1'>" . $lupa . " Hari</span>"
+        : "<span class='text-muted'>0</span>";
+
+    $hadirBadge = "<span class='badge bg-success-subtle text-success border border-success-subtle fw-bold px-2 py-1'>" . $totalHadir . "</span>";
+    $cutiBadge = ($totalCuti > 0)
+        ? "<span class='badge bg-info-subtle text-info border border-info-subtle fw-bold px-2 py-1'>" . $totalCuti . "</span>"
+        : "<span class='text-muted'>0</span>";
+    $alfaBadge = ($totalAlfa > 0)
+        ? "<span class='badge bg-danger text-white fw-bold px-2 py-1'>" . $totalAlfa . "</span>"
+        : "<span class='text-muted'>0</span>";
+
+    $totalPotongBadge = ($totalPotongCuti > 0)
+        ? "<span class='badge bg-danger-subtle text-danger border border-danger-subtle fw-bold px-2.5 py-1 fs-6'>" . $totalPotongCuti . " Hari Cuti</span>"
+          . ($carryOut > 0 ? " <small class='text-muted d-block'>+" . $carryOut . "m bln dpn</small>" : "")
+        : ($carryOut > 0
+            ? "<span class='badge bg-light text-dark border fw-semibold px-2 py-1'>0 Hari</span> <small class='text-muted d-block'>Sisa " . $carryOut . "m</small>"
+            : "<span class='text-muted font-monospace'>0 Hari</span>");
+
+    echo "<td>" . $menitBadge . "</td>";
+    echo "<td>" . $telatCutiCell . "</td>";
+    echo "<td>" . $tidakAbsenBadge . "</td>";
+    echo "<td>" . $lupaCutiCell . "</td>";
+    echo "<td>" . $hadirBadge . "</td>";
+    echo "<td>" . $cutiBadge . "</td>";
+    echo "<td>" . $alfaBadge . "</td>";
+    echo "<td style='background: rgba(241, 245, 249, 0.7);'>" . $totalPotongBadge . "</td>";
+    return;
+}
+
 $total_menit_terlambat = 0;
 $total_tidak_absen_masuk = 0;
 $total_tidak_absen_pulang = 0;

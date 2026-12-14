@@ -271,6 +271,40 @@ struct DailyHistoryItem: Decodable, Identifiable {
     }
 }
 
+struct AttendancePenaltySummary: Decodable {
+    let isNewRule: Bool
+    let menitPerCuti: Int
+    let rawTelatMenit: Int
+    let carryInMenit: Int
+    let totalMenitTerhitung: Int
+    let potongCutiTelat: Int
+    let carryOutMenit: Int
+    let tidakAbsenMasuk: Int
+    let tidakAbsenPulang: Int
+    let lupaAbsenCount: Int
+    let potongCutiBulan: Int
+    let ytdCutiTelat: Int
+    let ytdCutiLupa: Int
+    let ytdPotongCutiAbsensi: Int
+
+    enum CodingKeys: String, CodingKey {
+        case isNewRule = "is_new_rule"
+        case menitPerCuti = "menit_per_cuti"
+        case rawTelatMenit = "raw_telat_menit"
+        case carryInMenit = "carry_in_menit"
+        case totalMenitTerhitung = "total_menit_terhitung"
+        case potongCutiTelat = "potong_cuti_telat"
+        case carryOutMenit = "carry_out_menit"
+        case tidakAbsenMasuk = "tidak_absen_masuk"
+        case tidakAbsenPulang = "tidak_absen_pulang"
+        case lupaAbsenCount = "lupa_absen_count"
+        case potongCutiBulan = "potong_cuti_bulan"
+        case ytdCutiTelat = "ytd_cuti_telat"
+        case ytdCutiLupa = "ytd_cuti_lupa"
+        case ytdPotongCutiAbsensi = "ytd_potong_cuti_absensi"
+    }
+}
+
 struct MonthlyHistoryData: Decodable {
     let bulan: Int
     let tahun: Int
@@ -279,6 +313,7 @@ struct MonthlyHistoryData: Decodable {
     let totalTerlambat: Int
     let totalJamKerja: String
     let totalMenitKerja: Int
+    let skemaDenda: AttendancePenaltySummary?
     let items: [DailyHistoryItem]
 
     enum CodingKeys: String, CodingKey {
@@ -288,6 +323,7 @@ struct MonthlyHistoryData: Decodable {
         case totalTerlambat = "total_terlambat"
         case totalJamKerja = "total_jam_kerja"
         case totalMenitKerja = "total_menit_kerja"
+        case skemaDenda = "skema_denda"
     }
 }
 
@@ -323,12 +359,18 @@ struct PayslipLeaveMeta: Decodable {
     let terpakaiYTD: Int
     let terpakaiBulanLalu: Int
     let hariKenaDenda: Int
+    let isNewRule: Bool?
+    let potongAbsensiBulanLalu: Int?
+    let sisaMenitCarry: Int?
 
     enum CodingKeys: String, CodingKey {
         case jatah
         case terpakaiYTD = "terpakai_ytd"
         case terpakaiBulanLalu = "terpakai_bulan_lalu"
         case hariKenaDenda = "hari_kena_denda"
+        case isNewRule = "is_new_rule"
+        case potongAbsensiBulanLalu = "potong_absensi_bulan_lalu"
+        case sisaMenitCarry = "sisa_menit_carry"
     }
 }
 
@@ -378,6 +420,11 @@ struct LeaveStats: Decodable {
     let cutiHak: Int
     let cutiKhusus: Int
     let cutiLainnya: Int
+    let isNewRule: Bool?
+    let potongAbsensi: Int?
+    let potongTelat: Int?
+    let potongLupa: Int?
+    let sisaMenitCarry: Int?
 
     enum CodingKeys: String, CodingKey {
         case tahun, jatah, sisa
@@ -386,6 +433,11 @@ struct LeaveStats: Decodable {
         case cutiHak = "cuti_hak"
         case cutiKhusus = "cuti_khusus"
         case cutiLainnya = "cuti_lainnya"
+        case isNewRule = "is_new_rule"
+        case potongAbsensi = "potong_absensi"
+        case potongTelat = "potong_telat"
+        case potongLupa = "potong_lupa"
+        case sisaMenitCarry = "sisa_menit_carry"
     }
 }
 

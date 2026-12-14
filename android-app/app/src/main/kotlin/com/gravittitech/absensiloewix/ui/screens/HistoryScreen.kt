@@ -107,6 +107,12 @@ private data class DailyPenaltyRecord(
 }
 
 private data class MonthlyFineSummary(
+    val isNewRule: Boolean,
+    val carryInMinutes: Int,
+    val totalMinutesCombined: Int,
+    val leaveFromLate: Int,
+    val carryOutMinutes: Int,
+    val totalLeaveDeducted: Int,
     val isWahyuSpecialQuota: Boolean,
     val freeQuotaMinutes: Int,
     val tier1MaxMinutes: Int,
@@ -226,23 +232,42 @@ private data class MonthlyFineSummary(
                 if (rec.hasPenalty) penalized.add(rec)
             }
 
-            val lateFine = when {
-                totalLateMin <= b1 -> 0.0
-                totalLateMin <= b2 -> (totalLateMin - b1) * 300.0
-                totalLateMin <= b3 -> (60 * 300.0) + (totalLateMin - b2) * 600.0
-                else -> (60 * 300.0) + (60 * 600.0) + (totalLateMin - b3) * 2_000.0
+            val skema = history.skemaDenda
+            val isNewRule = skema?.isNewRule ?: (history.tahun >= 2027)
+            val effLateTotal = skema?.rawTelatMenit ?: totalLateMin
+            val carryIn = skema?.carryInMenit ?: 0
+            val combinedMin = skema?.totalMenitTerhitung ?: (carryIn + effLateTotal)
+            val cutiTelat = skema?.potongCutiTelat ?: (combinedMin / 480)
+            val carryOut = skema?.carryOutMenit ?: (combinedMin % 480)
+            val effMissIn = skema?.tidakAbsenMasuk ?: missIn
+            val effMissOut = skema?.tidakAbsenPulang ?: missOut
+            val totalLeaveDed = skema?.potongCutiBulan ?: (cutiTelat + effMissIn + effMissOut)
+
+            val lateFine = if (isNewRule) {
+                0.0
+            } else when {
+                effLateTotal <= b1 -> 0.0
+                effLateTotal <= b2 -> (effLateTotal - b1) * 300.0
+                effLateTotal <= b3 -> (60 * 300.0) + (effLateTotal - b2) * 600.0
+                else -> (60 * 300.0) + (60 * 600.0) + (effLateTotal - b3) * 2_000.0
             }
-            val missingFine = (missIn + missOut) * 25_000.0
+            val missingFine = if (isNewRule) 0.0 else (effMissIn + effMissOut) * 25_000.0
 
             return MonthlyFineSummary(
+                isNewRule = isNewRule,
+                carryInMinutes = carryIn,
+                totalMinutesCombined = combinedMin,
+                leaveFromLate = cutiTelat,
+                carryOutMinutes = carryOut,
+                totalLeaveDeducted = totalLeaveDed,
                 isWahyuSpecialQuota = isWahyu,
                 freeQuotaMinutes = b1,
                 tier1MaxMinutes = b2,
                 tier2MaxMinutes = b3,
-                totalLateMinutes = totalLateMin,
+                totalLateMinutes = effLateTotal,
                 lateDayCount = lateDays,
-                missingInCount = missIn,
-                missingOutCount = missOut,
+                missingInCount = effMissIn,
+                missingOutCount = effMissOut,
                 lateFineRupiah = lateFine,
                 missingFineRupiah = missingFine,
                 totalAttendanceFineRupiah = lateFine + missingFine,
@@ -511,15 +536,22 @@ fun HistoryScreen(authStore: AuthStore) {
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = if (hasFine) "Est. Denda ${FormatHelper.rupiah(fineSummary.totalAttendanceFineRupiah)}"
-                                                else if (hasNotice) "Total Telat ${fineSummary.totalLateMinutes} mnt · Bebas Denda"
-                                                else "Tidak Ada Denda Bulan Ini",
+                                                text = if (fineSummary.isNewRule) {
+                                                    if (fineSummary.totalLeaveDeducted > 0) "Potong Cuti ${fineSummary.totalLeaveDeducted} Hari · Sisa ${fineSummary.carryOutMinutes}/480m"
+                                                    else if (hasNotice || fineSummary.totalMinutesCombined > 0) "Telat ${fineSummary.totalMinutesCombined}/480 mnt · Belum Potong Cuti"
+                                                    else "Disiplin Baik · 0 Potong Cuti"
+                                                } else {
+                                                    if (hasFine) "Est. Denda ${FormatHelper.rupiah(fineSummary.totalAttendanceFineRupiah)}"
+                                                    else if (hasNotice) "Total Telat ${fineSummary.totalLateMinutes} mnt · Bebas Denda"
+                                                    else "Tidak Ada Denda Bulan Ini"
+                                                },
                                                 fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = c.ink
                                             )
                                             Text(
                                                 text = if (hasNotice) "${fineSummary.penaltyDays.size} tanggal tercatat · Ketuk untuk lihat rincian"
+                                                else if (fineSummary.isNewRule) "Ketuk untuk cek progres 480 menit & aturan cuti"
                                                 else "Ketuk untuk cek kuota gratis & skema denda",
                                                 fontSize = 11.sp,
                                                 color = c.inkSecondary
@@ -576,7 +608,8 @@ fun HistoryScreen(authStore: AuthStore) {
                                     fineSummary.penaltyDays.forEach { rec ->
                                         PenaltyDayCard(
                                             record = rec,
-                                            selectedMonth = selectedMonth
+                                            selectedMonth = selectedMonth,
+                                            isNewRule = fineSummary.isNewRule
                                         )
                                     }
                                 }
@@ -735,8 +768,8 @@ private fun HistoryPunchLine(label: String, punch: AttendancePunch?, accentColor
 
 @Composable
 private fun DendaHeroCard(data: MonthlyHistoryData, fines: MonthlyFineSummary) {
-    val hasFine = fines.totalAttendanceFineRupiah > 0
-    val hasLateWithinQuota = !hasFine && fines.totalLateMinutes > 0
+    val hasFine = if (fines.isNewRule) fines.totalLeaveDeducted > 0 else fines.totalAttendanceFineRupiah > 0
+    val hasLateWithinQuota = if (fines.isNewRule) (!hasFine && fines.totalMinutesCombined > 0) else (!hasFine && fines.totalLateMinutes > 0)
     val gradColors = when {
         hasFine -> listOf(Color(0xFFE11D48), Color(0xFFF43F5E), Color(0xFFFB7185))
         hasLateWithinQuota -> listOf(Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFBBF24))
@@ -748,11 +781,18 @@ private fun DendaHeroCard(data: MonthlyHistoryData, fines: MonthlyFineSummary) {
         else -> Color(0xFFA8FFE6)
     }
     val statusPill = when {
+        fines.isNewRule && fines.totalLeaveDeducted > 0 -> "Potong ${fines.totalLeaveDeducted} Hari Cuti"
+        fines.isNewRule && fines.totalMinutesCombined > 0 -> "Akumulasi Berjalan"
+        fines.isNewRule -> "Disiplin Baik"
         hasFine -> "Kena Denda"
         hasLateWithinQuota -> "Dalam Kuota Gratis"
         else -> "Bebas Denda"
     }
-    val quotaRatio = (fines.totalLateMinutes.toFloat() / fines.freeQuotaMinutes.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    val quotaRatio = if (fines.isNewRule) {
+        (fines.carryOutMinutes.toFloat() / 480f).coerceIn(0f, 1f)
+    } else {
+        (fines.totalLateMinutes.toFloat() / fines.freeQuotaMinutes.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    }
 
     Surface(
         modifier = Modifier
@@ -786,7 +826,7 @@ private fun DendaHeroCard(data: MonthlyHistoryData, fines: MonthlyFineSummary) {
                                 tint = Color.White,
                                 modifier = Modifier.size(13.dp)
                             )
-                            Text("AKUMULASI DENDA", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, color = Color.White)
+                            Text(if (fines.isNewRule) "POTONGAN CUTI ABSENSI" else "AKUMULASI DENDA", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, color = Color.White)
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -796,8 +836,20 @@ private fun DendaHeroCard(data: MonthlyHistoryData, fines: MonthlyFineSummary) {
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(FormatHelper.rupiah(fines.totalAttendanceFineRupiah), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-                    Text("Estimasi denda presensi periode ${data.periodeLabel}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.9f))
+                    Text(
+                        if (fines.isNewRule) "${fines.totalLeaveDeducted} Hari Cuti" else FormatHelper.rupiah(fines.totalAttendanceFineRupiah),
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                    Text(
+                        if (fines.isNewRule) "Konversi telat & lupa absen periode ${data.periodeLabel}"
+                        else "Estimasi denda presensi periode ${data.periodeLabel}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.9f)
+                    )
                 }
 
                 Surface(
@@ -805,30 +857,58 @@ private fun DendaHeroCard(data: MonthlyHistoryData, fines: MonthlyFineSummary) {
                     color = Color.Black.copy(alpha = 0.14f),
                     border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f))
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("Kuota Gratis", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f))
-                                if (fines.isWahyuSpecialQuota) {
-                                    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.24f)) {
-                                        Text("KHUSUS 60m", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                                    }
+                    if (fines.isNewRule) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Akumulasi Telat (480m = 1 Cuti)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f))
+                                Spacer(Modifier.weight(1f))
+                                Text("${fines.carryOutMinutes} / 480 mnt", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                            Box(modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.20f))) {
+                                if (fines.carryOutMinutes > 0) {
+                                    Box(modifier = Modifier.fillMaxWidth(quotaRatio.coerceAtLeast(0.04f)).height(7.dp).clip(CircleShape).background(Color.White))
                                 }
                             }
-                            Spacer(Modifier.weight(1f))
-                            Text("${fines.totalLateMinutes} / ${fines.freeQuotaMinutes} mnt", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-
-                        Box(modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.20f))) {
-                            if (fines.totalLateMinutes > 0) {
-                                Box(modifier = Modifier.fillMaxWidth(quotaRatio.coerceAtLeast(0.04f)).height(7.dp).clip(CircleShape).background(Color.White))
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (fines.carryInMinutes > 0) "Carry-in +${fines.carryInMinutes} mnt · Total ${fines.totalMinutesCombined} mnt"
+                                    else "Tanpa kuota gratis · Dibawa ke bln berikut",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (fines.leaveFromLate > 0) {
+                                    Text("${fines.leaveFromLate} cuti telat", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
                             }
                         }
+                    } else {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("Kuota Gratis", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f))
+                                    if (fines.isWahyuSpecialQuota) {
+                                        Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.24f)) {
+                                            Text("KHUSUS 60m", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text("${fines.totalLateMinutes} / ${fines.freeQuotaMinutes} mnt", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
 
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(fines.activeTierLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
-                            if (fines.totalLateMinutes > fines.freeQuotaMinutes) {
-                                Text("+${fines.totalLateMinutes - fines.freeQuotaMinutes} mnt kena denda", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Box(modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.20f))) {
+                                if (fines.totalLateMinutes > 0) {
+                                    Box(modifier = Modifier.fillMaxWidth(quotaRatio.coerceAtLeast(0.04f)).height(7.dp).clip(CircleShape).background(Color.White))
+                                }
+                            }
+
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(fines.activeTierLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
+                                if (fines.totalLateMinutes > fines.freeQuotaMinutes) {
+                                    Text("+${fines.totalLateMinutes - fines.freeQuotaMinutes} mnt kena denda", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
                             }
                         }
                     }
@@ -844,12 +924,12 @@ private fun DendaBreakdownGrid(fines: MonthlyFineSummary) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BentoFineTile(
             icon = Icons.Rounded.Schedule,
-            title = "Denda Telat",
+            title = if (fines.isNewRule) "Keterlambatan" else "Denda Telat",
             primaryMetric = "${fines.totalLateMinutes}",
             unit = "menit",
             subtitle = if (fines.lateDayCount > 0) "${fines.lateDayCount} hari terlambat" else "Tidak ada telat",
-            amountText = FormatHelper.rupiah(fines.lateFineRupiah),
-            accent = if (fines.lateFineRupiah > 0) c.warning else c.inkSecondary,
+            amountText = if (fines.isNewRule) "${fines.leaveFromLate} Hari Cuti · +${fines.carryOutMinutes}m" else FormatHelper.rupiah(fines.lateFineRupiah),
+            accent = if (fines.isNewRule) (if (fines.leaveFromLate > 0 || fines.carryOutMinutes > 0) c.warning else c.inkSecondary) else (if (fines.lateFineRupiah > 0) c.warning else c.inkSecondary),
             iconBg = c.warningTint,
             iconColor = c.warning,
             modifier = Modifier.weight(1f)
@@ -860,8 +940,8 @@ private fun DendaBreakdownGrid(fines: MonthlyFineSummary) {
             primaryMetric = "${fines.totalMissingCount}",
             unit = "kali",
             subtitle = if (fines.totalMissingCount > 0) "${fines.missingInCount} masuk · ${fines.missingOutCount} pulang" else "Lengkap masuk & pulang",
-            amountText = FormatHelper.rupiah(fines.missingFineRupiah),
-            accent = if (fines.missingFineRupiah > 0) c.danger else c.inkSecondary,
+            amountText = if (fines.isNewRule) "${fines.totalMissingCount} Hari Cuti" else FormatHelper.rupiah(fines.missingFineRupiah),
+            accent = if (fines.isNewRule) (if (fines.totalMissingCount > 0) c.danger else c.inkSecondary) else (if (fines.missingFineRupiah > 0) c.danger else c.inkSecondary),
             iconBg = c.dangerTint,
             iconColor = c.danger,
             modifier = Modifier.weight(1f)
@@ -928,7 +1008,7 @@ private fun RecordedPayslipDeductionsCard(payslip: PayslipData) {
 }
 
 @Composable
-private fun PenaltyDayCard(record: DailyPenaltyRecord, selectedMonth: Int) {
+private fun PenaltyDayCard(record: DailyPenaltyRecord, selectedMonth: Int, isNewRule: Boolean) {
     val c = DS.colors
     val item = record.item
     val dayNum = item.tanggal.takeLast(2)
@@ -991,7 +1071,7 @@ private fun PenaltyDayCard(record: DailyPenaltyRecord, selectedMonth: Int) {
                     PenaltyDetailTag(
                         icon = Icons.Rounded.Cancel,
                         title = "Tidak Absen Masuk",
-                        trailing = "Rp 25.000",
+                        trailing = if (isNewRule) "Potong 1 Cuti" else "Rp 25.000",
                         fg = c.danger,
                         bg = c.dangerTint
                     )
@@ -1000,7 +1080,7 @@ private fun PenaltyDayCard(record: DailyPenaltyRecord, selectedMonth: Int) {
                     PenaltyDetailTag(
                         icon = Icons.Rounded.Cancel,
                         title = "Tidak Absen Pulang",
-                        trailing = "Rp 25.000",
+                        trailing = if (isNewRule) "Potong 1 Cuti" else "Rp 25.000",
                         fg = c.danger,
                         bg = c.dangerTint
                     )
@@ -1080,9 +1160,11 @@ private fun FineSchemeCollapsibleCard(fines: MonthlyFineSummary) {
                     Icon(Icons.Rounded.Balance, contentDescription = null, tint = c.cerulean, modifier = Modifier.size(17.dp))
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("Skema Perhitungan Denda", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                    Text(if (fines.isNewRule) "Aturan Potong Cuti Absensi" else "Skema Perhitungan Denda", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
                     Text(
-                        text = if (fines.isWahyuSpecialQuota) "Kuota khusus 60 mnt gratis · Ketuk untuk detail" else "Kuota $b1 mnt gratis · Tarif progresif",
+                        text = if (fines.isNewRule) "Berlaku mulai 1 Jan 2027 · 480 mnt = 1 Cuti"
+                        else if (fines.isWahyuSpecialQuota) "Kuota khusus 60 mnt gratis · Ketuk untuk detail"
+                        else "Kuota $b1 mnt gratis · Tarif progresif",
                         fontSize = 11.5.sp,
                         color = c.inkSecondary
                     )
@@ -1093,11 +1175,19 @@ private fun FineSchemeCollapsibleCard(fines: MonthlyFineSummary) {
             AnimatedVisibility(visible = expanded) {
                 Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HorizontalDivider(color = c.border)
-                    SchemeTierRow("Telat 0 s/d $b1 menit pertama", "Gratis", fines.activeTierIndex == 0, c.emerald)
-                    SchemeTierRow("Menit ke-${b1 + 1} s/d $b2", "Rp 300 / mnt", fines.activeTierIndex == 1, c.warning)
-                    SchemeTierRow("Menit ke-${b2 + 1} s/d $b3", "Rp 600 / mnt", fines.activeTierIndex == 2, c.warning)
-                    SchemeTierRow("Setelah $b3 menit", "Rp 2.000 / mnt", fines.activeTierIndex == 3, c.danger)
-                    SchemeTierRow("Tidak absen (masuk / pulang)", "Rp 25.000 / kejadian", fines.totalMissingCount > 0, c.danger)
+                    if (fines.isNewRule) {
+                        SchemeTierRow("Kuota gratis telat bulanan", "Tidak ada", true, c.cerulean)
+                        SchemeTierRow("Akumulasi keterlambatan", "480 mnt = 1 Cuti", fines.leaveFromLate > 0, c.warning)
+                        SchemeTierRow("Sisa menit (< 480 mnt)", "Dibawa ke bln depan", fines.carryOutMinutes > 0, c.emerald)
+                        SchemeTierRow("Tidak absen (masuk / pulang)", "1 Cuti / kejadian", fines.totalMissingCount > 0, c.danger)
+                        SchemeTierRow("Saat jatah 12 cuti habis", "(Gaji+Tunj) / 26", false, c.danger)
+                    } else {
+                        SchemeTierRow("Telat 0 s/d $b1 menit pertama", "Gratis", fines.activeTierIndex == 0, c.emerald)
+                        SchemeTierRow("Menit ke-${b1 + 1} s/d $b2", "Rp 300 / mnt", fines.activeTierIndex == 1, c.warning)
+                        SchemeTierRow("Menit ke-${b2 + 1} s/d $b3", "Rp 600 / mnt", fines.activeTierIndex == 2, c.warning)
+                        SchemeTierRow("Setelah $b3 menit", "Rp 2.000 / mnt", fines.activeTierIndex == 3, c.danger)
+                        SchemeTierRow("Tidak absen (masuk / pulang)", "Rp 25.000 / kejadian", fines.totalMissingCount > 0, c.danger)
+                    }
                 }
             }
         }

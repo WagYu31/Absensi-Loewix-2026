@@ -290,16 +290,24 @@ struct PayslipView: View {
     private func leaveQuotaCard(_ meta: PayslipLeaveMeta) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             LoewixSectionHeader(title: "Catatan Cuti Periode Ini", dotColor: DS.warning)
-            HStack(spacing: 0) {
-                statCol(value: "\(meta.jatah)", label: "Jatah / Thn", accent: DS.ink)
-                Rectangle().fill(DS.border).frame(width: 0.75, height: 30)
-                statCol(value: "\(meta.terpakaiYTD)", label: "Terpakai YTD", accent: DS.cerulean)
-                Rectangle().fill(DS.border).frame(width: 0.75, height: 30)
-                statCol(
-                    value: "\(meta.hariKenaDenda)",
-                    label: "Kena Potong",
-                    accent: meta.hariKenaDenda > 0 ? DS.danger : DS.emerald
-                )
+            VStack(spacing: 10) {
+                HStack(spacing: 0) {
+                    statCol(value: "\(meta.jatah)", label: "Jatah / Thn", accent: DS.ink)
+                    Rectangle().fill(DS.border).frame(width: 0.75, height: 30)
+                    statCol(value: "\(meta.terpakaiYTD)", label: "Terpakai YTD", accent: DS.cerulean)
+                    Rectangle().fill(DS.border).frame(width: 0.75, height: 30)
+                    statCol(
+                        value: "\(meta.hariKenaDenda)",
+                        label: "Kena Potong",
+                        accent: meta.hariKenaDenda > 0 ? DS.danger : DS.emerald
+                    )
+                }
+                if (meta.isNewRule ?? false) || (meta.potongAbsensiBulanLalu ?? 0) > 0 || (meta.sisaMenitCarry ?? 0) > 0 {
+                    Text("Termasuk potongan absensi bln lalu: \(meta.potongAbsensiBulanLalu ?? 0) hr · Sisa akumulasi telat: \(meta.sisaMenitCarry ?? 0)/480 mnt")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DS.inkSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .loewixCard(padding: 14)
         }

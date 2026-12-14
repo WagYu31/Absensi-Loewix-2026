@@ -467,17 +467,26 @@ fun PayslipScreen(authStore: AuthStore, onBack: () -> Unit) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         LoewixSectionHeader("Catatan Cuti Periode Ini", dotColor = c.warning)
                         LoewixCard(padding = 14.dp) {
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                PayslipStatCol("Jatah / Thn", "${s.infoCuti.jatah} hr", c.ink, Modifier.weight(1f))
-                                Box(Modifier.width(0.8.dp).height(30.dp).background(c.border))
-                                PayslipStatCol("Terpakai YTD", "${s.infoCuti.terpakaiYtd} hr", c.ink, Modifier.weight(1f))
-                                Box(Modifier.width(0.8.dp).height(30.dp).background(c.border))
-                                PayslipStatCol(
-                                    "Kena Potong",
-                                    "${s.infoCuti.hariKenaDenda} hr",
-                                    if (s.infoCuti.hariKenaDenda > 0) c.danger else c.emerald,
-                                    Modifier.weight(1f)
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    PayslipStatCol("Jatah / Thn", "${s.infoCuti.jatah} hr", c.ink, Modifier.weight(1f))
+                                    Box(Modifier.width(0.8.dp).height(30.dp).background(c.border))
+                                    PayslipStatCol("Terpakai YTD", "${s.infoCuti.terpakaiYtd} hr", c.ink, Modifier.weight(1f))
+                                    Box(Modifier.width(0.8.dp).height(30.dp).background(c.border))
+                                    PayslipStatCol(
+                                        "Kena Potong",
+                                        "${s.infoCuti.hariKenaDenda} hr",
+                                        if (s.infoCuti.hariKenaDenda > 0) c.danger else c.emerald,
+                                        Modifier.weight(1f)
+                                    )
+                                }
+                                if (s.infoCuti.isNewRule || s.infoCuti.potongAbsensiBulanLalu > 0 || s.infoCuti.sisaMenitCarry > 0) {
+                                    Text(
+                                        "Termasuk potongan absensi bln lalu: ${s.infoCuti.potongAbsensiBulanLalu} hr · Sisa telat berjalan: ${s.infoCuti.sisaMenitCarry}/480 mnt",
+                                        fontSize = 11.5.sp,
+                                        color = c.inkSecondary
+                                    )
+                                }
                             }
                         }
                     }
@@ -609,7 +618,7 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                                     Text("SISA JATAH CUTI", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = c.inkTertiary)
                                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text("${d.stats.sisa}", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = sisaColor)
-                                        Text("hari", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary, modifier = Modifier.padding(bottom = 5.dp))
+                                        Text(if (d.stats.sisa < 0) "hari (lebih potong gaji)" else "hari", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.inkSecondary, modifier = Modifier.padding(bottom = 5.dp))
                                     }
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
@@ -632,6 +641,17 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                                 PayslipStatCol("Non-Kuota", "${d.stats.tidakPotong} hr", c.emerald, Modifier.weight(1f))
                                 Box(Modifier.width(0.8.dp).height(28.dp).background(c.border))
                                 PayslipStatCol("Khusus", "${d.stats.cutiKhusus} hr", c.cerulean, Modifier.weight(1f))
+                            }
+
+                            if (d.stats.isNewRule || d.stats.potongAbsensi > 0 || d.stats.sisaMenitCarry > 0) {
+                                Surface(shape = RoundedCornerShape(10.dp), color = c.ceruleanTint.copy(alpha = 0.65f)) {
+                                    Text(
+                                        "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa) · Sisa telat ${d.stats.sisaMenitCarry}/480 mnt",
+                                        fontSize = 11.5.sp,
+                                        color = c.inkSecondary,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }

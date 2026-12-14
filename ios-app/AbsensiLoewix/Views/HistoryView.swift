@@ -25,6 +25,13 @@ private struct DailyPenaltyRecord: Identifiable {
 }
 
 private struct MonthlyFineSummary {
+    let isNewRule: Bool
+    let carryInMinutes: Int
+    let totalMinutesCombined: Int
+    let leaveFromLate: Int
+    let carryOutMinutes: Int
+    let totalLeaveDeducted: Int
+
     let isWahyuSpecialQuota: Bool
     let freeQuotaMinutes: Int     // b1 (60 for Wahyu NIK 577, 20 for others)
     let tier1MaxMinutes: Int      // b2 = b1 + 60
@@ -163,34 +170,53 @@ private struct MonthlyFineSummary {
             }
         }
 
-        // Progressive late fine calculation (matching dnd defaults in absen.php)
+        let skema = history.skemaDenda
+        let isNewRule = skema?.isNewRule ?? (history.tahun >= 2027)
+        let effLateTotal = skema?.rawTelatMenit ?? totalLateMin
+        let carryIn = skema?.carryInMenit ?? 0
+        let combinedMin = skema?.totalMenitTerhitung ?? (carryIn + effLateTotal)
+        let cutiTelat = skema?.potongCutiTelat ?? (combinedMin / 480)
+        let carryOut = skema?.carryOutMenit ?? (combinedMin % 480)
+        let effMissIn = skema?.tidakAbsenMasuk ?? missIn
+        let effMissOut = skema?.tidakAbsenPulang ?? missOut
+        let totalLeaveDed = skema?.potongCutiBulan ?? (cutiTelat + effMissIn + effMissOut)
+
+        // Progressive late fine calculation (legacy <= Dec 2026)
         let rate1: Double = 300
         let rate2: Double = 600
         let rate3: Double = 2_000
         let rateMiss: Double = 25_000
 
         let lateFine: Double
-        if totalLateMin <= b1 {
+        if isNewRule {
             lateFine = 0
-        } else if totalLateMin <= b2 {
-            lateFine = Double(totalLateMin - b1) * rate1
-        } else if totalLateMin <= b3 {
-            lateFine = (60 * rate1) + Double(totalLateMin - b2) * rate2
+        } else if effLateTotal <= b1 {
+            lateFine = 0
+        } else if effLateTotal <= b2 {
+            lateFine = Double(effLateTotal - b1) * rate1
+        } else if effLateTotal <= b3 {
+            lateFine = (60 * rate1) + Double(effLateTotal - b2) * rate2
         } else {
-            lateFine = (60 * rate1) + (60 * rate2) + Double(totalLateMin - b3) * rate3
+            lateFine = (60 * rate1) + (60 * rate2) + Double(effLateTotal - b3) * rate3
         }
 
-        let missFine = Double(missIn + missOut) * rateMiss
+        let missFine = isNewRule ? 0 : Double(effMissIn + effMissOut) * rateMiss
 
         return MonthlyFineSummary(
+            isNewRule: isNewRule,
+            carryInMinutes: carryIn,
+            totalMinutesCombined: combinedMin,
+            leaveFromLate: cutiTelat,
+            carryOutMinutes: carryOut,
+            totalLeaveDeducted: totalLeaveDed,
             isWahyuSpecialQuota: isWahyu,
             freeQuotaMinutes: b1,
             tier1MaxMinutes: b2,
             tier2MaxMinutes: b3,
-            totalLateMinutes: totalLateMin,
+            totalLateMinutes: effLateTotal,
             lateDayCount: lateDays,
-            missingInCount: missIn,
-            missingOutCount: missOut,
+            missingInCount: effMissIn,
+            missingOutCount: effMissOut,
             lateFineRupiah: lateFine,
             missingFineRupiah: missFine,
             totalAttendanceFineRupiah: lateFine + missFine,
@@ -563,13 +589,13 @@ struct HistoryView: View {
                     selectedSegment = .denda
                 }
             } label: {
-                let hasRupiahFine = fines.totalAttendanceFineRupiah > 0
-                let hasNotice = !fines.penaltyDays.isEmpty
-                let accentColor: Color = hasRupiahFine ? DS.danger : (hasNotice ? DS.warning : DS.emerald)
-                let bgColor: Color = hasRupiahFine ? DS.dangerTint : (hasNotice ? DS.warningTint : DS.emeraldTint)
+                let hasIssue = fines.isNewRule ? (fines.totalLeaveDeducted > 0) : (fines.totalAttendanceFineRupiah > 0)
+                let hasNotice = !fines.penaltyDays.isEmpty || fines.totalMinutesCombined > 0
+                let accentColor: Color = hasIssue ? DS.danger : (hasNotice ? DS.warning : DS.emerald)
+                let bgColor: Color = hasIssue ? DS.dangerTint : (hasNotice ? DS.warningTint : DS.emeraldTint)
 
                 HStack(spacing: 10) {
-                    Image(systemName: hasRupiahFine ? "exclamationmark.triangle.fill" : (hasNotice ? "clock.badge.exclamationmark" : "checkmark.shield.fill"))
+                    Image(systemName: hasIssue ? "exclamationmark.triangle.fill" : (hasNotice ? "clock.badge.exclamationmark" : "checkmark.shield.fill"))
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(accentColor)
                         .frame(width: 30, height: 30)
@@ -577,9 +603,13 @@ struct HistoryView: View {
 
                     VStack(alignment: .leading, spacing: 1) {
                         Text(
-                            hasRupiahFine
-                                ? "Est. Denda \(FormatHelper.rupiah(fines.totalAttendanceFineRupiah))"
-                                : (hasNotice ? "Total Telat \(fines.totalLateMinutes) mnt · Bebas Denda" : "Tidak Ada Denda Bulan Ini")
+                            fines.isNewRule
+                                ? (fines.totalLeaveDeducted > 0
+                                    ? "Potong Cuti \(fines.totalLeaveDeducted) Hari · Sisa \(fines.carryOutMinutes)/480m"
+                                    : (hasNotice ? "Telat \(fines.totalMinutesCombined)/480 mnt · Belum Potong Cuti" : "Disiplin Baik · 0 Potong Cuti"))
+                                : (hasIssue
+                                    ? "Est. Denda \(FormatHelper.rupiah(fines.totalAttendanceFineRupiah))"
+                                    : (hasNotice ? "Total Telat \(fines.totalLateMinutes) mnt · Bebas Denda" : "Tidak Ada Denda Bulan Ini"))
                         )
                         .font(.system(size: 12.5, weight: .bold))
                         .foregroundStyle(DS.ink)
@@ -587,7 +617,7 @@ struct HistoryView: View {
                         Text(
                             hasNotice
                                 ? "\(fines.penaltyDays.count) tanggal tercatat · Ketuk untuk lihat rincian"
-                                : "Ketuk untuk cek kuota gratis & skema denda"
+                                : (fines.isNewRule ? "Ketuk untuk cek progres 480 menit & aturan cuti" : "Ketuk untuk cek kuota gratis & skema denda")
                         )
                         .font(.system(size: 11))
                         .foregroundStyle(DS.inkSecondary)
@@ -814,8 +844,10 @@ struct HistoryView: View {
     // MARK: - Hero Akumulasi Denda Card
 
     private func dendaHeroCard(data: MonthlyHistoryData, fines: MonthlyFineSummary) -> some View {
-        let hasFine = fines.totalAttendanceFineRupiah > 0
-        let hasLateWithinQuota = !hasFine && fines.totalLateMinutes > 0
+        let hasFine = fines.isNewRule ? (fines.totalLeaveDeducted > 0) : (fines.totalAttendanceFineRupiah > 0)
+        let hasLateWithinQuota = fines.isNewRule
+            ? (!hasFine && (fines.totalMinutesCombined > 0))
+            : (!hasFine && fines.totalLateMinutes > 0)
 
         let bgGradient: [Color] = {
             if hasFine {
@@ -831,14 +863,20 @@ struct HistoryView: View {
             ? Color(hex: 0xFDA4AF, opacity: 0.55)
             : (hasLateWithinQuota ? Color(hex: 0xFEF08A, opacity: 0.55) : Color(hex: 0xA8FFE6, opacity: 0.62))
 
-        let statusPillText = hasFine
-            ? "Kena Denda"
-            : (hasLateWithinQuota ? "Dalam Kuota Gratis" : "Bebas Denda")
+        let statusPillText: String = {
+            if fines.isNewRule {
+                if fines.totalLeaveDeducted > 0 { return "Potong \(fines.totalLeaveDeducted) Hari Cuti" }
+                if fines.totalMinutesCombined > 0 { return "Akumulasi Berjalan" }
+                return "Disiplin Baik"
+            }
+            return hasFine
+                ? "Kena Denda"
+                : (hasLateWithinQuota ? "Dalam Kuota Gratis" : "Bebas Denda")
+        }()
 
-        let quotaRatio = min(
-            max(Double(fines.totalLateMinutes) / Double(max(fines.freeQuotaMinutes, 1)), 0),
-            1.0
-        )
+        let quotaRatio: Double = fines.isNewRule
+            ? min(max(Double(fines.carryOutMinutes) / 480.0, 0), 1.0)
+            : min(max(Double(fines.totalLateMinutes) / Double(max(fines.freeQuotaMinutes, 1)), 0), 1.0)
 
         return ZStack {
             LinearGradient(colors: bgGradient, startPoint: .bottomLeading, endPoint: .topTrailing)
@@ -864,7 +902,7 @@ struct HistoryView: View {
                     HStack(spacing: 6) {
                         Image(systemName: hasFine ? "exclamationmark.triangle.fill" : (hasLateWithinQuota ? "clock.fill" : "checkmark.seal.fill"))
                             .font(.system(size: 11.5, weight: .bold))
-                        Text("AKUMULASI DENDA")
+                        Text(fines.isNewRule ? "POTONGAN CUTI ABSENSI" : "AKUMULASI DENDA")
                             .font(.system(size: 10.5, weight: .heavy))
                             .tracking(1.0)
                     }
@@ -884,76 +922,132 @@ struct HistoryView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(FormatHelper.rupiah(fines.totalAttendanceFineRupiah))
+                    Text(fines.isNewRule ? "\(fines.totalLeaveDeducted) Hari Cuti" : FormatHelper.rupiah(fines.totalAttendanceFineRupiah))
                         .font(.system(size: 34, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
                         .monospacedDigit()
                         .minimumScaleFactor(0.75)
                         .lineLimit(1)
 
-                    Text("Estimasi denda presensi periode \(data.periodeLabel)")
+                    Text(
+                        fines.isNewRule
+                            ? "Konversi telat & lupa absen periode \(data.periodeLabel)"
+                            : "Estimasi denda presensi periode \(data.periodeLabel)"
+                    )
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.88))
                 }
 
-                // Visual Kuota Gratis Progress Meter
-                VStack(spacing: 7) {
-                    HStack {
-                        HStack(spacing: 5) {
-                            Text("Kuota Gratis")
+                // Visual Progress Meter
+                if fines.isNewRule {
+                    VStack(spacing: 7) {
+                        HStack {
+                            Text("Akumulasi Telat (480m = 1 Cuti)")
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(Color.white.opacity(0.92))
-                            if fines.isWahyuSpecialQuota {
-                                Text("KHUSUS 60m")
-                                    .font(.system(size: 9, weight: .heavy))
-                                    .tracking(0.5)
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(Color.white.opacity(0.24)))
-                            }
-                        }
-                        Spacer()
-                        Text("\(fines.totalLateMinutes) / \(fines.freeQuotaMinutes) mnt")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .monospacedDigit()
-                    }
-
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color.black.opacity(0.20))
-                                .frame(height: 7)
-                            Capsule()
-                                .fill(Color.white)
-                                .frame(width: max(fines.totalLateMinutes > 0 ? 8 : 0, geo.size.width * quotaRatio), height: 7)
-                        }
-                    }
-                    .frame(height: 7)
-
-                    HStack {
-                        Text(fines.activeTierLabel)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.92))
-                        Spacer()
-                        if fines.totalLateMinutes > fines.freeQuotaMinutes {
-                            Text("+\(fines.totalLateMinutes - fines.freeQuotaMinutes) mnt kena denda")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                            Spacer()
+                            Text("\(fines.carryOutMinutes) / 480 mnt")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
                                 .monospacedDigit()
                         }
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.black.opacity(0.20))
+                                    .frame(height: 7)
+                                Capsule()
+                                    .fill(Color.white)
+                                    .frame(width: max(fines.carryOutMinutes > 0 ? 8 : 0, geo.size.width * quotaRatio), height: 7)
+                            }
+                        }
+                        .frame(height: 7)
+
+                        HStack {
+                            Text(
+                                fines.carryInMinutes > 0
+                                    ? "Carry-in +\(fines.carryInMinutes) mnt · Total \(fines.totalMinutesCombined) mnt"
+                                    : "Tanpa kuota gratis · Dibawa ke bln berikut"
+                            )
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.92))
+                            Spacer()
+                            if fines.leaveFromLate > 0 {
+                                Text("\(fines.leaveFromLate) cuti telat")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                            }
+                        }
                     }
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.black.opacity(0.14))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
+                    )
+                } else {
+                    VStack(spacing: 7) {
+                        HStack {
+                            HStack(spacing: 5) {
+                                Text("Kuota Gratis")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(Color.white.opacity(0.92))
+                                if fines.isWahyuSpecialQuota {
+                                    Text("KHUSUS 60m")
+                                        .font(.system(size: 9, weight: .heavy))
+                                        .tracking(0.5)
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Capsule().fill(Color.white.opacity(0.24)))
+                                }
+                            }
+                            Spacer()
+                            Text("\(fines.totalLateMinutes) / \(fines.freeQuotaMinutes) mnt")
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
+                                .monospacedDigit()
+                        }
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.black.opacity(0.20))
+                                    .frame(height: 7)
+                                Capsule()
+                                    .fill(Color.white)
+                                    .frame(width: max(fines.totalLateMinutes > 0 ? 8 : 0, geo.size.width * quotaRatio), height: 7)
+                            }
+                        }
+                        .frame(height: 7)
+
+                        HStack {
+                            Text(fines.activeTierLabel)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(0.92))
+                            Spacer()
+                            if fines.totalLateMinutes > fines.freeQuotaMinutes {
+                                Text("+\(fines.totalLateMinutes - fines.freeQuotaMinutes) mnt kena denda")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .monospacedDigit()
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.black.opacity(0.14))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
+                    )
                 }
-                .padding(12)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.black.opacity(0.14))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
-                )
             }
             .padding(18)
         }
@@ -977,12 +1071,14 @@ struct HistoryView: View {
         HStack(spacing: 12) {
             bentoFineTile(
                 icon: "clock.badge.exclamationmark.fill",
-                title: "Denda Telat",
+                title: fines.isNewRule ? "Keterlambatan" : "Denda Telat",
                 primaryMetric: "\(fines.totalLateMinutes)",
                 unit: "menit",
                 subtitle: fines.lateDayCount > 0 ? "\(fines.lateDayCount) hari terlambat" : "Tidak ada telat",
-                amountText: FormatHelper.rupiah(fines.lateFineRupiah),
-                accent: fines.lateFineRupiah > 0 ? DS.warning : DS.inkSecondary,
+                amountText: fines.isNewRule
+                    ? "\(fines.leaveFromLate) Hari Cuti · +\(fines.carryOutMinutes)m"
+                    : FormatHelper.rupiah(fines.lateFineRupiah),
+                accent: (fines.isNewRule ? (fines.leaveFromLate > 0 || fines.carryOutMinutes > 0) : fines.lateFineRupiah > 0) ? DS.warning : DS.inkSecondary,
                 iconBg: DS.warningTint,
                 iconColor: DS.warning
             )
@@ -993,8 +1089,10 @@ struct HistoryView: View {
                 primaryMetric: "\(fines.totalMissingCount)",
                 unit: "kali",
                 subtitle: missingSubtitle(fines),
-                amountText: FormatHelper.rupiah(fines.missingFineRupiah),
-                accent: fines.missingFineRupiah > 0 ? DS.danger : DS.inkSecondary,
+                amountText: fines.isNewRule
+                    ? "\(fines.totalMissingCount) Hari Cuti"
+                    : FormatHelper.rupiah(fines.missingFineRupiah),
+                accent: (fines.isNewRule ? fines.totalMissingCount > 0 : fines.missingFineRupiah > 0) ? DS.danger : DS.inkSecondary,
                 iconBg: DS.dangerTint,
                 iconColor: DS.danger
             )
@@ -1208,7 +1306,7 @@ struct HistoryView: View {
                     penaltyDetailTag(
                         icon: "xmark.circle.fill",
                         title: "Tidak Absen Masuk",
-                        trailing: "Rp 25.000",
+                        trailing: selectedYear >= 2027 ? "Potong 1 Cuti" : "Rp 25.000",
                         fg: DS.danger,
                         bg: DS.dangerTint
                     )
@@ -1218,7 +1316,7 @@ struct HistoryView: View {
                     penaltyDetailTag(
                         icon: "xmark.circle.fill",
                         title: "Tidak Absen Pulang",
-                        trailing: "Rp 25.000",
+                        trailing: selectedYear >= 2027 ? "Potong 1 Cuti" : "Rp 25.000",
                         fg: DS.danger,
                         bg: DS.dangerTint
                     )
@@ -1348,36 +1446,69 @@ struct HistoryView: View {
                         .padding(.top, 12)
                         .padding(.bottom, 4)
 
-                    schemeRow(
-                        label: "Telat 0 s/d \(b1) menit pertama",
-                        rate: "Gratis",
-                        isActive: fines.activeTierIndex == 0,
-                        accent: DS.emerald
-                    )
-                    schemeRow(
-                        label: "Menit ke-\(b1 + 1) s/d \(b2)",
-                        rate: "Rp 300 / mnt",
-                        isActive: fines.activeTierIndex == 1,
-                        accent: DS.warning
-                    )
-                    schemeRow(
-                        label: "Menit ke-\(b2 + 1) s/d \(b3)",
-                        rate: "Rp 600 / mnt",
-                        isActive: fines.activeTierIndex == 2,
-                        accent: DS.warning
-                    )
-                    schemeRow(
-                        label: "Setelah \(b3) menit",
-                        rate: "Rp 2.000 / mnt",
-                        isActive: fines.activeTierIndex == 3,
-                        accent: DS.danger
-                    )
-                    schemeRow(
-                        label: "Tidak absen (masuk / pulang)",
-                        rate: "Rp 25.000 / kejadian",
-                        isActive: fines.totalMissingCount > 0,
-                        accent: DS.danger
-                    )
+                    if fines.isNewRule {
+                        schemeRow(
+                            label: "Kuota gratis telat bulanan",
+                            rate: "Tidak ada",
+                            isActive: true,
+                            accent: DS.cerulean
+                        )
+                        schemeRow(
+                            label: "Akumulasi keterlambatan",
+                            rate: "480 mnt = 1 Cuti",
+                            isActive: fines.leaveFromLate > 0,
+                            accent: DS.warning
+                        )
+                        schemeRow(
+                            label: "Sisa menit (< 480 mnt)",
+                            rate: "Dibawa ke bln depan",
+                            isActive: fines.carryOutMinutes > 0,
+                            accent: DS.emerald
+                        )
+                        schemeRow(
+                            label: "Tidak absen (masuk / pulang)",
+                            rate: "1 Cuti / kejadian",
+                            isActive: fines.totalMissingCount > 0,
+                            accent: DS.danger
+                        )
+                        schemeRow(
+                            label: "Saat jatah 12 cuti habis",
+                            rate: "(Gaji+Tunj) / 26",
+                            isActive: false,
+                            accent: DS.danger
+                        )
+                    } else {
+                        schemeRow(
+                            label: "Telat 0 s/d \(b1) menit pertama",
+                            rate: "Gratis",
+                            isActive: fines.activeTierIndex == 0,
+                            accent: DS.emerald
+                        )
+                        schemeRow(
+                            label: "Menit ke-\(b1 + 1) s/d \(b2)",
+                            rate: "Rp 300 / mnt",
+                            isActive: fines.activeTierIndex == 1,
+                            accent: DS.warning
+                        )
+                        schemeRow(
+                            label: "Menit ke-\(b2 + 1) s/d \(b3)",
+                            rate: "Rp 600 / mnt",
+                            isActive: fines.activeTierIndex == 2,
+                            accent: DS.warning
+                        )
+                        schemeRow(
+                            label: "Setelah \(b3) menit",
+                            rate: "Rp 2.000 / mnt",
+                            isActive: fines.activeTierIndex == 3,
+                            accent: DS.danger
+                        )
+                        schemeRow(
+                            label: "Tidak absen (masuk / pulang)",
+                            rate: "Rp 25.000 / kejadian",
+                            isActive: fines.totalMissingCount > 0,
+                            accent: DS.danger
+                        )
+                    }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }

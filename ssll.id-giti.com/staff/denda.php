@@ -7,11 +7,18 @@ if (!isset($_SESSION['nip']) || !in_array($_SESSION['role'], ['admin', 'superadm
 }
 
 include '../conn.php';
+include_once __DIR__ . '/../attendance_penalty_helper.php';
 
 // Logika untuk filter bulan, tahun, dan karyawan
 $bulan = $_REQUEST['bulan'] ?? date('m');
 $tahun = $_REQUEST['tahun'] ?? date('Y');
 $selected_karyawan = $_REQUEST['karyawan'] ?? '';
+
+$periode_gaji_denda_dt = new DateTime("$tahun-$bulan-01");
+$periode_absensi_dt = (clone $periode_gaji_denda_dt)->modify('-1 month');
+$absensi_bulan = (int)$periode_absensi_dt->format('m');
+$absensi_tahun = (int)$periode_absensi_dt->format('Y');
+$is_new_leave_rule_denda = isAttendanceLeaveRuleActive($absensi_tahun, $absensi_bulan);
 
 $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April', '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus', '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'];
 
@@ -39,9 +46,26 @@ $total_kejadian_denda = count($data_denda);
 $unique_employees_denda = count(array_unique(array_column($data_denda, 'nip')));
 
 // Ambil data karyawan aktif untuk dropdown
-$query_kar = "SELECT nip, nik, nama FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326') ORDER BY nama ASC";
+$query_kar = "SELECT nip, nik, nama, pin_absen, shifting FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326') ORDER BY nama ASC";
 $result_kar = $conn->query($query_kar);
 $karyawan_list = $result_kar->fetch_all(MYSQLI_ASSOC);
+
+$absensi_cuti_summary_list = [];
+if ($is_new_leave_rule_denda && !empty($karyawan_list)) {
+    $filteredKaryawanList = $karyawan_list;
+    if (!empty($selected_karyawan)) {
+        $filteredKaryawanList = array_values(array_filter($karyawan_list, function ($k) use ($selected_karyawan) {
+            return $k['nik'] == $selected_karyawan || $k['nip'] == $selected_karyawan;
+        }));
+    }
+    $absensiLeaveMapDenda = computeAttendanceLeaveMapForAll($conn, $filteredKaryawanList, $absensi_tahun, $absensi_bulan);
+    foreach ($filteredKaryawanList as $kRow) {
+        $stAbs = $absensiLeaveMapDenda[$kRow['nip']] ?? null;
+        if ($stAbs && ((int)$stAbs['potong_cuti_bulan'] > 0 || (int)$stAbs['carry_out_menit'] > 0 || (int)$stAbs['raw_telat_menit'] > 0 || (int)$stAbs['lupa_absen_count'] > 0)) {
+            $absensi_cuti_summary_list[] = array_merge($kRow, $stAbs);
+        }
+    }
+}
 
 // Ambil data bulan/tahun yang terkunci
 $query_locked = "SELECT DISTINCT bulan, tahun FROM kunci_gaji WHERE kunci = 'Lock'";
@@ -247,6 +271,16 @@ if ($result_locked && $result_locked->num_rows > 0) {
                     </div>
                 </div>
 
+                <?php if ($is_new_leave_rule_denda): ?>
+                <div class="alert alert-info border-0 rounded-4 shadow-sm mb-4 px-4 py-3 d-flex align-items-start gap-3" style="background: #eff6ff; color: #1e3a8a; border-left: 4px solid #2563eb !important;">
+                    <i class="fa-solid fa-calendar-minus fs-4 text-primary mt-1"></i>
+                    <div class="small">
+                        <strong>Kebijakan Baru Mulai 1 Jan 2027 (Periode Absensi <?php echo ($bulanNames[sprintf('%02d', $absensi_bulan)] ?? $absensi_bulan) . ' ' . $absensi_tahun; ?>):</strong><br>
+                        Keterlambatan &amp; lupa absen tidak lagi menghasilkan denda Rupiah otomatis di halaman ini. Setiap <strong>480 menit</strong> telat = potong 1 cuti (sisa menit terbawa ke bulan berikut) &amp; <strong>1x lupa absen</strong> = potong 1 cuti. Hanya denda manual (bila ada) yang tercatat pada tabel di bawah.
+                    </div>
+                </div>
+                <?php endif; ?>
+
                 <!-- Accordion Input Denda Manual -->
                 <div class="accordion mb-4 no-print" id="accordionTambahDenda">
                     <div class="accordion-item border-0 shadow-sm rounded-4 overflow-hidden">
@@ -404,6 +438,61 @@ if ($result_locked && $result_locked->num_rows > 0) {
                         </div>
                     </div>
                 </div>
+
+                <?php if ($is_new_leave_rule_denda): ?>
+                <div class="card-denda-main mt-4">
+                    <div class="card-header bg-white border-bottom p-3 d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold text-dark mb-0">
+                            <i class="fa-solid fa-clock-rotate-left text-primary me-1.5"></i>
+                            Konversi Potong Cuti dari Absensi Periode <?php echo ($bulanNames[sprintf('%02d', $absensi_bulan)] ?? $absensi_bulan) . ' ' . $absensi_tahun; ?>
+                        </h6>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold px-3 py-1.5"><?php echo count($absensi_cuti_summary_list); ?> Karyawan</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" style="font-size: 0.86rem;">
+                                <thead class="table-custom-head">
+                                    <tr>
+                                        <th class="ps-3" width="50">No</th>
+                                        <th width="80">NIK</th>
+                                        <th>Nama Karyawan</th>
+                                        <th class="text-center">Telat Bulan Ini (+Carry)</th>
+                                        <th class="text-center">Lupa Absen</th>
+                                        <th class="text-center">Total Potong Cuti</th>
+                                        <th class="text-center">Sisa Menit Dibawa</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (empty($absensi_cuti_summary_list)): ?>
+                                        <tr><td colspan="7" class="text-center p-4 text-muted">Belum ada keterlambatan atau lupa absen pada periode absensi ini.</td></tr>
+                                    <?php else: $noAbs = 1; foreach ($absensi_cuti_summary_list as $aRow): ?>
+                                        <tr>
+                                            <td class="ps-3 text-secondary fw-semibold"><?php echo $noAbs++; ?></td>
+                                            <td class="fw-semibold text-secondary"><?php echo htmlspecialchars($aRow['nik']); ?></td>
+                                            <td class="fw-bold text-dark"><?php echo htmlspecialchars($aRow['nama']); ?></td>
+                                            <td class="text-center">
+                                                <span class="fw-semibold"><?php echo (int)$aRow['raw_telat_menit']; ?> m</span>
+                                                <?php if ((int)$aRow['carry_in_menit'] > 0): ?>
+                                                    <small class="text-muted">(+<?php echo (int)$aRow['carry_in_menit']; ?>m lalu)</small>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="text-center">
+                                                <?php echo ((int)$aRow['lupa_absen_count'] > 0) ? '<span class="badge bg-danger-subtle text-danger fw-bold">' . (int)$aRow['lupa_absen_count'] . 'x</span>' : '<span class="text-muted">0</span>'; ?>
+                                            </td>
+                                            <td class="text-center">
+                                                <?php echo ((int)$aRow['potong_cuti_bulan'] > 0) ? '<span class="badge bg-warning text-dark fw-bold px-2.5 py-1">' . (int)$aRow['potong_cuti_bulan'] . ' Hari Cuti</span>' : '<span class="text-muted">0 Hari</span>'; ?>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge bg-light text-dark border"><?php echo (int)$aRow['carry_out_menit']; ?> / 480 m</span>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
 
             </div>
         </div>

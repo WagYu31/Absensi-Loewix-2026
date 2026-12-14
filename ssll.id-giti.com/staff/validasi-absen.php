@@ -117,6 +117,29 @@ function calculateAbsensiLengkap($conn, $row_karyawan, $bulan_filter, $tahun_fil
         }
     }
 
+    include_once __DIR__ . '/../attendance_penalty_helper.php';
+    if (isAttendanceLeaveRuleActive($tahun_filter, $bulan_filter)) {
+        $summary = computeAttendanceLeaveForEmployee($conn, $row_karyawan, (int)$tahun_filter, (int)$bulan_filter);
+        upsertPotonganCutiAbsensi($conn, $row_karyawan, (int)$tahun_filter, (int)$bulan_filter, $summary);
+
+        // Pastikan tidak ada record denda Rupiah otomatis dari keterlambatan/lupa absen pada periode >= Jan 2027
+        $nextPeriod = (new DateTime("$tahun_filter-$bulan_filter-01"))->modify('+1 month');
+        $gMonth = (int)$nextPeriod->format('m');
+        $gYear = (int)$nextPeriod->format('Y');
+        $stmt_del_auto = $conn->prepare("DELETE FROM denda WHERE nip = ? AND MONTH(tanggal) = ? AND YEAR(tanggal) = ? AND keterangan LIKE 'Denda telat Periode %'");
+        if ($stmt_del_auto) {
+            $stmt_del_auto->bind_param("sii", $nip_karyawan, $gMonth, $gYear);
+            $stmt_del_auto->execute();
+            $stmt_del_auto->close();
+        }
+
+        return [
+            'total_denda' => 0,
+            'menit_telat' => (int)($summary['raw_telat_menit'] ?? $total_menit_terlambat),
+            'tidak_absen' => (int)($summary['lupa_absen_count'] ?? ($total_tidak_absen_masuk + $total_tidak_absen_pulang))
+        ];
+    }
+
     $is_wahyu = ($nik == '577' || $nip_karyawan == '577' || $nip_karyawan == '16577');
     $kuota_gratis = $is_wahyu ? 60 : 20;
     $b1 = $kuota_gratis;

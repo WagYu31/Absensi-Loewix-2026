@@ -132,7 +132,7 @@ struct LeaveView: View {
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .foregroundStyle(barColor)
                             .monospacedDigit()
-                        Text("hari tersisa")
+                        Text(stats.sisa < 0 ? "hari (kelebihan potong gaji)" : "hari tersisa")
                             .font(.system(size: 13.5, weight: .medium))
                             .foregroundStyle(DS.inkSecondary)
                     }
@@ -166,6 +166,24 @@ struct LeaveView: View {
                 quotaStat(value: "\(stats.tidakPotong)", label: "Non-Kuota", accent: DS.emerald)
                 Rectangle().fill(DS.border).frame(width: 0.75, height: 28)
                 quotaStat(value: "\(stats.cutiKhusus)", label: "Khusus", accent: DS.cerulean)
+            }
+
+            if (stats.isNewRule ?? false) || (stats.potongAbsensi ?? 0) > 0 || (stats.sisaMenitCarry ?? 0) > 0 {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock.badge.exclamationmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(DS.cerulean)
+                    Text("Absensi: \(stats.potongAbsensi ?? 0) hr (\(stats.potongTelat ?? 0) telat, \(stats.potongLupa ?? 0) lupa) · Sisa telat \(stats.sisaMenitCarry ?? 0)/480 mnt")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(DS.inkSecondary)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(DS.ceruleanTint.opacity(0.65))
+                )
             }
         }
         .loewixCard(padding: 16)

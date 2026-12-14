@@ -75,3 +75,40 @@ func TestTunjanganMasaKerjaAndRupiah(t *testing.T) {
 		t.Fatalf("unexpected negative Rupiah formatting: %s", got)
 	}
 }
+
+func TestComputeSequentialLeaveConversion(t *testing.T) {
+	if IsAttendanceLeaveRuleActive(2026) {
+		t.Fatal("expected 2026 to use legacy Rupiah rule")
+	}
+	if !IsAttendanceLeaveRuleActive(2027) {
+		t.Fatal("expected 2027 to activate 480m leave-conversion rule")
+	}
+
+	// Contoh skenario user:
+	// Bln 1: telat 480m -> 1 cuti, sisa 0m
+	// Bln 2: telat 600m -> 1 cuti, sisa 120m (tdk hangus)
+	// Bln 3: telat 360m (+120m carry = 480m) + 1x lupa absen -> 1 + 1 = 2 cuti, sisa 0m
+	res := ComputeSequentialLeaveConversion([]MonthlyAttendanceRaw{
+		{Year: 2027, Month: 1, RawLateMinutes: 480, MissingPunchCount: 0},
+		{Year: 2027, Month: 2, RawLateMinutes: 600, MissingPunchCount: 0},
+		{Year: 2027, Month: 3, RawLateMinutes: 360, MissingPunchCount: 1},
+	})
+	if len(res) != 3 {
+		t.Fatalf("expected 3 results, got %d", len(res))
+	}
+	if res[0].LeaveFromLate != 1 || res[0].CarryOutMinutes != 0 || res[0].TotalLeaveDeducted != 1 {
+		t.Fatalf("unexpected month 1 result: %+v", res[0])
+	}
+	if res[1].CarryInMinutes != 0 || res[1].LeaveFromLate != 1 || res[1].CarryOutMinutes != 120 || res[1].TotalLeaveDeducted != 1 {
+		t.Fatalf("unexpected month 2 result: %+v", res[1])
+	}
+	if res[2].CarryInMinutes != 120 || res[2].TotalMinutes != 480 || res[2].LeaveFromLate != 1 || res[2].CarryOutMinutes != 0 || res[2].TotalLeaveDeducted != 2 {
+		t.Fatalf("unexpected month 3 result: %+v", res[2])
+	}
+
+	// Saat jatah cuti 12 hari habis (misal bulan ini terpakai 2 hari dari telat/lupa, YTD = 13) -> potong 1 hari gaji (Gaji+Tunjangan)/26
+	daysOverflow, amountOverflow := ComputeLeavePenalty(5200000, 0, 0, 12, 13, 2)
+	if daysOverflow != 1 || math.Round(amountOverflow) != 200000 {
+		t.Fatalf("expected 1 overflow day / Rp 200.000, got %d / %f", daysOverflow, amountOverflow)
+	}
+}

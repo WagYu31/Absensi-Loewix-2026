@@ -24,10 +24,13 @@ type PayslipLineItem struct {
 }
 
 type PayslipLeaveMeta struct {
-	Jatah             int `json:"jatah"`
-	TerpakaiYTD       int `json:"terpakai_ytd"`
-	TerpakaiBulanLalu int `json:"terpakai_bulan_lalu"`
-	HariKenaDenda     int `json:"hari_kena_denda"`
+	Jatah                  int  `json:"jatah"`
+	TerpakaiYTD            int  `json:"terpakai_ytd"`
+	TerpakaiBulanLalu      int  `json:"terpakai_bulan_lalu"`
+	HariKenaDenda          int  `json:"hari_kena_denda"`
+	IsNewRule              bool `json:"is_new_rule"`
+	PotongAbsensiBulanLalu int  `json:"potong_absensi_bulan_lalu"`
+	SisaMenitCarry         int  `json:"sisa_menit_carry"`
 }
 
 type PayslipResponse struct {
@@ -150,6 +153,19 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 		}
 	}
 
+	isNewPayslipRule := domain.IsAttendanceLeaveRuleActive(prevYear)
+	potongAbsensiBulanLalu := 0
+	sisaMenitCarrySlip := 0
+	if isNewPayslipRule {
+		_, prevMonthEnum, _ := prevMonthStart.Date()
+		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, prevYear, int(prevMonthEnum), now); penErr == nil && absPen != nil {
+			cutiYTD += absPen.YTDCutiAbsensi
+			potongAbsensiBulanLalu = absPen.TotalLeaveDeducted
+			cutiPrevMonth += potongAbsensiBulanLalu
+			sisaMenitCarrySlip = absPen.CarryOutMinutes
+		}
+	}
+
 	hariDenda, dendaCuti := domain.ComputeLeavePenalty(gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiPrevMonth)
 
 	pendapatan := []PayslipLineItem{
@@ -214,10 +230,13 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 		GajiBersih:                  gajiBersih,
 		GajiBersihFormatted:         domain.FormatRupiah(gajiBersih),
 		InfoCuti: PayslipLeaveMeta{
-			Jatah:             jatah,
-			TerpakaiYTD:       cutiYTD,
-			TerpakaiBulanLalu: cutiPrevMonth,
-			HariKenaDenda:     hariDenda,
+			Jatah:                  jatah,
+			TerpakaiYTD:            cutiYTD,
+			TerpakaiBulanLalu:      cutiPrevMonth,
+			HariKenaDenda:          hariDenda,
+			IsNewRule:              isNewPayslipRule,
+			PotongAbsensiBulanLalu: potongAbsensiBulanLalu,
+			SisaMenitCarry:         sisaMenitCarrySlip,
 		},
 	}, nil
 }
@@ -248,14 +267,19 @@ func (r *MySQLRepo) loadHolidays(ctx context.Context, y1, y2 int) map[string]boo
 // ==================== CUTI ====================
 
 type LeaveStats struct {
-	Tahun          int `json:"tahun"`
-	Jatah          int `json:"jatah"`
-	TerpakaiPotong int `json:"terpakai_potong"`
-	TidakPotong    int `json:"tidak_potong"`
-	Sisa           int `json:"sisa"`
-	CutiHak        int `json:"cuti_hak"`
-	CutiKhusus     int `json:"cuti_khusus"`
-	CutiLainnya    int `json:"cuti_lainnya"`
+	Tahun          int  `json:"tahun"`
+	Jatah          int  `json:"jatah"`
+	TerpakaiPotong int  `json:"terpakai_potong"`
+	TidakPotong    int  `json:"tidak_potong"`
+	Sisa           int  `json:"sisa"`
+	CutiHak        int  `json:"cuti_hak"`
+	CutiKhusus     int  `json:"cuti_khusus"`
+	CutiLainnya    int  `json:"cuti_lainnya"`
+	IsNewRule      bool `json:"is_new_rule"`
+	PotongAbsensi  int  `json:"potong_absensi"`
+	PotongTelat    int  `json:"potong_telat"`
+	PotongLupa     int  `json:"potong_lupa"`
+	SisaMenitCarry int  `json:"sisa_menit_carry"`
 }
 
 type LeaveItem struct {
@@ -351,6 +375,22 @@ func (r *MySQLRepo) GetLeaves(ctx context.Context, emp *Employee, year int, now 
 			} else {
 				stats.TidakPotong += dur
 			}
+		}
+	}
+	if domain.IsAttendanceLeaveRuleActive(year) {
+		stats.IsNewRule = true
+		cutoffMonth := 12
+		if year == now.Year() {
+			cutoffMonth = int(now.Month())
+		} else if year > now.Year() {
+			cutoffMonth = 1
+		}
+		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, year, cutoffMonth, now); penErr == nil && absPen != nil {
+			stats.PotongTelat = absPen.YTDCutiTelat
+			stats.PotongLupa = absPen.YTDCutiLupa
+			stats.PotongAbsensi = absPen.YTDCutiAbsensi
+			stats.SisaMenitCarry = absPen.CarryOutMinutes
+			stats.TerpakaiPotong += absPen.YTDCutiAbsensi
 		}
 	}
 	stats.Sisa = stats.Jatah - stats.TerpakaiPotong

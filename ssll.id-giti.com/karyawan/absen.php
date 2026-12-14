@@ -317,9 +317,15 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                     </div>
                 </div>
 
-                <h5 class="section-title mt-4">Ringkasan Denda Bulan Ini</h5>
+                <h5 class="section-title mt-4">Ringkasan <?php echo isAttendanceLeaveRuleActive($tahun_filter, $bulan_filter) ? 'Potong Cuti Absensi' : 'Denda'; ?> Bulan Ini</h5>
                 <div class="row g-3 summary-cards-container">
                     <?php
+                    include_once __DIR__ . '/../attendance_penalty_helper.php';
+                    $is_new_leave_rule = isAttendanceLeaveRuleActive($tahun_filter, $bulan_filter);
+                    $leave_penalty_summary = $is_new_leave_rule
+                        ? computeAttendanceLeaveForEmployee($conn, $rowNk, (int)$tahun_filter, (int)$bulan_filter)
+                        : [];
+
                     $is_wahyu = ($nik_to_display == '577' || (isset($namaKaryawanDisplay) && stripos($namaKaryawanDisplay, 'Wahyu Utomo') !== false));
                     $kuota_gratis = $is_wahyu ? 60 : 20;
                     $b1 = $kuota_gratis;
@@ -357,7 +363,11 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                 </div>
                                 <hr class="my-2">
                                 <div class="d-flex justify-content-between align-items-center">
+                                    <?php if ($is_new_leave_rule): ?>
+                                    <p class="mb-0 text-sm">Potong: <strong class="text-warning"><?php echo (int)($leave_penalty_summary['cuti_dari_telat'] ?? 0); ?> Hari Cuti</strong> <small class="text-muted">(+<?php echo (int)($leave_penalty_summary['carry_in_menit'] ?? 0); ?>m lalu, sisa <?php echo (int)($leave_penalty_summary['carry_out_menit'] ?? 0); ?>/480m)</small></p>
+                                    <?php else: ?>
                                     <p class="mb-0 text-sm">Denda: <strong class="text-warning">Rp <?php echo number_format($denda_keterlambatan, 0, ',', '.'); ?></strong></p>
+                                    <?php endif; ?>
                                     <small class="text-primary fw-semibold"><i class="fas fa-eye me-1"></i>Rincian</small>
                                 </div>
                             </div>
@@ -375,7 +385,11 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                 </div>
                                 <hr class="my-2">
                                 <div class="d-flex justify-content-between align-items-center">
+                                    <?php if ($is_new_leave_rule): ?>
+                                    <p class="mb-0 text-sm">Potong: <strong class="text-danger"><?php echo ($jumlah_tidak_absen_masuk + $jumlah_tidak_absen_pulang); ?> Hari Cuti</strong></p>
+                                    <?php else: ?>
                                     <p class="mb-0 text-sm">Denda: <strong class="text-danger">Rp <?php echo number_format($denda_tidak_absen, 0, ',', '.'); ?></strong></p>
+                                    <?php endif; ?>
                                     <small class="text-primary fw-semibold"><i class="fas fa-eye me-1"></i>Rincian</small>
                                 </div>
                             </div>
@@ -387,12 +401,17 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                 <div class="d-flex align-items-center">
                                     <div class="summary-icon"><i class="fas fa-file-invoice-dollar"></i></div>
                                     <div class="ms-3">
+                                        <?php if ($is_new_leave_rule): ?>
+                                        <p class="summary-title mb-0">Total Potong Cuti Absensi</p>
+                                        <h4 class="summary-value mb-0"><?php echo (int)($leave_penalty_summary['potong_cuti_bulan'] ?? 0); ?> <small class="fs-6">Hari</small></h4>
+                                        <?php else: ?>
                                         <p class="summary-title mb-0">Akumulasi Denda</p>
                                         <h4 class="summary-value mb-0">Rp <?php echo number_format($total_denda_keseluruhan, 0, ',', '.'); ?></h4>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                                 <div class="mt-2 text-white-50 small d-flex align-items-center justify-content-between pt-1" style="border-top: 1px solid rgba(255,255,255,0.25);">
-                                    <span><i class="fas fa-search-plus me-1"></i>Klik rincian tanggal denda</span>
+                                    <span><i class="fas fa-search-plus me-1"></i><?php echo $is_new_leave_rule ? ('Sisa ' . (int)($leave_penalty_summary['carry_out_menit'] ?? 0) . '/480 mnt dibawa bln depan') : 'Klik rincian tanggal denda'; ?></span>
                                     <i class="fas fa-chevron-right text-xs"></i>
                                 </div>
                             </div>
@@ -400,6 +419,35 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                     </div>
                 </div>
 
+                <?php if ($is_new_leave_rule): ?>
+                <div class="card mt-4 mb-4 no-print">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3"><i class="fa-solid fa-scale-balanced title-icon me-2"></i>Ketentuan Potongan Cuti Absensi (Mulai 1 Jan 2027)</h5>
+                        <div class="fine-info-table">
+                            <div class="fine-info-row">
+                                <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Kuota gratis telat bulanan</div>
+                                <div class="fine-info-amount">Tidak ada (menit ke-1 langsung dihitung)</div>
+                            </div>
+                            <div class="fine-info-row">
+                                <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Akumulasi keterlambatan</div>
+                                <div class="fine-info-amount">480 menit = 1 hari cuti</div>
+                            </div>
+                            <div class="fine-info-row">
+                                <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Sisa menit &lt; 480 menit</div>
+                                <div class="fine-info-amount">Tidak hangus (dibawa ke bulan berikutnya)</div>
+                            </div>
+                            <div class="fine-info-row">
+                                <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Tidak absen (masuk/pulang)</div>
+                                <div class="fine-info-amount">1 hari cuti <span class="per-unit">/kejadian</span></div>
+                            </div>
+                            <div class="fine-info-row">
+                                <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Jika jatah cuti tahunan (12 hari) habis</div>
+                                <div class="fine-info-amount">Potong gaji (Gaji+Tunjangan)/26 <span class="per-unit">/hari</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php else: ?>
                 <div class="card mt-4 mb-4 no-print">
                     <div class="card-body">
                         <h5 class="card-title mb-3"><i class="fa-solid fa-scale-balanced title-icon me-2"></i>Informasi Perhitungan Denda<?php if ($is_wahyu) echo ' <span class="badge bg-primary ms-2" style="font-size:0.75rem; vertical-align: middle;">Khusus Wahyu Utomo: Kuota 60 Menit</span>'; ?></h5>
@@ -427,6 +475,7 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <div class="footer no-print">
                     Copyright &copy; Gravitti Technology <?php echo date("Y"); ?>. All Rights Reserved.
@@ -463,7 +512,11 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                 <div class="card-body p-3">
                                     <div class="text-muted small fw-semibold">Total Keterlambatan</div>
                                     <div class="fs-4 fw-bold text-dark my-1"><?php echo $jumlah_terlambat_total_menit; ?> <small class="fs-6 text-muted">menit</small></div>
+                                    <?php if ($is_new_leave_rule): ?>
+                                    <div class="small text-warning fw-semibold">Potong <?php echo (int)($leave_penalty_summary['cuti_dari_telat'] ?? 0); ?> Cuti &bull; Sisa <?php echo (int)($leave_penalty_summary['carry_out_menit'] ?? 0); ?>/480m</div>
+                                    <?php else: ?>
                                     <div class="small text-warning fw-semibold">Denda: Rp <?php echo number_format($denda_keterlambatan, 0, ',', '.'); ?></div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>
@@ -472,16 +525,26 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                 <div class="card-body p-3">
                                     <div class="text-muted small fw-semibold">Total Tidak Absen</div>
                                     <div class="fs-4 fw-bold text-dark my-1"><?php echo ($jumlah_tidak_absen_masuk + $jumlah_tidak_absen_pulang); ?> <small class="fs-6 text-muted">kali</small></div>
+                                    <?php if ($is_new_leave_rule): ?>
+                                    <div class="small text-danger fw-semibold">Potong <?php echo ($jumlah_tidak_absen_masuk + $jumlah_tidak_absen_pulang); ?> Hari Cuti</div>
+                                    <?php else: ?>
                                     <div class="small text-danger fw-semibold">Denda: Rp <?php echo number_format($denda_tidak_absen, 0, ',', '.'); ?></div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>
                         <div class="col-md-4 col-12">
                             <div class="card border-0 shadow-sm rounded-3 text-white h-100" style="background: linear-gradient(135deg, #2979ff 0%, #1565c0 100%);">
                                 <div class="card-body p-3">
+                                    <?php if ($is_new_leave_rule): ?>
+                                    <div class="text-white-50 small fw-semibold">Total Potong Cuti Absensi</div>
+                                    <div class="fs-4 fw-bold text-white my-1"><?php echo (int)($leave_penalty_summary['potong_cuti_bulan'] ?? 0); ?> Hari Cuti</div>
+                                    <div class="small text-white-50"><i class="fas fa-calendar-alt me-1"></i><?php echo count($denda_detail_list); ?> Tanggal &bull; Sisa <?php echo (int)($leave_penalty_summary['carry_out_menit'] ?? 0); ?>m</div>
+                                    <?php else: ?>
                                     <div class="text-white-50 small fw-semibold">Total Akumulasi Denda</div>
                                     <div class="fs-4 fw-bold text-white my-1">Rp <?php echo number_format($total_denda_keseluruhan, 0, ',', '.'); ?></div>
                                     <div class="small text-white-50"><i class="fas fa-calendar-alt me-1"></i><?php echo count($denda_detail_list); ?> Tanggal Terdampak</div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>

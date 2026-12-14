@@ -182,6 +182,24 @@ data class DailyHistoryItem(
 )
 
 @Serializable
+data class AttendancePenaltySummary(
+    @SerialName("is_new_rule") val isNewRule: Boolean = false,
+    @SerialName("menit_per_cuti") val menitPerCuti: Int = 480,
+    @SerialName("raw_telat_menit") val rawTelatMenit: Int = 0,
+    @SerialName("carry_in_menit") val carryInMenit: Int = 0,
+    @SerialName("total_menit_terhitung") val totalMenitTerhitung: Int = 0,
+    @SerialName("potong_cuti_telat") val potongCutiTelat: Int = 0,
+    @SerialName("carry_out_menit") val carryOutMenit: Int = 0,
+    @SerialName("tidak_absen_masuk") val tidakAbsenMasuk: Int = 0,
+    @SerialName("tidak_absen_pulang") val tidakAbsenPulang: Int = 0,
+    @SerialName("lupa_absen_count") val lupaAbsenCount: Int = 0,
+    @SerialName("potong_cuti_bulan") val potongCutiBulan: Int = 0,
+    @SerialName("ytd_cuti_telat") val ytdCutiTelat: Int = 0,
+    @SerialName("ytd_cuti_lupa") val ytdCutiLupa: Int = 0,
+    @SerialName("ytd_potong_cuti_absensi") val ytdPotongCutiAbsensi: Int = 0
+)
+
+@Serializable
 data class MonthlyHistoryData(
     val bulan: Int = 0,
     val tahun: Int = 0,
@@ -190,6 +208,7 @@ data class MonthlyHistoryData(
     @SerialName("total_terlambat") val totalTerlambat: Int = 0,
     @SerialName("total_jam_kerja") val totalJamKerja: String = "0j 0m",
     @SerialName("total_menit_kerja") val totalMenitKerja: Int = 0,
+    @SerialName("skema_denda") val skemaDenda: AttendancePenaltySummary? = null,
     val items: List<DailyHistoryItem> = emptyList()
 )
 
@@ -213,7 +232,10 @@ data class PayslipLeaveMeta(
     val jatah: Int = 0,
     @SerialName("terpakai_ytd") val terpakaiYtd: Int = 0,
     @SerialName("terpakai_bulan_lalu") val terpakaiBulanLalu: Int = 0,
-    @SerialName("hari_kena_denda") val hariKenaDenda: Int = 0
+    @SerialName("hari_kena_denda") val hariKenaDenda: Int = 0,
+    @SerialName("is_new_rule") val isNewRule: Boolean = false,
+    @SerialName("potong_absensi_bulan_lalu") val potongAbsensiBulanLalu: Int = 0,
+    @SerialName("sisa_menit_carry") val sisaMenitCarry: Int = 0
 )
 
 @Serializable
@@ -248,7 +270,12 @@ data class LeaveStats(
     val sisa: Int = 0,
     @SerialName("cuti_hak") val cutiHak: Int = 0,
     @SerialName("cuti_khusus") val cutiKhusus: Int = 0,
-    @SerialName("cuti_lainnya") val cutiLainnya: Int = 0
+    @SerialName("cuti_lainnya") val cutiLainnya: Int = 0,
+    @SerialName("is_new_rule") val isNewRule: Boolean = false,
+    @SerialName("potong_absensi") val potongAbsensi: Int = 0,
+    @SerialName("potong_telat") val potongTelat: Int = 0,
+    @SerialName("potong_lupa") val potongLupa: Int = 0,
+    @SerialName("sisa_menit_carry") val sisaMenitCarry: Int = 0
 )
 
 @Serializable

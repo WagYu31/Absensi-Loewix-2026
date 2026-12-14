@@ -72,6 +72,74 @@ func CountWorkdays(start, end time.Time, holidays map[string]bool) int {
 	return count
 }
 
+const (
+	// AttendanceLeaveCutoffYear adalah tahun awal berlakunya kebijakan konversi telat/lupa absen ke potongan cuti.
+	AttendanceLeaveCutoffYear = 2027
+	// MinutesPerLeaveDay adalah nilai 1 hari cuti dalam menit keterlambatan (8 jam kerja).
+	MinutesPerLeaveDay = 480
+)
+
+// IsAttendanceLeaveRuleActive mengembalikan true jika periode absensi mengikuti aturan baru (>= 1 Jan 2027).
+func IsAttendanceLeaveRuleActive(year int) bool {
+	return year >= AttendanceLeaveCutoffYear
+}
+
+// MonthlyAttendanceRaw adalah input akumulasi mentah per bulan untuk perhitungan konversi cuti.
+type MonthlyAttendanceRaw struct {
+	Year              int
+	Month             int
+	RawLateMinutes    int
+	MissingPunchCount int
+}
+
+// MonthlyAttendanceLeaveResult menyimpan hasil konversi keterlambatan (480m = 1 cuti, sisa carry-over)
+// dan lupa absen (1x = 1 cuti) untuk satu bulan.
+type MonthlyAttendanceLeaveResult struct {
+	Year               int
+	Month              int
+	RawLateMinutes     int
+	CarryInMinutes     int
+	TotalMinutes       int
+	LeaveFromLate      int
+	CarryOutMinutes    int
+	MissingPunchCount  int
+	TotalLeaveDeducted int
+}
+
+// ComputeSequentialLeaveConversion menghitung konversi menit telat & lupa absen secara berurutan per bulan.
+// Aturan mulai Jan 2027: tidak ada kuota gratis telat; 480 menit = 1 cuti; sisa < 480 menit dibawa ke bulan berikutnya;
+// 1x lupa absen (masuk/pulang) = potong 1 hari cuti.
+func ComputeSequentialLeaveConversion(months []MonthlyAttendanceRaw) []MonthlyAttendanceLeaveResult {
+	out := make([]MonthlyAttendanceLeaveResult, 0, len(months))
+	carry := 0
+	for _, m := range months {
+		rawLate := m.RawLateMinutes
+		if rawLate < 0 {
+			rawLate = 0
+		}
+		missing := m.MissingPunchCount
+		if missing < 0 {
+			missing = 0
+		}
+		totalMenit := carry + rawLate
+		leaveLate := totalMenit / MinutesPerLeaveDay
+		carryOut := totalMenit % MinutesPerLeaveDay
+		out = append(out, MonthlyAttendanceLeaveResult{
+			Year:               m.Year,
+			Month:              m.Month,
+			RawLateMinutes:     rawLate,
+			CarryInMinutes:     carry,
+			TotalMinutes:       totalMenit,
+			LeaveFromLate:      leaveLate,
+			CarryOutMinutes:    carryOut,
+			MissingPunchCount:  missing,
+			TotalLeaveDeducted: leaveLate + missing,
+		})
+		carry = carryOut
+	}
+	return out
+}
+
 // ComputeLeavePenalty menghitung denda cuti sesuai rumus slip-gaji.php / data.php / penggajian.php.
 func ComputeLeavePenalty(gajiPokok, tunjanganJabatan, tmk float64, jatah, cutiYTD, cutiBulanLalu int) (int, float64) {
 	sisaSebelum := jatah - (cutiYTD - cutiBulanLalu)

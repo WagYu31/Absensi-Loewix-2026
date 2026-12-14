@@ -384,14 +384,15 @@ type DailyHistoryItem struct {
 }
 
 type MonthlyHistoryResponse struct {
-	Bulan           int                `json:"bulan"`
-	Tahun           int                `json:"tahun"`
-	PeriodeLabel    string             `json:"periode_label"`
-	TotalHadir      int                `json:"total_hadir"`
-	TotalTerlambat  int                `json:"total_terlambat"`
-	TotalJamKerja   string             `json:"total_jam_kerja"`
-	TotalMenitKerja int                `json:"total_menit_kerja"`
-	Items           []DailyHistoryItem `json:"items"`
+	Bulan           int                       `json:"bulan"`
+	Tahun           int                       `json:"tahun"`
+	PeriodeLabel    string                    `json:"periode_label"`
+	TotalHadir      int                       `json:"total_hadir"`
+	TotalTerlambat  int                       `json:"total_terlambat"`
+	TotalJamKerja   string                    `json:"total_jam_kerja"`
+	TotalMenitKerja int                       `json:"total_menit_kerja"`
+	SkemaDenda      *AttendancePenaltySummary `json:"skema_denda,omitempty"`
+	Items           []DailyHistoryItem        `json:"items"`
 }
 
 func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employee, year, month int, loc *time.Location) (*MonthlyHistoryResponse, error) {
@@ -563,6 +564,8 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 	totalJam := totalSeconds / 3600
 	totalMenit := (totalSeconds % 3600) / 60
 
+	skemaDenda, _ := r.ComputeAttendancePenaltySummary(ctx, emp, year, month, time.Now().In(loc))
+
 	return &MonthlyHistoryResponse{
 		Bulan:           month,
 		Tahun:           year,
@@ -571,6 +574,7 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 		TotalTerlambat:  totalTerlambat,
 		TotalJamKerja:   fmt.Sprintf("%dj %dm", totalJam, totalMenit),
 		TotalMenitKerja: totalSeconds / 60,
+		SkemaDenda:      skemaDenda,
 		Items:           items,
 	}, nil
 }
@@ -792,6 +796,13 @@ func (r *MySQLRepo) GetDashboardMetrics(ctx context.Context, emp *Employee, now 
 				sBln = lastMonthStart
 			}
 			cutiBln += domain.CountWorkdays(sBln, eYTD, holidaysForLeave)
+		}
+	}
+
+	if domain.IsAttendanceLeaveRuleActive(lmYear) {
+		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, lmYear, int(lmMonth), now); penErr == nil && absPen != nil {
+			cutiYTD += absPen.YTDCutiAbsensi
+			cutiBln += absPen.TotalLeaveDeducted
 		}
 	}
 

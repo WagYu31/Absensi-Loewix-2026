@@ -380,6 +380,13 @@ if ($employee_dash) {
     }
     $st_c->close();
 
+    include_once __DIR__ . '/../attendance_penalty_helper.php';
+    if (isAttendanceLeaveRuleActive((int)$thn_prev_dash, (int)$bln_prev_dash)) {
+        $abs_dash = computeAttendanceLeaveForEmployee($conn, $employee_dash, (int)$thn_prev_dash, (int)$bln_prev_dash);
+        $cuti_ytd_dash += (int)($abs_dash['ytd_potong_cuti_absensi'] ?? 0);
+        $cuti_bln_dash += (int)($abs_dash['potong_cuti_bulan'] ?? 0);
+    }
+
     $sisa_sebelum_dash = $jatah_dash - ($cuti_ytd_dash - $cuti_bln_dash);
     $hari_denda_cuti_dash = ($sisa_sebelum_dash < $cuti_bln_dash) ? $cuti_bln_dash - max(0, $sisa_sebelum_dash) : 0;
     if ($hari_denda_cuti_dash > 0) {
