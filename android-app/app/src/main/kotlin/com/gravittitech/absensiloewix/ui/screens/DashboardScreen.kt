@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,13 +39,17 @@ import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -185,11 +190,11 @@ fun DashboardScreen(
                     .verticalScroll(rememberScrollState())
                     .statusBarsPadding()
                     .padding(horizontal = 18.dp)
-                    .padding(top = 8.dp, bottom = 124.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                    .padding(top = 4.dp, bottom = 114.dp),
+                verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
                 // Brand Top Bar + Greeting Row
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -358,7 +363,7 @@ fun DashboardScreen(
                         )
                         SculptedActionOrb(
                             title = "Cuti",
-                            icon = Icons.Rounded.DateRange,
+                            icon = Icons.Rounded.EditCalendar,
                             colors = listOf(Color(0xFFFFB830), Color(0xFFF57C00)),
                             shadowColor = Color(0xFFF59E0B),
                             modifier = Modifier.weight(1f),
@@ -366,7 +371,7 @@ fun DashboardScreen(
                         )
                         SculptedActionOrb(
                             title = "Cashbon",
-                            icon = Icons.Rounded.AccountBalanceWallet,
+                            icon = Icons.Rounded.Payments,
                             colors = listOf(Color(0xFF3CB4FF), Color(0xFF1277EB)),
                             shadowColor = Color(0xFF1882F5),
                             modifier = Modifier.weight(1f),
@@ -457,8 +462,8 @@ private fun BrightPayrollCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(19.dp),
-                verticalArrangement = Arrangement.spacedBy(15.dp)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FintechBrandGlyph()
@@ -606,29 +611,31 @@ private fun BrightPayrollCard(
                         shape = RoundedCornerShape(11.dp),
                         color = Color.White.copy(alpha = 0.17f),
                         border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.28f)),
-                        modifier = Modifier.weight(1.3f)
+                        modifier = Modifier.widthIn(min = 122.dp, max = 168.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text("KARYAWAN", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.78f))
-                            Text(holderName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(holderName, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
                     if (payroll.tanggalBayar.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("TGL BAYAR", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.78f))
                             Text(
                                 text = compactIndonesianDate(payroll.tanggalBayar),
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1
                             )
                         }
                     }
+
+                    Spacer(Modifier.weight(1f))
 
                     Box(modifier = Modifier.clickable { onOpenSlip() }) {
                         DualCircleCardMark(size = 25.dp)
@@ -674,7 +681,7 @@ private fun SculptedActionOrb(
             .clickable { onClick() }
             .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box(
             modifier = Modifier
@@ -710,9 +717,9 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
     val bothDone = hasMasuk && hasPulang
 
     val liveText = when {
-        bothDone -> "SELESAI"
-        hasMasuk -> "SEDANG BERTUGAS"
-        else -> "BELUM MASUK"
+        bothDone -> "Selesai Hari Ini"
+        hasMasuk -> "Sedang Bekerja"
+        else -> "Siap Presensi"
     }
     val liveColor = when {
         bothDone -> c.emerald
@@ -725,19 +732,25 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
         else -> c.warningTint
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Presensi Hari Ini", fontSize = 17.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
             Spacer(Modifier.weight(1f))
-            Row(
+            Surface(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onOpenAttendance() }
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .clip(CircleShape)
+                    .clickable { onOpenAttendance() },
+                shape = CircleShape,
+                color = c.ceruleanTint
             ) {
-                Text("Buka Presensi", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.cerulean)
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.cerulean, modifier = Modifier.size(16.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text("Buka Peta", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.cerulean)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.cerulean, modifier = Modifier.size(15.dp))
+                }
             }
         }
 
@@ -749,16 +762,21 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
             color = c.surface,
             border = BorderStroke(0.8.dp, c.border.copy(alpha = 0.85f))
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = CircleShape, color = liveBg) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Box(Modifier.size(6.5.dp).clip(CircleShape).background(liveColor))
-                            Text(liveText, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp, color = liveColor)
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(liveColor)
+                            )
+                            Text(liveText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = liveColor)
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -772,7 +790,7 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BentoPunchTile(
                         title = "Absen Masuk",
-                        icon = Icons.Rounded.ArrowDownward,
+                        icon = Icons.Rounded.SouthWest,
                         punch = masuk,
                         accent = c.cerulean,
                         tintBg = if (c.isDark) Color(0xFF15243A) else Color(0xFFF0F7FF),
@@ -780,7 +798,7 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
                     )
                     BentoPunchTile(
                         title = "Absen Pulang",
-                        icon = Icons.Rounded.ArrowUpward,
+                        icon = Icons.Rounded.NorthEast,
                         punch = pulang,
                         accent = c.emerald,
                         tintBg = if (c.isDark) Color(0xFF122A23) else Color(0xFFEDFCF5),
@@ -802,7 +820,7 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(45.dp)
                             .shadow(if (c.isDark) 2.dp else 10.dp, CircleShape, ambientColor = shadowTint, spotColor = shadowTint)
                             .clip(CircleShape)
                             .clickable { onOpenAttendance() },
@@ -864,7 +882,7 @@ private fun BentoPunchTile(
         color = if (recorded) tintBg else c.surfaceMuted.copy(alpha = 0.72f),
         border = BorderStroke(0.8.dp, if (recorded) accent.copy(alpha = 0.20f) else c.border.copy(alpha = 0.6f))
     ) {
-        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(
                     modifier = Modifier.size(18.dp).clip(CircleShape).background(if (recorded) accent else c.inkTertiary.copy(alpha = 0.3f)),
@@ -877,12 +895,12 @@ private fun BentoPunchTile(
 
             if (punch != null) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(FormatHelper.shortTime(punch.jam), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                    Text("WIB", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = c.inkSecondary, modifier = Modifier.padding(bottom = 3.dp))
+                    Text(FormatHelper.shortTime(punch.jam), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                    Text("WIB", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = c.inkSecondary, modifier = Modifier.padding(bottom = 2.dp))
                 }
                 VerificationBadge(punch.verif)
             } else {
-                Text("--:--", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.inkTertiary)
+                Text("--:--", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = c.inkTertiary)
                 Text("Belum absen", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = c.inkTertiary)
             }
         }

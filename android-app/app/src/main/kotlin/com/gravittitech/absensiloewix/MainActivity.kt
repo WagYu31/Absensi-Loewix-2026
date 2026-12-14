@@ -24,11 +24,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.CenterFocusWeak
+import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -205,10 +205,10 @@ class MainActivity : FragmentActivity() {
 
 private enum class MainTab(val label: String, val icon: ImageVector) {
     DASHBOARD("Beranda", Icons.Rounded.Home),
-    ATTENDANCE("Presensi", Icons.Rounded.CameraAlt),
+    ATTENDANCE("Presensi", Icons.Rounded.CenterFocusWeak),
     SERVICES("Layanan", Icons.Rounded.Apps),
-    HISTORY("Riwayat", Icons.Rounded.History),
-    PROFILE("Profil", Icons.Rounded.Person)
+    HISTORY("Riwayat", Icons.Rounded.EventNote),
+    PROFILE("Profil", Icons.Rounded.AccountCircle)
 }
 
 @Composable
@@ -269,22 +269,22 @@ private fun MainAppScaffold(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
                     .fillMaxWidth()
                     .shadow(
                         elevation = if (c.isDark) 8.dp else 14.dp,
-                        shape = RoundedCornerShape(34.dp),
+                        shape = RoundedCornerShape(32.dp),
                         ambientColor = Color(0xFF0E3A78),
                         spotColor = Color(0xFF0E3A78)
                     ),
-                shape = RoundedCornerShape(34.dp),
+                shape = RoundedCornerShape(32.dp),
                 color = c.surface.copy(alpha = if (c.isDark) 0.94f else 0.96f),
                 border = BorderStroke(0.85.dp, if (c.isDark) c.border else Color.White)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        .padding(horizontal = 5.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -293,24 +293,17 @@ private fun MainAppScaffold(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(26.dp))
-                                .then(
-                                    if (active) Modifier.padding(0.dp)
-                                    else Modifier
-                                )
-                                .let { base ->
-                                    if (active) base else base
-                                }
+                                .clip(RoundedCornerShape(24.dp))
                                 .clickable { selectedTab = tab },
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(26.dp),
+                                shape = RoundedCornerShape(24.dp),
                                 color = if (active) c.ceruleanTint.copy(alpha = 0.92f) else Color.Transparent,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(vertical = 7.dp),
+                                    modifier = Modifier.padding(vertical = 5.5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
@@ -318,7 +311,7 @@ private fun MainAppScaffold(
                                         imageVector = tab.icon,
                                         contentDescription = tab.label,
                                         tint = if (active) c.cerulean else c.ink,
-                                        modifier = Modifier.size(21.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                     Text(
                                         text = tab.label,

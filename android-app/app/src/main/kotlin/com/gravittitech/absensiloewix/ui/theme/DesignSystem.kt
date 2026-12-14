@@ -570,16 +570,27 @@ fun EMVSmartChip() {
     Surface(
         modifier = Modifier.size(width = 36.dp, height = 26.dp),
         shape = RoundedCornerShape(6.dp),
-        color = Color(0xFFE6EDF5),
-        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.7f))
+        color = Color.Transparent,
+        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.72f))
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val lineColor = Color(0xFF64748B).copy(alpha = 0.45f)
-            drawLine(lineColor, Offset(0f, size.height * 0.34f), Offset(size.width * 0.34f, size.height * 0.34f), 1.5f)
-            drawLine(lineColor, Offset(0f, size.height * 0.66f), Offset(size.width * 0.34f, size.height * 0.66f), 1.5f)
-            drawLine(lineColor, Offset(size.width * 0.66f, size.height * 0.34f), Offset(size.width, size.height * 0.34f), 1.5f)
-            drawLine(lineColor, Offset(size.width * 0.66f, size.height * 0.66f), Offset(size.width, size.height * 0.66f), 1.5f)
-            drawLine(lineColor, Offset(size.width * 0.5f, 0f), Offset(size.width * 0.5f, size.height), 1.5f)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFFF3F6FA), Color(0xFFD6E0EC), Color(0xFFEDF2F8))
+                    )
+                )
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val lineColor = Color(0xFF64748B).copy(alpha = 0.42f)
+                drawLine(lineColor, Offset(0f, size.height * 0.34f), Offset(size.width * 0.35f, size.height * 0.34f), 1.4f)
+                drawLine(lineColor, Offset(0f, size.height * 0.66f), Offset(size.width * 0.35f, size.height * 0.66f), 1.4f)
+                drawLine(lineColor, Offset(size.width * 0.65f, size.height * 0.34f), Offset(size.width, size.height * 0.34f), 1.4f)
+                drawLine(lineColor, Offset(size.width * 0.65f, size.height * 0.66f), Offset(size.width, size.height * 0.66f), 1.4f)
+                drawLine(lineColor, Offset(size.width * 0.35f, 0f), Offset(size.width * 0.35f, size.height), 1.4f)
+                drawLine(lineColor, Offset(size.width * 0.65f, 0f), Offset(size.width * 0.65f, size.height), 1.4f)
+            }
         }
     }
 }
