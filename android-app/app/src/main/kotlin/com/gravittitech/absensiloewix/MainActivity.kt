@@ -1,0 +1,303 @@
+package com.gravittitech.absensiloewix
+
+import android.os.Bundle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import com.gravittitech.absensiloewix.core.AppThemeMode
+import com.gravittitech.absensiloewix.data.AuthStore
+import com.gravittitech.absensiloewix.data.NetworkMonitor
+import com.gravittitech.absensiloewix.ui.components.ChikaMascotDialog
+import com.gravittitech.absensiloewix.ui.components.ChikaMode
+import com.gravittitech.absensiloewix.ui.screens.AnnouncementsScreen
+import com.gravittitech.absensiloewix.ui.screens.AttendanceScreen
+import com.gravittitech.absensiloewix.ui.screens.BiometricLockScreen
+import com.gravittitech.absensiloewix.ui.screens.CalendarWorkScreen
+import com.gravittitech.absensiloewix.ui.screens.CashbonScreen
+import com.gravittitech.absensiloewix.ui.screens.DashboardScreen
+import com.gravittitech.absensiloewix.ui.screens.HistoryScreen
+import com.gravittitech.absensiloewix.ui.screens.LeaveScreen
+import com.gravittitech.absensiloewix.ui.screens.LoginScreen
+import com.gravittitech.absensiloewix.ui.screens.MinimalSplashOverlay
+import com.gravittitech.absensiloewix.ui.screens.PayslipScreen
+import com.gravittitech.absensiloewix.ui.screens.PerformanceScreen
+import com.gravittitech.absensiloewix.ui.screens.ProfileScreen
+import com.gravittitech.absensiloewix.ui.screens.ServiceRoute
+import com.gravittitech.absensiloewix.ui.screens.ServicesHubScreen
+import com.gravittitech.absensiloewix.ui.theme.AbsensiLoewixTheme
+import com.gravittitech.absensiloewix.ui.theme.DS
+import kotlinx.coroutines.delay
+
+class MainActivity : FragmentActivity() {
+
+    private lateinit var authStore: AuthStore
+    private lateinit var networkMonitor: NetworkMonitor
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        authStore = AuthStore(applicationContext)
+        networkMonitor = NetworkMonitor(applicationContext)
+
+        setContent {
+            val themeMode by authStore.themeMode.collectAsState()
+            val token by authStore.token.collectAsState()
+            val employee by authStore.employee.collectAsState()
+            val isChecking by authStore.isCheckingSession.collectAsState()
+            val isBioLocked by authStore.isBiometricLocked.collectAsState()
+            val showOfflineMascot by networkMonitor.showOfflineMascot.collectAsState()
+            val isConnected by networkMonitor.isConnected.collectAsState()
+
+            var showSplash by remember { mutableStateOf(true) }
+            var splashExiting by remember { mutableStateOf(false) }
+            var splashRunKey by remember { mutableIntStateOf(0) }
+            var bioUnlockFailed by remember { mutableStateOf(false) }
+            var showCheckoutMascot by remember { mutableStateOf(false) }
+
+            LaunchedEffect(splashRunKey) {
+                splashExiting = false
+                showSplash = true
+                delay(760L)
+                while (authStore.isCheckingSession.value) {
+                    delay(40L)
+                }
+                splashExiting = true
+                delay(420L)
+                showSplash = false
+            }
+
+            val effectiveTheme = if (showSplash) AppThemeMode.LIGHT else themeMode
+
+            AbsensiLoewixTheme(themeMode = effectiveTheme) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (!isChecking) {
+                        val isAuth = token != null && employee != null
+                        when {
+                            !isAuth -> LoginScreen(authStore = authStore, networkMonitor = networkMonitor)
+                            isBioLocked -> BiometricLockScreen(
+                                onRequestBiometrics = {
+                                    promptDeviceBiometrics { ok ->
+                                        if (ok) {
+                                            bioUnlockFailed = false
+                                            authStore.unlockBiometricsSuccess()
+                                        } else {
+                                            bioUnlockFailed = true
+                                        }
+                                    }
+                                },
+                                unlockFailed = bioUnlockFailed
+                            )
+                            else -> MainAppScaffold(
+                                authStore = authStore,
+                                networkMonitor = networkMonitor,
+                                onPreviewSplash = { splashRunKey++ },
+                                showCheckoutMascot = showCheckoutMascot,
+                                onPreviewCheckoutMascot = { showCheckoutMascot = true },
+                                onDismissCheckoutMascot = { showCheckoutMascot = false }
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showSplash,
+                        enter = fadeIn(tween(100)),
+                        exit = fadeOut(tween(240))
+                    ) {
+                        MinimalSplashOverlay(isExiting = splashExiting)
+                    }
+
+                    if (!showSplash && showOfflineMascot) {
+                        ChikaMascotDialog(
+                            mode = ChikaMode.OFFLINE,
+                            onPrimaryAction = {
+                                val ok = networkMonitor.recheckConnection()
+                                if (ok && isConnected) networkMonitor.dismissOfflineMascot()
+                            },
+                            onDismiss = { networkMonitor.dismissOfflineMascot() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun promptDeviceBiometrics(onResult: (Boolean) -> Unit) {
+        val manager = BiometricManager.from(this)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            onResult(true)
+            return
+        }
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(
+            this,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    onResult(true)
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    onResult(false)
+                }
+
+                override fun onAuthenticationFailed() {
+                    // user can retry inside prompt
+                }
+            }
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Buka Kunci Absensi Loewix")
+            .setSubtitle("Verifikasi identitas Anda untuk melanjutkan")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(info)
+    }
+}
+
+private enum class MainTab(val label: String, val icon: ImageVector) {
+    DASHBOARD("Beranda", Icons.Rounded.Home),
+    ATTENDANCE("Presensi", Icons.Rounded.CameraAlt),
+    SERVICES("Layanan", Icons.Rounded.Apps),
+    HISTORY("Riwayat", Icons.Rounded.History),
+    PROFILE("Profil", Icons.Rounded.Person)
+}
+
+@Composable
+private fun MainAppScaffold(
+    authStore: AuthStore,
+    networkMonitor: NetworkMonitor,
+    onPreviewSplash: () -> Unit,
+    showCheckoutMascot: Boolean,
+    onPreviewCheckoutMascot: () -> Unit,
+    onDismissCheckoutMascot: () -> Unit
+) {
+    val c = DS.colors
+    var selectedTab by remember { mutableStateOf(MainTab.DASHBOARD) }
+    var activeServiceRoute by remember { mutableStateOf<ServiceRoute?>(null) }
+
+    BackHandler(enabled = activeServiceRoute != null || selectedTab != MainTab.DASHBOARD) {
+        if (activeServiceRoute != null) {
+            activeServiceRoute = null
+        } else {
+            selectedTab = MainTab.DASHBOARD
+        }
+    }
+
+    val route = activeServiceRoute
+    if (route != null) {
+        when (route) {
+            ServiceRoute.PAYSLIP -> PayslipScreen(authStore) { activeServiceRoute = null }
+            ServiceRoute.LEAVE -> LeaveScreen(authStore) { activeServiceRoute = null }
+            ServiceRoute.CASHBON -> CashbonScreen(authStore) { activeServiceRoute = null }
+            ServiceRoute.CALENDAR -> CalendarWorkScreen(authStore) { activeServiceRoute = null }
+            ServiceRoute.PERFORMANCE -> PerformanceScreen(authStore) { activeServiceRoute = null }
+            ServiceRoute.ANNOUNCEMENTS -> AnnouncementsScreen(authStore) { activeServiceRoute = null }
+        }
+    } else {
+        Scaffold(
+            containerColor = c.canvas,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = c.surface,
+                    contentColor = c.cerulean
+                ) {
+                    MainTab.entries.forEach { tab ->
+                        val active = selectedTab == tab
+                        NavigationBarItem(
+                            selected = active,
+                            onClick = { selectedTab = tab },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = {
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = c.cerulean,
+                                selectedTextColor = c.cerulean,
+                                indicatorColor = c.ceruleanTint,
+                                unselectedIconColor = c.inkTertiary,
+                                unselectedTextColor = c.inkTertiary
+                            )
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding())
+            ) {
+                when (selectedTab) {
+                    MainTab.DASHBOARD -> DashboardScreen(
+                        authStore = authStore,
+                        networkMonitor = networkMonitor,
+                        onOpenAttendance = { selectedTab = MainTab.ATTENDANCE },
+                        onNavigateService = { activeServiceRoute = it }
+                    )
+                    MainTab.ATTENDANCE -> AttendanceScreen(authStore, networkMonitor)
+                    MainTab.SERVICES -> ServicesHubScreen { activeServiceRoute = it }
+                    MainTab.HISTORY -> HistoryScreen(authStore)
+                    MainTab.PROFILE -> ProfileScreen(
+                        authStore = authStore,
+                        networkMonitor = networkMonitor,
+                        onPreviewSplash = onPreviewSplash,
+                        onPreviewCheckoutMascot = onPreviewCheckoutMascot
+                    )
+                }
+            }
+        }
+    }
+
+    if (showCheckoutMascot) {
+        ChikaMascotDialog(
+            mode = ChikaMode.CHECKOUT_REMINDER,
+            onPrimaryAction = {
+                onDismissCheckoutMascot()
+                activeServiceRoute = null
+                selectedTab = MainTab.ATTENDANCE
+            },
+            onDismiss = onDismissCheckoutMascot
+        )
+    }
+}
