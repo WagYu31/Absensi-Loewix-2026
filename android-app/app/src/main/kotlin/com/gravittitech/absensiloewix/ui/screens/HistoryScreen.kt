@@ -1180,7 +1180,7 @@ private fun FineSchemeCollapsibleCard(fines: MonthlyFineSummary) {
                         SchemeTierRow("Akumulasi keterlambatan", "480 mnt = 1 Cuti", fines.leaveFromLate > 0, c.warning)
                         SchemeTierRow("Sisa menit (< 480 mnt)", "Dibawa ke bln depan", fines.carryOutMinutes > 0, c.emerald)
                         SchemeTierRow("Tidak absen (masuk / pulang)", "1 Cuti / kejadian", fines.totalMissingCount > 0, c.danger)
-                        SchemeTierRow("Saat jatah 12 cuti habis", "(Gaji+Tunj) / 26", false, c.danger)
+                        SchemeTierRow("Saat jatah 12 cuti habis", "(Gaji+Tunj) / 25", false, c.danger)
                     } else {
                         SchemeTierRow("Telat 0 s/d $b1 menit pertama", "Gratis", fines.activeTierIndex == 0, c.emerald)
                         SchemeTierRow("Menit ke-${b1 + 1} s/d $b2", "Rp 300 / mnt", fines.activeTierIndex == 1, c.warning)

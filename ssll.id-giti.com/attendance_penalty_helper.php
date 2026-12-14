@@ -9,7 +9,7 @@
  * - Sisa menit keterlambatan (< 480 menit) TIDAK hangus, dibawa otomatis ke bulan berikutnya.
  * - 1 kali lupa absen (tidak absen masuk / tidak absen pulang) = potong 1 hari cuti.
  * - Jika jatah cuti tahunan (12 hari) habis, kelebihan hari cuti memotong gaji proporsional
- *   (Gaji Pokok + Tunjangan Jabatan + TMK) / 26 per hari melalui perhitungan Denda Cuti.
+ *   (Gaji Pokok + Tunjangan Jabatan + TMK) / 25 per hari melalui perhitungan Denda Cuti.
  * - Periode <= Desember 2026 tetap menggunakan aturan denda Rupiah lama.
  */
 
@@ -24,6 +24,13 @@ if (!function_exists('isAttendanceLeaveRuleActive')) {
     function isAttendanceLeaveRuleActive($tahun, $bulan = 1): bool
     {
         return ((int)$tahun) >= ATTENDANCE_LEAVE_CUTOFF_YEAR;
+    }
+}
+
+if (!function_exists('getLeavePenaltyWorkdaysDivisor')) {
+    function getLeavePenaltyWorkdaysDivisor(int $tahun): int
+    {
+        return isAttendanceLeaveRuleActive($tahun) ? 25 : 26;
     }
 }
 

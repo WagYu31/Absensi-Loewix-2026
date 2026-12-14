@@ -563,7 +563,9 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
                                                 $gaji_dasar_denda = (!empty($data['gaji']) && $data['gaji'] != 0) ? $data['gaji'] : $karyawan['gaji_pokok'];
                                                 $tunj_jabatan_denda = (!empty($data['tunjangan_jabatan']) && $data['tunjangan_jabatan'] != 0) ? $data['tunjangan_jabatan'] : 0;
                                                 $total_gaji_untuk_denda = $gaji_dasar_denda + $tunj_jabatan_denda + $tunjangan_masa_kerja;
-                                                $denda_per_hari = $total_gaji_untuk_denda / 26;
+                                                include_once __DIR__ . '/../attendance_penalty_helper.php';
+                                                $pembagi_hari_kerja = getLeavePenaltyWorkdaysDivisor((int)$tahun_denda);
+                                                $denda_per_hari = $total_gaji_untuk_denda / $pembagi_hari_kerja;
                                                 $total_denda_cuti = $denda_per_hari * $hari_kena_denda;
                                                 
                                                 $total_gaji = ($data['gaji'] ?? 0) - $gaji_mingguan + $total_tunjangan - ($data['denda'] ?? 0) - $bayar_cashbon - $total_denda_cuti;

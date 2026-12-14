@@ -140,8 +140,9 @@ func ComputeSequentialLeaveConversion(months []MonthlyAttendanceRaw) []MonthlyAt
 	return out
 }
 
-// ComputeLeavePenalty menghitung denda cuti sesuai rumus slip-gaji.php / data.php / penggajian.php.
-func ComputeLeavePenalty(gajiPokok, tunjanganJabatan, tmk float64, jatah, cutiYTD, cutiBulanLalu int) (int, float64) {
+// ComputeLeavePenaltyForYear menghitung denda cuti dengan pembagi hari kerja sesuai tahun periode absensi
+// (mulai tahun >= 2027 menggunakan 25 hari kerja, sedangkan tahun <= 2026 tetap 26 hari kerja).
+func ComputeLeavePenaltyForYear(year int, gajiPokok, tunjanganJabatan, tmk float64, jatah, cutiYTD, cutiBulanLalu int) (int, float64) {
 	sisaSebelum := jatah - (cutiYTD - cutiBulanLalu)
 	hariDenda := 0
 	if sisaSebelum < cutiBulanLalu {
@@ -154,8 +155,17 @@ func ComputeLeavePenalty(gajiPokok, tunjanganJabatan, tmk float64, jatah, cutiYT
 	if hariDenda <= 0 {
 		return 0, 0
 	}
-	denda := (gajiPokok + tunjanganJabatan + tmk) / 26.0 * float64(hariDenda)
+	workdaysDivisor := 26.0
+	if IsAttendanceLeaveRuleActive(year) {
+		workdaysDivisor = 25.0
+	}
+	denda := (gajiPokok + tunjanganJabatan + tmk) / workdaysDivisor * float64(hariDenda)
 	return hariDenda, denda
+}
+
+// ComputeLeavePenalty menghitung denda cuti dengan pembagi default 26 hari kerja (aturan <= 2026).
+func ComputeLeavePenalty(gajiPokok, tunjanganJabatan, tmk float64, jatah, cutiYTD, cutiBulanLalu int) (int, float64) {
+	return ComputeLeavePenaltyForYear(2026, gajiPokok, tunjanganJabatan, tmk, jatah, cutiYTD, cutiBulanLalu)
 }
 
 // LastSaturdayOfMonth mengembalikan hari Sabtu terakhir di bulan & tahun yang diberikan.

@@ -442,7 +442,7 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                             </div>
                             <div class="fine-info-row">
                                 <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Jika jatah cuti tahunan (12 hari) habis</div>
-                                <div class="fine-info-amount">Potong gaji (Gaji+Tunjangan)/26 <span class="per-unit">/hari</span></div>
+                                <div class="fine-info-amount">Potong gaji (Gaji+Tunjangan)/25 <span class="per-unit">/hari</span></div>
                             </div>
                         </div>
                     </div>

@@ -390,7 +390,8 @@ if ($employee_dash) {
     $sisa_sebelum_dash = $jatah_dash - ($cuti_ytd_dash - $cuti_bln_dash);
     $hari_denda_cuti_dash = ($sisa_sebelum_dash < $cuti_bln_dash) ? $cuti_bln_dash - max(0, $sisa_sebelum_dash) : 0;
     if ($hari_denda_cuti_dash > 0) {
-        $denda_cuti_dash = ($gajiIt_dash + $tunJabatan_dash + $tunjangan_masa_kerja_dash) / 26 * $hari_denda_cuti_dash;
+        $pembagi_hari_dash = getLeavePenaltyWorkdaysDivisor((int)$thn_prev_dash);
+        $denda_cuti_dash = ($gajiIt_dash + $tunJabatan_dash + $tunjangan_masa_kerja_dash) / $pembagi_hari_dash * $hari_denda_cuti_dash;
     }
 
     $totalGaji_dash = $gajiIt_dash +

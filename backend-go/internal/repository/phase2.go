@@ -166,7 +166,7 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 		}
 	}
 
-	hariDenda, dendaCuti := domain.ComputeLeavePenalty(gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiPrevMonth)
+	hariDenda, dendaCuti := domain.ComputeLeavePenaltyForYear(prevYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiPrevMonth)
 
 	pendapatan := []PayslipLineItem{
 		{Deskripsi: "Gaji Pokok", Jumlah: gajiPokok, JumlahFormatted: domain.FormatRupiah(gajiPokok)},

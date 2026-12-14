@@ -806,7 +806,7 @@ func (r *MySQLRepo) GetDashboardMetrics(ctx context.Context, emp *Employee, now 
 		}
 	}
 
-	_, dendaCuti := domain.ComputeLeavePenalty(gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiBln)
+	_, dendaCuti := domain.ComputeLeavePenaltyForYear(lmYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiBln)
 	totalTunjLain := totalGanti + totalBonus
 	gajiBersih := gajiPokok + tunJabatan + tmk + totalTunjLain - totalDenda - dendaCuti - totalCashbon - gaji1
 

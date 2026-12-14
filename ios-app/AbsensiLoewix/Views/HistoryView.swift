@@ -1473,7 +1473,7 @@ struct HistoryView: View {
                         )
                         schemeRow(
                             label: "Saat jatah 12 cuti habis",
-                            rate: "(Gaji+Tunj) / 26",
+                            rate: "(Gaji+Tunj) / 25",
                             isActive: false,
                             accent: DS.danger
                         )

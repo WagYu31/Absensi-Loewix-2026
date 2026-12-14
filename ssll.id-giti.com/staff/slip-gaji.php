@@ -211,7 +211,8 @@ if ($sisa_cuti_sebelum_bulan_lalu < $total_cuti_terpakai_bulan_sebelumnya) {
 
 if ($hari_kena_denda > 0) {
     $total_gaji_untuk_denda = $total_gapok;
-    $denda_per_hari = $total_gaji_untuk_denda / 26;
+    $pembagi_hari_kerja = getLeavePenaltyWorkdaysDivisor((int)$tahun_sebelumnya);
+    $denda_per_hari = $total_gaji_untuk_denda / $pembagi_hari_kerja;
     $total_denda_cuti = $denda_per_hari * $hari_kena_denda;
 }
 
