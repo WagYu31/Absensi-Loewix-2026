@@ -57,9 +57,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -668,9 +672,9 @@ fun BrightFintechCardSurface(
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF08B281), Color(0xFF16D296), Color(0xFF2CE6AE)),
-                        start = Offset(0f, 950f),
-                        end = Offset(950f, 0f)
+                        listOf(Color(0xFF2FE4AC), Color(0xFF14CC94), Color(0xFF09AA7E)),
+                        start = Offset(0f, 0f),
+                        end = Offset(920f, 620f)
                     )
                 )
         ) {
@@ -679,8 +683,8 @@ fun BrightFintechCardSurface(
                     .matchParentSize()
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(Color(0xFFA8FFE6).copy(alpha = 0.50f), Color.Transparent),
-                            center = Offset(880f, 80f),
+                            colors = listOf(Color(0xFFA8FFE6).copy(alpha = 0.44f), Color.Transparent),
+                            center = Offset(780f, 90f),
                             radius = 650f
                         )
                     )
@@ -805,5 +809,163 @@ fun StepperBarCard(
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Berikutnya", tint = accentColor)
             }
         }
+    }
+}
+
+object LoewixIcons {
+    private val black = SolidColor(Color.Black)
+
+    val CameraViewfinder: ImageVector by lazy {
+        ImageVector.Builder("CameraViewfinder", 24.dp, 24.dp, 24f, 24f).apply {
+            // 4 rounded corner brackets
+            path(stroke = black, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3.5f, 7.5f); lineTo(3.5f, 5.2f); quadTo(3.5f, 3.5f, 5.2f, 3.5f); lineTo(7.5f, 3.5f)
+                moveTo(16.5f, 3.5f); lineTo(18.8f, 3.5f); quadTo(20.5f, 3.5f, 20.5f, 5.2f); lineTo(20.5f, 7.5f)
+                moveTo(20.5f, 16.5f); lineTo(20.5f, 18.8f); quadTo(20.5f, 20.5f, 18.8f, 20.5f); lineTo(16.5f, 20.5f)
+                moveTo(7.5f, 20.5f); lineTo(5.2f, 20.5f); quadTo(3.5f, 20.5f, 3.5f, 18.8f); lineTo(3.5f, 16.5f)
+            }
+            // Camera silhouette with circular lens cutout
+            path(fill = black, pathFillType = PathFillType.EvenOdd) {
+                moveTo(9.4f, 7.3f)
+                lineTo(14.6f, 7.3f)
+                lineTo(15.6f, 8.8f)
+                lineTo(17.1f, 8.8f)
+                quadTo(18.4f, 8.8f, 18.4f, 10.1f)
+                lineTo(18.4f, 15.6f)
+                quadTo(18.4f, 16.9f, 17.1f, 16.9f)
+                lineTo(6.9f, 16.9f)
+                quadTo(5.6f, 16.9f, 5.6f, 15.6f)
+                lineTo(5.6f, 10.1f)
+                quadTo(5.6f, 8.8f, 6.9f, 8.8f)
+                lineTo(8.4f, 8.8f)
+                close()
+                // Center circular lens cutout
+                moveTo(12f, 10.3f)
+                arcTo(2.4f, 2.4f, 0f, isMoreThanHalf = true, isPositiveArc = false, 12f, 15.1f)
+                arcTo(2.4f, 2.4f, 0f, isMoreThanHalf = true, isPositiveArc = false, 12f, 10.3f)
+                close()
+            }
+        }.build()
+    }
+
+    val CalendarClock: ImageVector by lazy {
+        ImageVector.Builder("CalendarClock", 24.dp, 24.dp, 24f, 24f).apply {
+            // Top rings
+            path(stroke = black, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(7.5f, 2.8f); lineTo(7.5f, 5.2f)
+                moveTo(15.5f, 2.8f); lineTo(15.5f, 5.2f)
+            }
+            // Calendar rounded card with header band & date grid cutouts
+            path(fill = black, pathFillType = PathFillType.EvenOdd) {
+                moveTo(4.2f, 4.6f)
+                lineTo(18.8f, 4.6f)
+                quadTo(20.6f, 4.6f, 20.6f, 6.4f)
+                lineTo(20.6f, 12.6f)
+                arcTo(5.3f, 5.3f, 0f, isMoreThanHalf = false, isPositiveArc = false, 12.2f, 19.6f)
+                lineTo(4.2f, 19.6f)
+                quadTo(2.4f, 19.6f, 2.4f, 17.8f)
+                lineTo(2.4f, 6.4f)
+                quadTo(2.4f, 4.6f, 4.2f, 4.6f)
+                close()
+                // Clear inner dots representing date grid
+                moveTo(6.2f, 10.0f); arcTo(1.1f, 1.1f, 0f, true, false, 6.2f, 12.2f); arcTo(1.1f, 1.1f, 0f, true, false, 6.2f, 10.0f); close()
+                moveTo(10.6f, 10.0f); arcTo(1.1f, 1.1f, 0f, true, false, 10.6f, 12.2f); arcTo(1.1f, 1.1f, 0f, true, false, 10.6f, 10.0f); close()
+                moveTo(6.2f, 14.3f); arcTo(1.1f, 1.1f, 0f, true, false, 6.2f, 16.5f); arcTo(1.1f, 1.1f, 0f, true, false, 6.2f, 14.3f); close()
+                moveTo(10.6f, 14.3f); arcTo(1.1f, 1.1f, 0f, true, false, 10.6f, 16.5f); arcTo(1.1f, 1.1f, 0f, true, false, 10.6f, 14.3f); close()
+            }
+            // Clock badge ring
+            path(fill = black, pathFillType = PathFillType.EvenOdd) {
+                moveTo(17.5f, 13.0f)
+                arcTo(4.5f, 4.5f, 0f, true, true, 17.49f, 13.0f)
+                close()
+                moveTo(17.5f, 14.5f)
+                arcTo(3.0f, 3.0f, 0f, true, false, 17.51f, 14.5f)
+                close()
+            }
+            path(stroke = black, strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(17.5f, 15.6f); lineTo(17.5f, 17.6f); lineTo(19.0f, 18.4f)
+            }
+        }.build()
+    }
+
+    val CalendarPlus: ImageVector by lazy {
+        ImageVector.Builder("CalendarPlus", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = black, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
+                moveTo(7.5f, 2.8f); lineTo(7.5f, 5.2f)
+                moveTo(15.5f, 2.8f); lineTo(15.5f, 5.2f)
+            }
+            path(fill = black, pathFillType = PathFillType.EvenOdd) {
+                moveTo(4.2f, 4.6f)
+                lineTo(18.8f, 4.6f)
+                quadTo(20.6f, 4.6f, 20.6f, 6.4f)
+                lineTo(20.6f, 12.6f)
+                arcTo(5.3f, 5.3f, 0f, false, false, 12.2f, 19.6f)
+                lineTo(4.2f, 19.6f)
+                quadTo(2.4f, 19.6f, 2.4f, 17.8f)
+                lineTo(2.4f, 6.4f)
+                quadTo(2.4f, 4.6f, 4.2f, 4.6f)
+                close()
+                moveTo(5.0f, 9.2f)
+                lineTo(18.0f, 9.2f)
+                lineTo(18.0f, 17.4f)
+                lineTo(5.0f, 17.4f)
+                close()
+            }
+            // Grid squares inside calendar
+            path(fill = black) {
+                moveTo(6.6f, 11.0f); lineTo(9.0f, 11.0f); lineTo(9.0f, 13.0f); lineTo(6.6f, 13.0f); close()
+                moveTo(10.5f, 11.0f); lineTo(12.9f, 11.0f); lineTo(12.9f, 13.0f); lineTo(10.5f, 13.0f); close()
+                moveTo(6.6f, 14.3f); lineTo(9.0f, 14.3f); lineTo(9.0f, 16.3f); lineTo(6.6f, 16.3f); close()
+            }
+            // Plus badge at bottom-right
+            path(stroke = black, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(17.5f, 14.4f); lineTo(17.5f, 20.2f)
+                moveTo(14.6f, 17.3f); lineTo(20.4f, 17.3f)
+            }
+        }.build()
+    }
+
+    val Banknote: ImageVector by lazy {
+        ImageVector.Builder("Banknote", 24.dp, 24.dp, 24f, 24f).apply {
+            path(fill = black, pathFillType = PathFillType.EvenOdd) {
+                moveTo(4.0f, 5.8f)
+                lineTo(20.0f, 5.8f)
+                quadTo(22.0f, 5.8f, 22.0f, 7.8f)
+                lineTo(22.0f, 16.2f)
+                quadTo(22.0f, 18.2f, 20.0f, 18.2f)
+                lineTo(4.0f, 18.2f)
+                quadTo(2.0f, 18.2f, 2.0f, 16.2f)
+                lineTo(2.0f, 7.8f)
+                quadTo(2.0f, 5.8f, 4.0f, 5.8f)
+                close()
+                // Inner rectangular frame cutout
+                moveTo(4.4f, 7.8f)
+                lineTo(19.6f, 7.8f)
+                quadTo(20.1f, 7.8f, 20.1f, 8.3f)
+                lineTo(20.1f, 15.7f)
+                quadTo(20.1f, 16.2f, 19.6f, 16.2f)
+                lineTo(4.4f, 16.2f)
+                quadTo(3.9f, 16.2f, 3.9f, 15.7f)
+                lineTo(3.9f, 8.3f)
+                quadTo(3.9f, 7.8f, 4.4f, 7.8f)
+                close()
+            }
+            // Center oval coin + flanking corner dots
+            path(fill = black) {
+                moveTo(12f, 9.4f); arcTo(2.6f, 2.6f, 0f, true, false, 12f, 14.6f); arcTo(2.6f, 2.6f, 0f, true, false, 12f, 9.4f); close()
+                moveTo(6.2f, 11.2f); arcTo(0.85f, 0.85f, 0f, true, false, 6.2f, 12.9f); arcTo(0.85f, 0.85f, 0f, true, false, 6.2f, 11.2f); close()
+                moveTo(17.8f, 11.2f); arcTo(0.85f, 0.85f, 0f, true, false, 17.8f, 12.9f); arcTo(0.85f, 0.85f, 0f, true, false, 17.8f, 11.2f); close()
+            }
+        }.build()
+    }
+
+    val ContactlessWave: ImageVector by lazy {
+        ImageVector.Builder("ContactlessWave", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = black, strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(6.8f, 9.2f); quadTo(9.2f, 12.0f, 6.8f, 14.8f)
+                moveTo(10.6f, 6.8f); quadTo(14.0f, 12.0f, 10.6f, 17.2f)
+                moveTo(14.4f, 4.5f); quadTo(18.8f, 12.0f, 14.4f, 19.5f)
+            }
+        }.build()
     }
 }

@@ -209,6 +209,7 @@ fun LoginScreen(
             .fillMaxSize()
             .background(c.canvasPure)
     ) {
+        val totalHeight = maxHeight
         val heroHeight = (maxHeight * 0.39f).coerceIn(250.dp, 350.dp)
 
         // Full-bleed daylight hero illustration
@@ -231,7 +232,7 @@ fun LoginScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 480.dp),
+                    .heightIn(min = (totalHeight - heroHeight + 28.dp).coerceAtLeast(480.dp)),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 color = c.canvasPure,
                 shadowElevation = 10.dp

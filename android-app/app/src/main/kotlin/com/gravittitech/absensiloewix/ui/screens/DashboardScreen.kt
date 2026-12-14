@@ -102,6 +102,7 @@ import com.gravittitech.absensiloewix.ui.theme.EmptyStateView
 import com.gravittitech.absensiloewix.ui.theme.FaceThumbnail
 import com.gravittitech.absensiloewix.ui.theme.FintechBrandGlyph
 import com.gravittitech.absensiloewix.ui.theme.InlineNotice
+import com.gravittitech.absensiloewix.ui.theme.LoewixIcons
 import com.gravittitech.absensiloewix.ui.theme.LoewixWordmark
 import com.gravittitech.absensiloewix.ui.theme.NoticeTone
 import com.gravittitech.absensiloewix.ui.theme.ShiftTimelineBar
@@ -365,7 +366,7 @@ fun DashboardScreen(
                         )
                         SculptedActionOrb(
                             title = "Cuti",
-                            icon = Icons.Rounded.EditCalendar,
+                            icon = LoewixIcons.CalendarPlus,
                             colors = listOf(Color(0xFFFFB830), Color(0xFFF57C00)),
                             shadowColor = Color(0xFFF59E0B),
                             modifier = Modifier.weight(1f),
@@ -373,7 +374,7 @@ fun DashboardScreen(
                         )
                         SculptedActionOrb(
                             title = "Cashbon",
-                            icon = Icons.Rounded.Payments,
+                            icon = LoewixIcons.Banknote,
                             colors = listOf(Color(0xFF3CB4FF), Color(0xFF1277EB)),
                             shadowColor = Color(0xFF1882F5),
                             modifier = Modifier.weight(1f),
@@ -478,7 +479,7 @@ private fun BrightPayrollCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EMVSmartChip()
                     Icon(
-                        imageVector = Icons.Rounded.WifiTethering,
+                        imageVector = LoewixIcons.ContactlessWave,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.88f),
                         modifier = Modifier.size(18.dp)

@@ -33,9 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.CalendarToday
-import androidx.compose.material.icons.rounded.CenterFocusWeak
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -81,6 +79,7 @@ import com.gravittitech.absensiloewix.ui.screens.ServiceRoute
 import com.gravittitech.absensiloewix.ui.screens.ServicesHubScreen
 import com.gravittitech.absensiloewix.ui.theme.AbsensiLoewixTheme
 import com.gravittitech.absensiloewix.ui.theme.DS
+import com.gravittitech.absensiloewix.ui.theme.LoewixIcons
 import kotlinx.coroutines.delay
 
 class MainActivity : FragmentActivity() {
@@ -213,9 +212,9 @@ class MainActivity : FragmentActivity() {
 
 private enum class MainTab(val label: String, val icon: ImageVector) {
     DASHBOARD("Beranda", Icons.Rounded.Home),
-    ATTENDANCE("Presensi", Icons.Rounded.CenterFocusWeak),
-    SERVICES("Layanan", Icons.Rounded.Apps),
-    HISTORY("Riwayat", Icons.Rounded.CalendarToday),
+    ATTENDANCE("Presensi", LoewixIcons.CameraViewfinder),
+    SERVICES("Layanan", Icons.Rounded.GridView),
+    HISTORY("Riwayat", LoewixIcons.CalendarClock),
     PROFILE("Profil", Icons.Rounded.AccountCircle)
 }
 
@@ -283,11 +282,13 @@ private fun MainAppScaffold(
                 }
 
                 // Floating Glass Capsule Bottom Bar with spring-sliding active pill matching iOS
+                val inactiveTabColor = if (c.isDark) c.inkSecondary else Color(0xFF181C24)
+                val activePillColor = if (c.isDark) c.ceruleanTint.copy(alpha = 0.94f) else Color(0xFFE9EEF5)
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                         .fillMaxWidth()
                         .shadow(
                             elevation = if (c.isDark) 8.dp else 14.dp,
@@ -315,9 +316,9 @@ private fun MainAppScaffold(
                             modifier = Modifier
                                 .offset(x = pillOffset)
                                 .width(slotWidth)
-                                .height(47.dp),
+                                .height(48.dp),
                             shape = RoundedCornerShape(24.dp),
-                            color = c.ceruleanTint.copy(alpha = 0.92f)
+                            color = activePillColor
                         ) {}
 
                         Row(
@@ -329,7 +330,7 @@ private fun MainAppScaffold(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(47.dp)
+                                        .height(48.dp)
                                         .clip(RoundedCornerShape(24.dp))
                                         .clickable { selectedTab = tab },
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -338,14 +339,14 @@ private fun MainAppScaffold(
                                     Icon(
                                         imageVector = tab.icon,
                                         contentDescription = tab.label,
-                                        tint = if (active) c.cerulean else c.inkSecondary,
-                                        modifier = Modifier.size(20.dp)
+                                        tint = if (active) c.cerulean else inactiveTabColor,
+                                        modifier = Modifier.size(21.dp)
                                     )
                                     Text(
                                         text = tab.label,
                                         fontSize = 10.sp,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (active) c.cerulean else c.inkSecondary,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (active) c.cerulean else inactiveTabColor,
                                         maxLines = 1
                                     )
                                 }

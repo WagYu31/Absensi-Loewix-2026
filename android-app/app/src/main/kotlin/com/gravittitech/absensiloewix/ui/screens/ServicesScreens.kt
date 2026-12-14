@@ -113,6 +113,7 @@ import com.gravittitech.absensiloewix.ui.theme.EmployeeAvatar
 import com.gravittitech.absensiloewix.ui.theme.EmptyStateView
 import com.gravittitech.absensiloewix.ui.theme.FaceThumbnail
 import com.gravittitech.absensiloewix.ui.theme.FintechBrandGlyph
+import com.gravittitech.absensiloewix.ui.theme.LoewixIcons
 import com.gravittitech.absensiloewix.ui.theme.InlineNotice
 import com.gravittitech.absensiloewix.ui.theme.LoewixCard
 import com.gravittitech.absensiloewix.ui.theme.LoewixPrimaryButton
@@ -176,7 +177,7 @@ fun ServicesHubScreen(onNavigate: (ServiceRoute) -> Unit) {
             LoewixSectionHeader("Pengajuan & Keuangan", dotColor = c.emerald)
             LoewixCard(padding = 0.dp) {
                 ServiceListRow(
-                    icon = Icons.Rounded.EditCalendar,
+                    icon = LoewixIcons.CalendarPlus,
                     tint = c.warning,
                     bg = c.warningTint,
                     title = "Cuti & Izin",
@@ -185,7 +186,7 @@ fun ServicesHubScreen(onNavigate: (ServiceRoute) -> Unit) {
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = c.border)
                 ServiceListRow(
-                    icon = Icons.Rounded.Payments,
+                    icon = LoewixIcons.Banknote,
                     tint = c.emerald,
                     bg = c.emeraldTint,
                     title = "Cashbon",
@@ -422,7 +423,7 @@ fun PayslipScreen(authStore: AuthStore, onBack: () -> Unit) {
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 EMVSmartChip()
-                                Icon(Icons.Rounded.WifiTethering, null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(18.dp))
+                                Icon(LoewixIcons.ContactlessWave, null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.weight(1f))
                                 Surface(
                                     shape = CircleShape,
