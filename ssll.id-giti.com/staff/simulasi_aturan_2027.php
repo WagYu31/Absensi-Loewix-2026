@@ -248,7 +248,7 @@ $lastDec = $simResults[12] ?? [];
                         <div class="small text-muted">Rp <?php echo number_format($totalRupiahProRate, 0, ',', '.'); ?></div>
                     </div>
                     <div class="kpi-box">
-                        <div class="kpi-lbl">Carry &amp; Free 300m (Des)</div>
+                        <div class="kpi-lbl">Sisa Menit (Ke Bln Dpn) &amp; Free</div>
                         <div class="kpi-val text-success"><?php echo (int)($lastDec['carry_out_menit'] ?? 0); ?> mnt</div>
                         <div class="small text-muted">
                             <?php if (!empty($lastDec['free300_aktif'])): ?>
@@ -315,12 +315,12 @@ $lastDec = $simResults[12] ?? [];
                                         <th>Batas Bln</th>
                                         <th>Cuti (hr)</th>
                                         <th>Telat (mnt)</th>
-                                        <th>Pulang Cepat (jam)</th>
+                                        <th>Izin Pulang Cepat</th>
                                         <th>Lupa Masuk (x)</th>
                                         <th>Lupa Plg (x)</th>
                                         <th>Masuk Kuota Bln</th>
                                         <th>Sisa Kuota Thn</th>
-                                        <th>Carry Keluar</th>
+                                        <th>Sisa Menit (Ke Bln Dpn)</th>
                                         <th>Free 300m</th>
                                         <th>Pro-rate (Gapok / 25)</th>
                                     </tr>
@@ -338,10 +338,26 @@ $lastDec = $simResults[12] ?? [];
                                         <td class="text-center"><input type="number" min="0" name="cuti[<?php echo $m; ?>]" value="<?php echo (int)$inp['cuti']; ?>" class="form-control form-control-sm sim-input mx-auto"></td>
                                         <td class="text-center"><input type="number" min="0" name="telat[<?php echo $m; ?>]" value="<?php echo (int)$inp['telat']; ?>" class="form-control form-control-sm sim-input mx-auto"></td>
                                         <td class="text-center">
-                                            <input type="number" min="0" step="0.5" name="pulang_jam[<?php echo $m; ?>]" value="<?php echo htmlspecialchars((string)(float)$inp['pulang_jam']); ?>" class="form-control form-control-sm sim-input mx-auto">
-                                            <?php if ((float)$inp['pulang_jam'] > 0): ?>
-                                                <div class="text-muted" style="font-size:0.68rem;">= <?php echo (int)round(((float)$inp['pulang_jam']) * 60); ?> mnt</div>
-                                            <?php endif; ?>
+                                            <?php
+                                            $pjVal = (string)(float)$inp['pulang_jam'];
+                                            $pulangOpts = [
+                                                '0'   => '- Tidak ada -',
+                                                '0.5' => '17.30 (30m)',
+                                                '1'   => '17.00 (1j / 60m)',
+                                                '2'   => '16.00 (2j / 120m)',
+                                                '3'   => '15.00 (3j / 180m)',
+                                                '4'   => '14.00 (4j / 240m)',
+                                                '5'   => '12.00 / 13.00 (5j / 300m)',
+                                                '6'   => '11.00 (6j / 360m)',
+                                                '7'   => '10.00 (7j / 420m)',
+                                                '8'   => '09.00 (8j / 480m)',
+                                            ];
+                                            ?>
+                                            <select name="pulang_jam[<?php echo $m; ?>]" class="form-select form-select-sm rounded-3" style="min-width:155px;font-size:0.78rem;font-weight:600;">
+                                                <?php foreach ($pulangOpts as $ov => $ol): ?>
+                                                    <option value="<?php echo $ov; ?>" <?php if ((float)$pjVal === (float)$ov) echo 'selected'; ?>><?php echo $ol; ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
                                         </td>
                                         <td class="text-center"><input type="number" min="0" name="lupa_in[<?php echo $m; ?>]" value="<?php echo (int)$inp['lupa_in']; ?>" class="form-control form-control-sm sim-input mx-auto"></td>
                                         <td class="text-center"><input type="number" min="0" name="lupa_out[<?php echo $m; ?>]" value="<?php echo (int)$inp['lupa_out']; ?>" class="form-control form-control-sm sim-input mx-auto"></td>
@@ -369,7 +385,7 @@ $lastDec = $simResults[12] ?? [];
                         </div>
                         <div class="small text-muted mt-2">
                             <i class="fa-solid fa-circle-info me-1 text-primary"></i>
-                            Tips: Kolom <strong>Pulang Cepat (jam)</strong> otomatis dikonversi ke menit (<code>jam &times; 60</code>) dan digabungkan ke hitungan 480 menit (misal izin balik jam 12.00 = isi <strong>5 jam</strong> &rarr; 300 menit). Lupa absen pulang sengaja tidak memotong kuota.
+                            Tips: Pilih langsung jam pulang pada kolom <strong>Izin Pulang Cepat</strong> (misal <em>12.00 / 13.00 (5j / 300m)</em> sudah memperhitungkan 1 jam istirahat) — lalu klik <strong>Hitung Simulasi</strong>. Sisa menit di bawah 480 mnt otomatis dibawa ke bulan berikutnya (kolom <em>Sisa Menit (Ke Bln Dpn)</em>).
                         </div>
                     </form>
                 </div>
