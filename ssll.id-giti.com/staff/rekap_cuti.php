@@ -176,7 +176,9 @@ if (isAttendanceLeaveRuleActive($current_year, $month_num)) {
             $employees[$nipKey]['sisa_menit_carry'] = (int)($absStats['carry_out_menit'] ?? 0);
             $employees[$nipKey]['free300_aktif'] = !empty($absStats['free300_aktif']);
             $employees[$nipKey]['free300_sisa'] = (int)($absStats['free300_sisa'] ?? 0);
-            $employees[$nipKey]['terpakai_potong'] += $potAbs;
+            $employees[$nipKey]['batas_bulanan'] = (int)($absStats['batas_cuti_bulanan'] ?? 0);
+            $employees[$nipKey]['prorate_ytd'] = (int)($absStats['ytd_prorate_cuti'] ?? 0);
+            $employees[$nipKey]['terpakai_potong'] = (int)($absStats['ytd_quota_terpakai'] ?? ($employees[$nipKey]['terpakai_potong'] + $potAbs));
         }
     }
 }
@@ -272,11 +274,14 @@ unset($data);
                                                 <td class="text-center text-bold <?php echo ($data['tidak_potong'] > 0) ? 'text-success-custom' : ''; ?>"><?php echo $data['tidak_potong']; ?></td>
                                                 <td class="text-center text-bold <?php echo ($data['terpakai_potong'] > 0) ? 'text-danger-custom' : ''; ?>">
                                                     <?php echo $data['terpakai_potong']; ?>
-                                                    <?php if (($data['potong_absensi'] ?? 0) > 0 || ($data['sisa_menit_carry'] ?? 0) > 0 || !empty($data['free300_aktif'])): ?>
+                                                    <?php if (($data['potong_absensi'] ?? 0) > 0 || ($data['sisa_menit_carry'] ?? 0) > 0 || !empty($data['free300_aktif']) || ($data['prorate_ytd'] ?? 0) > 0): ?>
                                                         <div style="font-size:0.7rem;" class="text-muted fw-normal">
                                                             Abs: <?php echo $data['potong_absensi']; ?>hr (<?php echo $data['sisa_menit_carry']; ?>/480m)
                                                             <?php if (!empty($data['free300_aktif'])): ?>
                                                                 &bull; Free <?php echo (int)$data['free300_sisa']; ?>/300m
+                                                            <?php endif; ?>
+                                                            <?php if (($data['prorate_ytd'] ?? 0) > 0): ?>
+                                                                &bull; <span class="text-danger fw-bold">Pro-rate <?php echo (int)$data['prorate_ytd']; ?>hr</span>
                                                             <?php endif; ?>
                                                         </div>
                                                     <?php endif; ?>

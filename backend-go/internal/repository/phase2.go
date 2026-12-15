@@ -298,6 +298,10 @@ type LeaveStats struct {
 	SisaMenitCarry   int  `json:"sisa_menit_carry"`
 	Free300Active    bool `json:"free_300_aktif"`
 	Free300Remaining int  `json:"free_300_sisa"`
+	BatasBulanan     int  `json:"batas_cuti_bulanan"`
+	TerpakaiBulanan  int  `json:"terpakai_cuti_bulanan"`
+	SisaHakBulan     int  `json:"sisa_hak_cuti_bulan"`
+	ProrateYTD       int  `json:"ytd_prorate_cuti"`
 }
 
 type LeaveItem struct {
@@ -411,7 +415,11 @@ func (r *MySQLRepo) GetLeaves(ctx context.Context, emp *Employee, year int, now 
 			stats.SisaMenitCarry = absPen.CarryOutMinutes
 			stats.Free300Active = absPen.Free300Active
 			stats.Free300Remaining = absPen.Free300Remaining
-			stats.TerpakaiPotong += absPen.YTDCutiAbsensi
+			stats.BatasBulanan = absPen.BatasCutiBulanIni
+			stats.TerpakaiBulanan = absPen.TerpakaiCutiBulan
+			stats.SisaHakBulan = absPen.SisaHakCutiBulan
+			stats.ProrateYTD = absPen.YTDProrateCuti
+			stats.TerpakaiPotong = absPen.YTDQuotaTerpakai
 		}
 	}
 	stats.Sisa = stats.Jatah - stats.TerpakaiPotong

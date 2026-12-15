@@ -19,7 +19,7 @@ if (isset($_SESSION['pesan_sukses_cuti'])) {
 
 $loggedInUserNip = $_SESSION['nip'];
 $pesan_error = '';
-$current_year = '2026';
+$current_year = isset($_GET['tahun']) && preg_match('/^\d{4}$/', $_GET['tahun']) ? $_GET['tahun'] : date('Y');
 
 $holidays = [];
 $sql_holidays = "SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = $current_year";
@@ -145,6 +145,10 @@ $stats['potong_absensi'] = 0;
 $stats['sisa_menit_carry'] = 0;
 $stats['free300_aktif'] = false;
 $stats['free300_sisa'] = 0;
+$stats['batas_bulanan'] = 0;
+$stats['terpakai_bulanan'] = 0;
+$stats['sisa_hak_bulan'] = 0;
+$stats['prorate_ytd'] = 0;
 if (isAttendanceLeaveRuleActive($current_year, (int)date('n')) && !empty($emp_row_cuti)) {
     $abs_cuti_res = computeAttendanceLeaveForEmployee($conn, $emp_row_cuti, (int)$current_year, (int)date('n'));
     if (isset($abs_cuti_res['jatah_efektif'])) {
@@ -154,7 +158,11 @@ if (isAttendanceLeaveRuleActive($current_year, (int)date('n')) && !empty($emp_ro
     $stats['sisa_menit_carry'] = (int)($abs_cuti_res['carry_out_menit'] ?? 0);
     $stats['free300_aktif'] = !empty($abs_cuti_res['free300_aktif']);
     $stats['free300_sisa'] = (int)($abs_cuti_res['free300_sisa'] ?? 0);
-    $stats['terpakai_potong'] += $stats['potong_absensi'];
+    $stats['batas_bulanan'] = (int)($abs_cuti_res['batas_cuti_bulanan'] ?? 0);
+    $stats['terpakai_bulanan'] = (int)($abs_cuti_res['terpakai_cuti_bulanan'] ?? 0);
+    $stats['sisa_hak_bulan'] = (int)($abs_cuti_res['sisa_hak_cuti_bulan'] ?? 0);
+    $stats['prorate_ytd'] = (int)($abs_cuti_res['ytd_prorate_cuti'] ?? 0);
+    $stats['terpakai_potong'] = (int)($abs_cuti_res['ytd_quota_terpakai'] ?? ($stats['terpakai_potong'] + $stats['potong_absensi']));
 }
 $stats['sisa'] = $stats['jatah'] - $stats['terpakai_potong'];
 
@@ -434,6 +442,17 @@ $asset_version = time();
                             </div>
                         </div>
                     </div>
+                    <?php if (isAttendanceLeaveRuleActive($current_year, (int)date('n'))): ?>
+                    <div class="mt-3 p-2 rounded-3 bg-primary-subtle border border-primary-subtle small text-primary-emphasis d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span>
+                            <i class="fa-solid fa-layer-group me-1"></i>
+                            <strong>Metode +2 (s/d <?php echo date('M Y'); ?>):</strong> Maks pengajuan <strong><?php echo (int)$stats['batas_bulanan']; ?> hr</strong> (terpakai kuota <strong><?php echo (int)$stats['terpakai_bulanan']; ?> hr</strong>, sisa hak bln ini <strong><?php echo (int)$stats['sisa_hak_bulan']; ?> hr</strong>)
+                        </span>
+                        <?php if ((int)$stats['prorate_ytd'] > 0): ?>
+                            <span class="badge bg-danger rounded-pill px-2.5 py-1">Pro-rate YTD: <?php echo (int)$stats['prorate_ytd']; ?> hr (Gapok/25)</span>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Action Bar & Legend -->

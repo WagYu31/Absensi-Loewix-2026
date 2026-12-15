@@ -646,13 +646,26 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
 
                             if (d.stats.isNewRule || d.stats.potongAbsensi > 0 || d.stats.sisaMenitCarry > 0) {
                                 Surface(shape = RoundedCornerShape(10.dp), color = c.ceruleanTint.copy(alpha = 0.65f)) {
-                                    Text(
-                                        if (d.stats.free300Aktif) "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa msk) · Free 300m sisa ${d.stats.free300Sisa}m"
-                                        else "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa msk) · Sisa telat ${d.stats.sisaMenitCarry}/480 mnt",
-                                        fontSize = 11.5.sp,
-                                        color = c.inkSecondary,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
-                                    )
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (d.stats.isNewRule) {
+                                            Text(
+                                                if (d.stats.prorateYtd > 0) "Metode +2: maks ${d.stats.batasBulanan} hr (sisa hak ${d.stats.sisaHakBulan} hr) · Pro-rate ${d.stats.prorateYtd} hr"
+                                                else "Metode +2 bln ini: maks ${d.stats.batasBulanan} hr · terpakai ${d.stats.terpakaiBulanan} hr · sisa hak ${d.stats.sisaHakBulan} hr",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = c.inkSecondary
+                                            )
+                                        }
+                                        Text(
+                                            if (d.stats.free300Aktif) "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa msk) · Free 300m sisa ${d.stats.free300Sisa}m"
+                                            else "Absensi: ${d.stats.potongAbsensi} hr (${d.stats.potongTelat} telat, ${d.stats.potongLupa} lupa msk) · Sisa telat ${d.stats.sisaMenitCarry}/480 mnt",
+                                            fontSize = 11.5.sp,
+                                            color = c.inkSecondary
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -721,6 +734,10 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Ajukan Cuti / Izin", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                InlineNotice(
+                    "Mulai 2027 pengajuan cuti memakai metode +2 (Jan maks 3 hr, Feb 4 hr, Mar 5 hr...). Kelebihan hari dikenakan pro-rate Gaji Pokok / 25.",
+                    NoticeTone.INFO
+                )
                 if (errText != null) InlineNotice(errText!!, NoticeTone.ERROR)
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

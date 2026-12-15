@@ -1493,6 +1493,12 @@ struct HistoryView: View {
                             accent: DS.cerulean
                         )
                         schemeRow(
+                            label: "Pengajuan cuti metode +2 (Jan=3, Feb=4...)",
+                            rate: "Lebih = Pro-rate /25",
+                            isActive: true,
+                            accent: DS.cerulean
+                        )
+                        schemeRow(
                             label: "Saat 15 cuti habis (Bonus + Potong)",
                             rate: "Free 300m -> Gapok/25",
                             isActive: fines.free300Aktif,

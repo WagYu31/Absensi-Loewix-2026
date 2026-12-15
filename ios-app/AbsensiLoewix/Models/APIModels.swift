@@ -437,6 +437,10 @@ struct LeaveStats: Decodable {
     let sisaMenitCarry: Int?
     let free300Aktif: Bool?
     let free300Sisa: Int?
+    let batasBulanan: Int?
+    let terpakaiBulanan: Int?
+    let sisaHakBulan: Int?
+    let prorateYTD: Int?
 
     enum CodingKeys: String, CodingKey {
         case tahun, jatah, sisa
@@ -452,6 +456,10 @@ struct LeaveStats: Decodable {
         case sisaMenitCarry = "sisa_menit_carry"
         case free300Aktif = "free_300_aktif"
         case free300Sisa = "free_300_sisa"
+        case batasBulanan = "batas_cuti_bulanan"
+        case terpakaiBulanan = "terpakai_cuti_bulanan"
+        case sisaHakBulan = "sisa_hak_cuti_bulan"
+        case prorateYTD = "ytd_prorate_cuti"
     }
 }
 

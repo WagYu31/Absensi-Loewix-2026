@@ -199,7 +199,11 @@ data class AttendancePenaltySummary(
     @SerialName("ytd_cuti_lupa") val ytdCutiLupa: Int = 0,
     @SerialName("ytd_potong_cuti_absensi") val ytdPotongCutiAbsensi: Int = 0,
     @SerialName("free_300_aktif") val free300Aktif: Boolean = false,
-    @SerialName("free_300_sisa") val free300Sisa: Int = 0
+    @SerialName("free_300_sisa") val free300Sisa: Int = 0,
+    @SerialName("batas_cuti_bulanan") val batasBulanan: Int = 0,
+    @SerialName("terpakai_cuti_bulanan") val terpakaiBulanan: Int = 0,
+    @SerialName("sisa_hak_cuti_bulan") val sisaHakBulan: Int = 0,
+    @SerialName("ytd_prorate_cuti") val prorateYtd: Int = 0
 )
 
 @Serializable
@@ -240,7 +244,11 @@ data class PayslipLeaveMeta(
     @SerialName("potong_absensi_bulan_lalu") val potongAbsensiBulanLalu: Int = 0,
     @SerialName("sisa_menit_carry") val sisaMenitCarry: Int = 0,
     @SerialName("free_300_aktif") val free300Aktif: Boolean = false,
-    @SerialName("free_300_sisa") val free300Sisa: Int = 0
+    @SerialName("free_300_sisa") val free300Sisa: Int = 0,
+    @SerialName("batas_cuti_bulanan") val batasBulanan: Int = 0,
+    @SerialName("terpakai_cuti_bulanan") val terpakaiBulanan: Int = 0,
+    @SerialName("sisa_hak_cuti_bulan") val sisaHakBulan: Int = 0,
+    @SerialName("ytd_prorate_cuti") val prorateYtd: Int = 0
 )
 
 @Serializable
@@ -282,7 +290,11 @@ data class LeaveStats(
     @SerialName("potong_lupa") val potongLupa: Int = 0,
     @SerialName("sisa_menit_carry") val sisaMenitCarry: Int = 0,
     @SerialName("free_300_aktif") val free300Aktif: Boolean = false,
-    @SerialName("free_300_sisa") val free300Sisa: Int = 0
+    @SerialName("free_300_sisa") val free300Sisa: Int = 0,
+    @SerialName("batas_cuti_bulanan") val batasBulanan: Int = 0,
+    @SerialName("terpakai_cuti_bulanan") val terpakaiBulanan: Int = 0,
+    @SerialName("sisa_hak_cuti_bulan") val sisaHakBulan: Int = 0,
+    @SerialName("ytd_prorate_cuti") val prorateYtd: Int = 0
 )
 
 @Serializable

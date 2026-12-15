@@ -169,18 +169,36 @@ struct LeaveView: View {
             }
 
             if (stats.isNewRule ?? false) || (stats.potongAbsensi ?? 0) > 0 || (stats.sisaMenitCarry ?? 0) > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "clock.badge.exclamationmark")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(DS.cerulean)
-                    Text(
-                        (stats.free300Aktif ?? false)
-                            ? "Absensi: \(stats.potongAbsensi ?? 0) hr (\(stats.potongTelat ?? 0) telat, \(stats.potongLupa ?? 0) lupa msk) · Free 300m sisa \(stats.free300Sisa ?? 0)m"
-                            : "Absensi: \(stats.potongAbsensi ?? 0) hr (\(stats.potongTelat ?? 0) telat, \(stats.potongLupa ?? 0) lupa msk) · Sisa telat \(stats.sisaMenitCarry ?? 0)/480 mnt"
-                    )
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(DS.inkSecondary)
-                    Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 6) {
+                    if stats.isNewRule ?? false {
+                        HStack(spacing: 6) {
+                            Image(systemName: "calendar.badge.plus")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(DS.emerald)
+                            Text(
+                                (stats.prorateYTD ?? 0) > 0
+                                    ? "Metode +2: maks \(stats.batasBulanan ?? 0) hr (sisa hak \(stats.sisaHakBulan ?? 0) hr) · Pro-rate \(stats.prorateYTD ?? 0) hr"
+                                    : "Metode +2 bln ini: maks \(stats.batasBulanan ?? 0) hr · terpakai \(stats.terpakaiBulanan ?? 0) hr · sisa hak \(stats.sisaHakBulan ?? 0) hr"
+                            )
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(DS.inkSecondary)
+                            Spacer(minLength: 0)
+                        }
+                    }
+
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock.badge.exclamationmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(DS.cerulean)
+                        Text(
+                            (stats.free300Aktif ?? false)
+                                ? "Absensi: \(stats.potongAbsensi ?? 0) hr (\(stats.potongTelat ?? 0) telat, \(stats.potongLupa ?? 0) lupa msk) · Free 300m sisa \(stats.free300Sisa ?? 0)m"
+                                : "Absensi: \(stats.potongAbsensi ?? 0) hr (\(stats.potongTelat ?? 0) telat, \(stats.potongLupa ?? 0) lupa msk) · Sisa telat \(stats.sisaMenitCarry ?? 0)/480 mnt"
+                        )
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(DS.inkSecondary)
+                        Spacer(minLength: 0)
+                    }
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
@@ -293,6 +311,15 @@ private struct CreateLeaveSheet: View {
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }
+                }
+
+                Section {
+                    InlineNotice(
+                        text: "Mulai 2027 pengajuan cuti memakai metode +2 (Jan maks 3 hr, Feb 4 hr, Mar 5 hr...). Kelebihan hari langsung dikenakan pro-rate Gaji Pokok / 25.",
+                        tone: .info
+                    )
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
 
                 Section("Detail Pengajuan") {

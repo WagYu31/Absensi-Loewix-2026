@@ -26,11 +26,31 @@ if (!defined('ANNUAL_BONUS_FREE_DAYS_2027')) {
 if (!defined('POST_EXHAUSTION_FREE_LATE_MINUTES')) {
     define('POST_EXHAUSTION_FREE_LATE_MINUTES', 300);
 }
+if (!defined('LEAVE_REQUEST_MONTHLY_BUFFER_2027')) {
+    define('LEAVE_REQUEST_MONTHLY_BUFFER_2027', 2);
+}
 
 if (!function_exists('isAttendanceLeaveRuleActive')) {
     function isAttendanceLeaveRuleActive($tahun, $bulan = 1): bool
     {
         return ((int)$tahun) >= ATTENDANCE_LEAVE_CUTOFF_YEAR;
+    }
+}
+
+if (!function_exists('getMonthlyLeaveRequestCap')) {
+    /**
+     * Batas kumulatif pengajuan cuti hingga bulan ke-N dengan metode +2 mulai 2027:
+     * Jan = 1+2 = 3 hr, Feb = 2+2 = 4 hr, Mar = 3+2 = 5 hr, ..., Des = 14 hr (maks $effectiveQuota).
+     */
+    function getMonthlyLeaveRequestCap(int $effectiveQuota, int $tahun, int $bulan): int
+    {
+        if ($effectiveQuota <= 0) {
+            return 0;
+        }
+        if (!isAttendanceLeaveRuleActive($tahun, $bulan) || $bulan < 1) {
+            return $effectiveQuota;
+        }
+        return min($effectiveQuota, $bulan + LEAVE_REQUEST_MONTHLY_BUFFER_2027);
     }
 }
 
@@ -347,6 +367,9 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
         $ytdCutiTelat = 0;
         $ytdCutiLupa = 0;
         $ytdPaidLeave = 0;
+        $ytdQuotaCoveredPaid = 0;
+        $ytdOverflowAfterQuota = 0;
+        $ytdProrateDays = 0;
         $ytdFree300Used = 0;
         $ytdOverflowDays = 0;
         $targetSummary = null;
@@ -378,6 +401,9 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
                 $ytdCutiTelat = 0;
                 $ytdCutiLupa = 0;
                 $ytdPaidLeave = 0;
+                $ytdQuotaCoveredPaid = 0;
+                $ytdOverflowAfterQuota = 0;
+                $ytdProrateDays = 0;
                 $ytdFree300Used = 0;
                 $ytdOverflowDays = 0;
             }
@@ -394,18 +420,34 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
 
             $hariDendaBulan = 0;
 
-            // 1. Konsumsi cuti disetujui (potong_gaji=1) & lupa absen masuk terhadap sisa kuota tahunan
-            $fixedDays = $paidLeaveMonth + $lupaMasukMonth;
-            if ($fixedDays > 0) {
-                if ($quotaRemaining >= $fixedDays) {
-                    $quotaRemaining -= $fixedDays;
+            // 1. Konsumsi pengajuan cuti disetujui (potong_gaji=1) dengan metode +2 (Jan=3, Feb=4, Mar=5, ...)
+            $monthlyCap = getMonthlyLeaveRequestCap($jatahEfektif, $cursorY, $cursorM);
+            $monthlyCapAvail = max(0, $monthlyCap - $ytdQuotaCoveredPaid);
+            $desiredWithinCap = min($paidLeaveMonth, $monthlyCapAvail);
+            $coveredPaid = min($quotaRemaining, $desiredWithinCap);
+            $overQuotaPaid = $desiredWithinCap - $coveredPaid;
+            $overMonthlyCapPaid = $paidLeaveMonth - $desiredWithinCap;
+            $proratePaidMonth = $overMonthlyCapPaid + $overQuotaPaid;
+
+            $quotaRemaining -= $coveredPaid;
+            $ytdQuotaCoveredPaid += $coveredPaid;
+            $ytdOverflowAfterQuota += $overQuotaPaid;
+            $ytdProrateDays += $proratePaidMonth;
+            $hariDendaBulan += $proratePaidMonth;
+
+            // 2. Konsumsi lupa absen masuk langsung terhadap kuota 15 hari (tidak dibatasi +2)
+            if ($lupaMasukMonth > 0) {
+                if ($quotaRemaining >= $lupaMasukMonth) {
+                    $quotaRemaining -= $lupaMasukMonth;
                 } else {
-                    $hariDendaBulan += ($fixedDays - $quotaRemaining);
+                    $overMiss = $lupaMasukMonth - $quotaRemaining;
+                    $hariDendaBulan += $overMiss;
+                    $ytdOverflowAfterQuota += $overMiss;
                     $quotaRemaining = 0;
                 }
             }
 
-            // 2. Konversi menit telat (480m = 1 cuti) selama jatah 15 hari masih tersisa
+            // 3. Konversi menit telat (480m = 1 cuti) selama jatah 15 hari masih tersisa
             $cutiTelat = 0;
             $remMenit = $totalMenit;
             while ($remMenit >= MINUTES_PER_LEAVE_DAY && $quotaRemaining > 0) {
@@ -414,7 +456,7 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
                 $cutiTelat++;
             }
 
-            // 3. Jika jatah 15 hari SUDAH HABIS (quotaRemaining == 0), aktifkan FREE 300 menit
+            // 4. Jika jatah 15 hari SUDAH HABIS (quotaRemaining == 0), aktifkan FREE 300 menit
             $free300Aktif = ($jatahEfektif > 0 && $quotaRemaining <= 0);
             $free300UsedMonth = 0;
             if ($quotaRemaining <= 0 && $remMenit > 0) {
@@ -429,6 +471,7 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
                     $remMenit = $remMenit % MINUTES_PER_LEAVE_DAY;
                     $cutiTelat += $extraLateDays;
                     $hariDendaBulan += $extraLateDays;
+                    $ytdOverflowAfterQuota += $extraLateDays;
                 }
             }
 
@@ -443,10 +486,18 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
 
             if ($cursorY === $targetYear && $cursorM === $targetMonth) {
                 $ytdPotongAbsensi = $ytdCutiTelat + $ytdCutiLupa;
-                $ytdTotalTerpakai = $ytdPaidLeave + $ytdPotongAbsensi;
+                $sisaTahun = $quotaRemaining - $ytdOverflowAfterQuota;
+                $ytdQuotaTerpakai = $jatahEfektif - $sisaTahun;
+                $sisaHakBulan = min($quotaRemaining, max(0, $monthlyCap - $ytdQuotaCoveredPaid));
                 $targetSummary = [
                     'is_new_rule' => true,
                     'jatah_efektif' => $jatahEfektif,
+                    'batas_cuti_bulanan' => $monthlyCap,
+                    'terpakai_cuti_bulanan' => $ytdQuotaCoveredPaid,
+                    'sisa_hak_cuti_bulan' => $sisaHakBulan,
+                    'prorate_cuti_bulan' => $proratePaidMonth,
+                    'ytd_prorate_cuti' => $ytdProrateDays,
+                    'ytd_quota_terpakai' => $ytdQuotaTerpakai,
                     'raw_telat_menit' => $rawTelat,
                     'carry_in_menit' => $carryIn,
                     'total_menit_terhitung' => $totalMenit,
@@ -461,8 +512,8 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
                     'ytd_cuti_lupa' => $ytdCutiLupa,
                     'ytd_potong_cuti_absensi' => $ytdPotongAbsensi,
                     'ytd_paid_leave' => $ytdPaidLeave,
-                    'ytd_total_terpakai' => $ytdTotalTerpakai,
-                    'sisa_cuti_tahun' => $jatahEfektif - $ytdTotalTerpakai,
+                    'ytd_total_terpakai' => $ytdQuotaTerpakai,
+                    'sisa_cuti_tahun' => $sisaTahun,
                     'free300_aktif' => $free300Aktif,
                     'free300_terpakai_bulan' => $free300UsedMonth,
                     'free300_terpakai_ytd' => $ytdFree300Used,

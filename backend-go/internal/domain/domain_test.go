@@ -121,7 +121,7 @@ func TestComputeSequentialLeaveConversion(t *testing.T) {
 	}
 
 	ledger := SimulateYearlyLeaveLedger([]MonthlyLeaveLedgerInput{
-		{Year: 2027, Month: 1, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 15, RawLateMinutes: 0},
+		{Year: 2027, Month: 1, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 3, MissingCheckInCount: 12, RawLateMinutes: 0},
 		{Year: 2027, Month: 2, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 0, RawLateMinutes: 200},
 		{Year: 2027, Month: 3, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 0, RawLateMinutes: 580},
 	})
@@ -133,5 +133,21 @@ func TestComputeSequentialLeaveConversion(t *testing.T) {
 	}
 	if ledger[2].Free300UsedMonth != 100 || ledger[2].Free300Remaining != 0 || ledger[2].OverflowDaysMonth != 1 {
 		t.Fatalf("expected month 3 100m free + 480m => 1 overflow day: %+v", ledger[2])
+	}
+
+	// Uji metode +2 pengajuan cuti bulanan:
+	// Jan (cap=3): ajukan 5 hr + lupa masuk 2x -> 3 hr masuk kuota, 2 hr prorate (+2), lupa 2x tetap pakai kuota -> sisa kuota 10, Free300 belum aktif!
+	// Feb (cap=4): hak tersisa 4-3 = 1 hr -> ajukan 1 hr masuk kuota (0 prorate), sisa kuota 9.
+	plus2 := SimulateYearlyLeaveLedger([]MonthlyLeaveLedgerInput{
+		{Year: 2027, Month: 1, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 5, MissingCheckInCount: 2, RawLateMinutes: 0},
+		{Year: 2027, Month: 2, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 1, MissingCheckInCount: 0, RawLateMinutes: 0},
+	})
+	if plus2[0].MonthlyCapCumulative != 3 || plus2[0].PaidLeaveCoveredMonth != 3 || plus2[0].PaidLeaveProrateMonth != 2 ||
+		plus2[0].OverflowDaysMonth != 2 || plus2[0].QuotaRemaining != 10 || plus2[0].Free300Active || plus2[0].SisaCutiTahun != 10 {
+		t.Fatalf("unexpected Jan +2 rule result: %+v", plus2[0])
+	}
+	if plus2[1].MonthlyCapCumulative != 4 || plus2[1].PaidLeaveCoveredMonth != 1 || plus2[1].PaidLeaveProrateMonth != 0 ||
+		plus2[1].OverflowDaysMonth != 0 || plus2[1].QuotaRemaining != 9 || plus2[1].MonthlyCapRemaining != 0 {
+		t.Fatalf("unexpected Feb +2 rule result: %+v", plus2[1])
 	}
 }

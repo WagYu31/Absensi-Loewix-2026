@@ -1190,6 +1190,7 @@ private fun FineSchemeCollapsibleCard(fines: MonthlyFineSummary) {
                         SchemeTierRow("Tidak absen masuk", "1 Cuti / kejadian", fines.missingInCount > 0, c.danger)
                         SchemeTierRow("Lupa absen pulang", "Tidak potong cuti", false, c.emerald)
                         SchemeTierRow("Jatah cuti tahunan (12 + 3 free)", "15 Hari / thn", true, c.cerulean)
+                        SchemeTierRow("Pengajuan cuti metode +2 (Jan=3, Feb=4...)", "Lebih = Pro-rate /25", true, c.cerulean)
                         SchemeTierRow("Saat 15 cuti habis (Bonus + Potong)", "Free 300m -> Gapok/25", fines.free300Aktif, c.danger)
                     } else {
                         SchemeTierRow("Telat 0 s/d $b1 menit pertama", "Gratis", fines.activeTierIndex == 0, c.emerald)

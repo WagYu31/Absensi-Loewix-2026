@@ -161,6 +161,10 @@ $asset_version = time();
                         <h5 class="card-title mb-0"><i class="fa-solid fa-file-pen title-icon"></i>Formulir Pengajuan Cuti Baru</h5>
                     </div>
                     <div class="card-body p-3 p-lg-4">
+                        <div class="alert alert-info rounded-3 border-0 shadow-sm mb-3 small">
+                            <i class="fa-solid fa-layer-group me-2 text-primary"></i>
+                            <strong>Ketentuan Pengajuan Cuti (Mulai 2027 - Metode +2):</strong> Maksimal pengajuan cuti kumulatif adalah <strong>Bulan ke-N + 2</strong> (Jan maks <strong>3 hr</strong>, Feb <strong>4 hr</strong>, Mar <strong>5 hr</strong>, dst. dalam kuota tahunan 15 hr). Kelebihan di atas batas bulan berjalan dikenakan <strong>pro-rate Gaji Pokok / 25</strong> per hari.
+                        </div>
                         <form action="pengajuan-cuti.php" method="POST" enctype="multipart/form-data">
                             <div class="row g-3">
                                 <div class="col-md-6">
@@ -232,8 +236,8 @@ $asset_version = time();
                     </div>
 
                     <div class="card border-0 bg-light-subtle shadow-sm rounded-3 p-3 border-start border-4 border-danger">
-                        <h6 class="fw-bold text-danger mb-1"><i class="fa-solid fa-coins me-2"></i>3. Cuti Lainnya (Potong Gaji)</h6>
-                        <p class="small text-secondary mb-0">Cuti yang diambil jika kuota cuti tahunan telah habis atau untuk keperluan di luar ketentuan di atas.</p>
+                        <h6 class="fw-bold text-danger mb-1"><i class="fa-solid fa-coins me-2"></i>3. Cuti Lainnya &amp; Metode +2 (Mulai 2027)</h6>
+                        <p class="small text-secondary mb-0">Pengajuan cuti mengikuti metode <strong>+2</strong> per bulan (Jan maks 3 hr, Feb 4 hr, Mar 5 hr, dst. dalam total 15 hr). Kelebihan di atas batas bulan berjalan atau setelah kuota habis dikenakan pro-rate <strong>Gaji Pokok / 25</strong> per hari.</p>
                     </div>
                 </div>
             </div>

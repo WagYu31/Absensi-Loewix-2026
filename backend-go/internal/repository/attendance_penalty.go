@@ -36,6 +36,12 @@ type AttendancePenaltySummary struct {
 	Free300UsedYTD     int  `json:"free_300_terpakai_ytd"`
 	Free300Remaining   int  `json:"free_300_sisa"`
 	OverflowDaysMonth  int  `json:"hari_denda_bulan"`
+	BatasCutiBulanIni  int  `json:"batas_cuti_bulanan"`
+	TerpakaiCutiBulan  int  `json:"terpakai_cuti_bulanan"`
+	SisaHakCutiBulan   int  `json:"sisa_hak_cuti_bulan"`
+	ProrateCutiBulan   int  `json:"prorate_cuti_bulan"`
+	YTDProrateCuti     int  `json:"ytd_prorate_cuti"`
+	YTDQuotaTerpakai   int  `json:"ytd_quota_terpakai"`
 }
 
 func isBypassAttendanceEmployee(emp *Employee) bool {
@@ -102,10 +108,14 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 	}
 
 	if isBypassAttendanceEmployee(emp) {
+		cap := domain.MonthlyLeaveRequestCap(15, targetYear, targetMonth)
 		return &AttendancePenaltySummary{
-			IsNewRule:    true,
-			MenitPerCuti: domain.MinutesPerLeaveDay,
-			JatahEfektif: 15,
+			IsNewRule:         true,
+			MenitPerCuti:      domain.MinutesPerLeaveDay,
+			JatahEfektif:      15,
+			SisaCutiTahun:     15,
+			BatasCutiBulanIni: cap,
+			SisaHakCutiBulan:  cap,
 		}, nil
 	}
 
@@ -376,7 +386,6 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 	lastYM := fmt.Sprintf("%04d-%02d", last.Year, last.Month)
 	md := missingByYM[lastYM]
 	ytdAbsensi := ytdTelat + ytdLupa
-	ytdTotal := ytdPaid + ytdAbsensi
 
 	return &AttendancePenaltySummary{
 		IsNewRule:          true,
@@ -396,12 +405,18 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 		YTDCutiLupa:        ytdLupa,
 		YTDCutiAbsensi:     ytdAbsensi,
 		YTDPaidLeave:       ytdPaid,
-		YTDTotalTerpakai:   ytdTotal,
-		SisaCutiTahun:      last.EffectiveQuota - ytdTotal,
+		YTDTotalTerpakai:   last.YTDQuotaUsedTotal,
+		SisaCutiTahun:      last.SisaCutiTahun,
 		Free300Active:      last.Free300Active,
 		Free300UsedMonth:   last.Free300UsedMonth,
 		Free300UsedYTD:     ytdFreeUsed,
 		Free300Remaining:   last.Free300Remaining,
 		OverflowDaysMonth:  last.OverflowDaysMonth,
+		BatasCutiBulanIni:  last.MonthlyCapCumulative,
+		TerpakaiCutiBulan:  last.MonthlyCapUsedYTD,
+		SisaHakCutiBulan:   last.MonthlyCapRemaining,
+		ProrateCutiBulan:   last.PaidLeaveProrateMonth,
+		YTDProrateCuti:     last.YTDProrateDays,
+		YTDQuotaTerpakai:   last.YTDQuotaUsedTotal,
 	}, nil
 }
