@@ -3,6 +3,7 @@ package com.gravittitech.absensiloewix.data
 import android.content.Context
 import com.gravittitech.absensiloewix.core.AppConfig
 import com.gravittitech.absensiloewix.models.APIEnvelope
+import com.gravittitech.absensiloewix.models.AndroidUpdateInfo
 import com.gravittitech.absensiloewix.models.AnnouncementItem
 import com.gravittitech.absensiloewix.models.AnnouncementsData
 import com.gravittitech.absensiloewix.models.CalendarData
@@ -310,5 +311,22 @@ class APIClient(private val context: Context) {
             .post(body)
             .build()
         return execute(req, FaceVerifyResult.serializer())
+    }
+
+    suspend fun fetchAndroidUpdateInfo(): AndroidUpdateInfo? = withContext(Dispatchers.IO) {
+        try {
+            val req = Request.Builder()
+                .url(AppConfig.getAppUpdateJsonUrl(context))
+                .get()
+                .build()
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) return@withContext null
+                val raw = res.body?.string().orEmpty()
+                if (raw.isEmpty()) return@withContext null
+                json.decodeFromString(AndroidUpdateInfo.serializer(), raw)
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 }

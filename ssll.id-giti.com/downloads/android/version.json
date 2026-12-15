@@ -1,0 +1,9 @@
+{
+  "version_code": 1,
+  "version_name": "1.0.0",
+  "min_required_code": 1,
+  "apk_file": "AbsensiLoewix-v1.0.0-release.apk",
+  "sha256": "6f3280b8ecdb6db6b507a5a4f33a7ca2c6153185a91c21ff51424b9d2b18fed8",
+  "changelog": "Rilis perdana aplikasi Absensi Loewix untuk Android (Presensi GPS & Verifikasi Wajah, Pengumuman, Cuti, Slip Gaji).",
+  "released_at": "2026-12-16"
+}

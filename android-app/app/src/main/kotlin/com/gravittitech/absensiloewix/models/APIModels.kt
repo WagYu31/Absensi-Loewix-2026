@@ -456,3 +456,17 @@ data class PerformanceData(
     @SerialName("top_cuti") val topCuti: List<EmployeePerformance> = emptyList(),
     @SerialName("full_leaderboard") val fullLeaderboard: List<EmployeePerformance> = emptyList()
 )
+
+@Serializable
+data class AndroidUpdateInfo(
+    val success: Boolean = false,
+    @SerialName("version_code") val versionCode: Int = 1,
+    @SerialName("version_name") val versionName: String = "1.0.0",
+    @SerialName("min_required_code") val minRequiredCode: Int = 1,
+    @SerialName("apk_file") val apkFile: String = "",
+    @SerialName("apk_url") val apkUrl: String = "",
+    @SerialName("landing_url") val landingUrl: String = "",
+    @SerialName("file_available") val fileAvailable: Boolean = false,
+    val changelog: String = "",
+    @SerialName("released_at") val releasedAt: String = ""
+)

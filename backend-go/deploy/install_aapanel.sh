@@ -26,6 +26,7 @@ mkdir -p "${TARGET_DIR}"
 mkdir -p "${WEBROOT}/uploads/attendance"
 mkdir -p "${WEBROOT}/uploads/bukti_cuti"
 mkdir -p "${WEBROOT}/uploads/face_profiles"
+mkdir -p "${WEBROOT}/downloads/android"
 
 # Sinkronkan file PHP Verifikasi Wajah & Aturan Cuti/Payroll dari subfolder git ssll.id-giti.com ke webroot aktif jika ada
 SUB_WEB="${WEBROOT}/ssll.id-giti.com"
@@ -33,6 +34,8 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
   echo "==> 1b. Menyinkronkan file Web Admin, Verifikasi Wajah & Cuti/Payroll ke webroot aktif..."
   SYNC_PHP_FILES=(
     "attendance_penalty_helper.php"
+    "app-android.php"
+    "downloads/android/.htaccess"
     "staff/face_schema.php"
     "staff/api_face_verif.php"
     "staff/verifikasi-wajah.php"
@@ -63,6 +66,12 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
       fi
     fi
   done
+  if [[ -f "${SUB_WEB}/downloads/android/version.json" && ! -f "${WEBROOT}/downloads/android/version.json" ]]; then
+    cp "${SUB_WEB}/downloads/android/version.json" "${WEBROOT}/downloads/android/version.json"
+    if id -u www >/dev/null 2>&1; then
+      chown www:www "${WEBROOT}/downloads/android/version.json"
+    fi
+  fi
 fi
 
 # Install / update Face Recognition Service (YuNet + SFace pada 127.0.0.1:8091)

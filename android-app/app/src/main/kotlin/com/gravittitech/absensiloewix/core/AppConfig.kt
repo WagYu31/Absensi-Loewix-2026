@@ -26,6 +26,11 @@ object AppConfig {
         return if (stored.isEmpty()) DEFAULT_API_BASE_URL else stored.trimEnd('/')
     }
 
+    fun getAppUpdateJsonUrl(context: Context): String {
+        val base = getApiBaseUrl(context).removeSuffix("/api/v1").trimEnd('/')
+        return "$base/app-android.php?format=json"
+    }
+
     fun setApiBaseUrl(context: Context, value: String) {
         val cleaned = value.trim().trimEnd('/')
         prefs(context).edit().apply {

@@ -3,6 +3,10 @@
 *.sql
 *.tar.gz
 *.rar
+*.apk
+*.jks
+*.keystore
+keystore.properties
 
 # OS / Editor junk
 .DS_Store

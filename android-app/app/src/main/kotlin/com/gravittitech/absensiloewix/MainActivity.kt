@@ -1,11 +1,19 @@
 package com.gravittitech.absensiloewix
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import com.gravittitech.absensiloewix.data.APIClient
+import com.gravittitech.absensiloewix.models.AndroidUpdateInfo
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
@@ -108,6 +116,14 @@ class MainActivity : FragmentActivity() {
             var splashRunKey by remember { mutableIntStateOf(0) }
             var bioUnlockFailed by remember { mutableStateOf(false) }
             var showCheckoutMascot by remember { mutableStateOf(false) }
+            var availableUpdate by remember { mutableStateOf<AndroidUpdateInfo?>(null) }
+
+            LaunchedEffect(Unit) {
+                val info = APIClient(applicationContext).fetchAndroidUpdateInfo()
+                if (info != null && info.fileAvailable && info.versionCode > BuildConfig.VERSION_CODE) {
+                    availableUpdate = info
+                }
+            }
 
             LaunchedEffect(splashRunKey) {
                 splashExiting = false
@@ -169,6 +185,48 @@ class MainActivity : FragmentActivity() {
                                 if (ok && isConnected) networkMonitor.dismissOfflineMascot()
                             },
                             onDismiss = { networkMonitor.dismissOfflineMascot() }
+                        )
+                    }
+
+                    val pendingUpdate = availableUpdate
+                    if (!showSplash && !showOfflineMascot && pendingUpdate != null) {
+                        val ctx = LocalContext.current
+                        val isForce = BuildConfig.VERSION_CODE < pendingUpdate.minRequiredCode
+                        AlertDialog(
+                            onDismissRequest = { if (!isForce) availableUpdate = null },
+                            title = {
+                                Text(
+                                    text = "Pembaruan Tersedia (v${pendingUpdate.versionName})",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            text = {
+                                Text(
+                                    text = pendingUpdate.changelog.ifBlank {
+                                        "Versi terbaru Absensi Loewix sudah tersedia di server. Silakan unduh dan install agar tetap lancar."
+                                    }
+                                )
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    val targetUrl = pendingUpdate.landingUrl.ifBlank { pendingUpdate.apkUrl }
+                                    if (targetUrl.isNotBlank()) {
+                                        runCatching {
+                                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+                                        }
+                                    }
+                                    if (!isForce) availableUpdate = null
+                                }) {
+                                    Text("Download Update")
+                                }
+                            },
+                            dismissButton = if (isForce) null else {
+                                {
+                                    TextButton(onClick = { availableUpdate = null }) {
+                                        Text("Nanti")
+                                    }
+                                }
+                            }
                         )
                     }
                 }
