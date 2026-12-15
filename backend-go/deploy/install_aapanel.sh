@@ -27,11 +27,11 @@ mkdir -p "${WEBROOT}/uploads/attendance"
 mkdir -p "${WEBROOT}/uploads/bukti_cuti"
 mkdir -p "${WEBROOT}/uploads/face_profiles"
 
-# Sinkronkan file PHP Web Admin, Verifikasi Wajah, & Kebijakan Cuti/Gaji 2027 dari subfolder git ssll.id-giti.com ke webroot aktif jika ada
+# Sinkronkan file PHP Verifikasi Wajah & Aturan Cuti/Payroll dari subfolder git ssll.id-giti.com ke webroot aktif jika ada
 SUB_WEB="${WEBROOT}/ssll.id-giti.com"
 if [[ -d "${SUB_WEB}/staff" ]]; then
-  echo "==> 1b. Menyinkronkan file Web Admin, Verifikasi Wajah & Cuti 2027 ke webroot aktif..."
-  SYNC_FILES=(
+  echo "==> 1b. Menyinkronkan file Web Admin, Verifikasi Wajah & Cuti/Payroll ke webroot aktif..."
+  SYNC_PHP_FILES=(
     "attendance_penalty_helper.php"
     "staff/face_schema.php"
     "staff/api_face_verif.php"
@@ -53,7 +53,7 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
     "karyawan/riwayat-gaji.php"
     "karyawan/absen.php"
   )
-  for rel in "${SYNC_FILES[@]}"; do
+  for rel in "${SYNC_PHP_FILES[@]}"; do
     if [[ -f "${SUB_WEB}/${rel}" ]]; then
       cp -f "${SUB_WEB}/${rel}" "${WEBROOT}/${rel}"
       if id -u www >/dev/null 2>&1; then
