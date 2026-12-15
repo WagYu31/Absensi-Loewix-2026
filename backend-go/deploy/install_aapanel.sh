@@ -66,10 +66,58 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
       fi
     fi
   done
-  if [[ -f "${SUB_WEB}/downloads/android/version.json" && ! -f "${WEBROOT}/downloads/android/version.json" ]]; then
-    cp "${SUB_WEB}/downloads/android/version.json" "${WEBROOT}/downloads/android/version.json"
+  if [[ -f "${SUB_WEB}/downloads/android/version.json" ]]; then
+    cp -f "${SUB_WEB}/downloads/android/version.json" "${WEBROOT}/downloads/android/version.json"
     if id -u www >/dev/null 2>&1; then
       chown www:www "${WEBROOT}/downloads/android/version.json"
+    fi
+  fi
+fi
+
+# Unduh otomatis APK Android terbaru dari GitHub Releases bila ada URL di version.json
+ANDROID_META="${WEBROOT}/downloads/android/version.json"
+if [[ -f "${ANDROID_META}" ]] && command -v php >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+  APK_FILE=$(php -r '$d=json_decode(file_get_contents($argv[1]),true); echo basename((string)($d["apk_file"] ?? ""));' "${ANDROID_META}" || true)
+  APK_URL=$(php -r '$d=json_decode(file_get_contents($argv[1]),true); echo (string)($d["download_source_url"] ?? "");' "${ANDROID_META}" || true)
+  APK_SHA=$(php -r '$d=json_decode(file_get_contents($argv[1]),true); echo strtolower(trim((string)($d["sha256"] ?? "")));' "${ANDROID_META}" || true)
+  if [[ -n "${APK_FILE}" && -n "${APK_URL}" ]]; then
+    TARGET_APK="${WEBROOT}/downloads/android/${APK_FILE}"
+    NEED_DL=1
+    if [[ -f "${TARGET_APK}" && -n "${APK_SHA}" ]]; then
+      CUR_SHA=$(sha256sum "${TARGET_APK}" | awk '{print tolower($1)}')
+      if [[ "${CUR_SHA}" == "${APK_SHA}" ]]; then
+        NEED_DL=0
+      fi
+    elif [[ -f "${TARGET_APK}" && -z "${APK_SHA}" ]]; then
+      NEED_DL=0
+    fi
+    if [[ "${NEED_DL}" -eq 1 ]]; then
+      echo "==> 1b2. Mengunduh ${APK_FILE} dari GitHub Releases..."
+      TMP_APK="${TARGET_APK}.tmp"
+      if curl -fL --retry 3 --connect-timeout 15 -o "${TMP_APK}" "${APK_URL}"; then
+        SHA_OK=1
+        if [[ -n "${APK_SHA}" ]]; then
+          DL_SHA=$(sha256sum "${TMP_APK}" | awk '{print tolower($1)}')
+          if [[ "${DL_SHA}" != "${APK_SHA}" ]]; then
+            echo "PERINGATAN: SHA-256 APK hasil unduhan tidak cocok, dibatalkan."
+            rm -f "${TMP_APK}"
+            SHA_OK=0
+          fi
+        fi
+        if [[ "${SHA_OK}" -eq 1 ]]; then
+          mv -f "${TMP_APK}" "${TARGET_APK}"
+          if id -u www >/dev/null 2>&1; then
+            chown www:www "${TARGET_APK}"
+          fi
+          find "${WEBROOT}/downloads/android" -maxdepth 1 -type f -name '*.apk' ! -name "${APK_FILE}" -delete
+          echo "    OK: ${APK_FILE} terpasang di ${WEBROOT}/downloads/android/"
+        fi
+      else
+        rm -f "${TMP_APK}"
+        echo "PERINGATAN: Gagal mengunduh APK dari GitHub Releases (cek koneksi server)."
+      fi
+    else
+      echo "==> 1b2. APK ${APK_FILE} sudah up-to-date."
     fi
   fi
 fi
