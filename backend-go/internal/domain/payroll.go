@@ -195,41 +195,50 @@ func SimulateYearlyLeaveLedger(inputs []MonthlyLeaveLedgerInput) []MonthlyLeaveL
 		totalMenit := carry + rawLate
 		overflow := 0
 
-		// 1. Konsumsi pengajuan cuti (potong_gaji=1), dibatasi per bulan (Jan=3, Feb=4, Mar=5, Apr..Des=6 hr/bln).
+		// 1. Batas bulanan (Jan=3, Feb=4, Mar=5, Apr..Des=6 hr/bln) berlaku gabungan untuk:
+		//    pengajuan cuti + lupa absen masuk + konversi telat 480 menit.
 		monthlyCap := MonthlyLeaveRequestCap(in.EffectiveQuota, in.Year, in.Month)
-		desiredWithinCap := min(paidLeave, monthlyCap)
-		coveredPaid := min(quotaRem, desiredWithinCap)
-		overQuotaPaid := desiredWithinCap - coveredPaid
-		overMonthlyCapPaid := paidLeave - desiredWithinCap
-		proratePaid := overMonthlyCapPaid + overQuotaPaid
+		monthUsedFromCap := 0
 
-		quotaRem -= coveredPaid
-		ytdOverflowAfterQuota += overQuotaPaid
-		ytdProrateDays += proratePaid
-		overflow += proratePaid
-
-		// 2. Konsumsi lupa absen masuk langsung terhadap sisa kuota tahunan 15 hari (tidak dibatasi kuota bulanan).
-		if missIn > 0 {
-			if quotaRem >= missIn {
-				quotaRem -= missIn
-			} else {
-				overMiss := missIn - quotaRem
-				overflow += overMiss
-				ytdOverflowAfterQuota += overMiss
-				quotaRem = 0
+		consumeFromMonthlyAndAnnual := func(days int) (covered int, overCap int, overQuota int) {
+			if days <= 0 {
+				return 0, 0, 0
 			}
+			availCap := max(0, monthlyCap-monthUsedFromCap)
+			desiredWithinCap := min(days, availCap)
+			covered = min(quotaRem, desiredWithinCap)
+			overQuota = desiredWithinCap - covered
+			overCap = days - desiredWithinCap
+
+			quotaRem -= covered
+			monthUsedFromCap += covered
+			ytdOverflowAfterQuota += overQuota
+			return covered, overCap, overQuota
 		}
 
-		// 3. Konversi keterlambatan 480 menit = 1 hari cuti selama kuota tahunan masih tersedia.
+		coveredPaid, overCapPaid, overQuotaPaid := consumeFromMonthlyAndAnnual(paidLeave)
+		proratePaid := overCapPaid + overQuotaPaid
+		overflow += proratePaid
+
+		// 2. Lupa absen masuk juga memakai sisa batas bulanan & sisa kuota tahunan 15 hari.
+		if missIn > 0 {
+			_, overCapMiss, overQuotaMiss := consumeFromMonthlyAndAnnual(missIn)
+			overflow += overCapMiss + overQuotaMiss
+		}
+
+		// 3. Konversi keterlambatan 480 menit = 1 hari cuti selama kuota tahunan & batas bulan masih ada.
 		cutiTelat := 0
 		remMenit := totalMenit
-		for remMenit >= MinutesPerLeaveDay && quotaRem > 0 {
+		for remMenit >= MinutesPerLeaveDay && quotaRem > 0 && monthUsedFromCap < monthlyCap {
 			remMenit -= MinutesPerLeaveDay
 			quotaRem--
+			monthUsedFromCap++
 			cutiTelat++
 		}
 
-		// 4. Setelah kuota tahunan habis (quotaRem == 0), aktifkan Free 300 menit untuk keterlambatan.
+		// 4. Penanganan sisa menit:
+		//    - Jika kuota 15 hari SUDAH HABIS (quotaRem == 0): aktifkan Free 300 menit, kelebihannya pro-rate.
+		//    - Jika kuota tahunan masih ada (>0) tetapi batas bulan (3/4/5/6) SUDAH HABIS: tiap 480m langsung kena pro-rate.
 		free300Active := in.EligibleForPostQuota && quotaRem <= 0
 		free300Used := 0
 		if quotaRem <= 0 && remMenit > 0 {
@@ -246,18 +255,25 @@ func SimulateYearlyLeaveLedger(inputs []MonthlyLeaveLedgerInput) []MonthlyLeaveL
 				overflow += extraDays
 				ytdOverflowAfterQuota += extraDays
 			}
+		} else if monthUsedFromCap >= monthlyCap && remMenit >= MinutesPerLeaveDay {
+			extraDays := remMenit / MinutesPerLeaveDay
+			remMenit = remMenit % MinutesPerLeaveDay
+			cutiTelat += extraDays
+			overflow += extraDays
 		}
+
+		ytdProrateDays += overflow
 
 		sisaTahun := quotaRem - ytdOverflowAfterQuota
 		ytdQuotaUsed := in.EffectiveQuota - sisaTahun
-		monthlyCapRem := min(quotaRem, max(0, monthlyCap-paidLeave))
+		monthlyCapRem := min(quotaRem, max(0, monthlyCap-monthUsedFromCap))
 
 		out = append(out, MonthlyLeaveLedgerResult{
 			Year:                  in.Year,
 			Month:                 in.Month,
 			EffectiveQuota:        in.EffectiveQuota,
 			MonthlyCapCumulative:  monthlyCap,
-			MonthlyCapUsedYTD:     coveredPaid,
+			MonthlyCapUsedYTD:     monthUsedFromCap,
 			MonthlyCapRemaining:   monthlyCapRem,
 			RawLateMinutes:        rawLate,
 			CarryInMinutes:        carry,

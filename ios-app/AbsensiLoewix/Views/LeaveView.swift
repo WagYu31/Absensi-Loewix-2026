@@ -177,8 +177,8 @@ struct LeaveView: View {
                                 .foregroundStyle(DS.emerald)
                             Text(
                                 (stats.prorateYTD ?? 0) > 0
-                                    ? "Batas bln ini: maks \(stats.batasBulanan ?? 0) hr (sisa hak \(stats.sisaHakBulan ?? 0) hr) · Pro-rate \(stats.prorateYTD ?? 0) hr"
-                                    : "Batas bln ini: maks \(stats.batasBulanan ?? 0) hr · terpakai \(stats.terpakaiBulanan ?? 0) hr · sisa hak \(stats.sisaHakBulan ?? 0) hr"
+                                    ? "Batas gabungan bln ini: maks \(stats.batasBulanan ?? 0) hr (sisa \(stats.sisaHakBulan ?? 0) hr) · Pro-rate YTD \(stats.prorateYTD ?? 0) hr"
+                                    : "Batas gabungan bln ini: maks \(stats.batasBulanan ?? 0) hr · terpakai \(stats.terpakaiBulanan ?? 0) hr · sisa \(stats.sisaHakBulan ?? 0) hr"
                             )
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(DS.inkSecondary)
@@ -315,7 +315,7 @@ private struct CreateLeaveSheet: View {
 
                 Section {
                     InlineNotice(
-                        text: "Mulai 2027 pengajuan cuti per bulan dibatasi: Bln 1 maks 3 hr, Bln 2 maks 4 hr, Bln 3 maks 5 hr, Bln 4–12 maks 6 hr/bln. Kelebihan dikenakan pro-rate Gaji Pokok / 25.",
+                        text: "Mulai 2027 batas gabungan per bulan (cuti + telat 480m + lupa masuk): Bln 1 maks 3 hr, Bln 2 maks 4 hr, Bln 3 maks 5 hr, Bln 4–12 maks 6 hr/bln. Kelebihan dikenakan pro-rate Gaji Pokok / 25.",
                         tone: .info
                     )
                     .listRowInsets(EdgeInsets())

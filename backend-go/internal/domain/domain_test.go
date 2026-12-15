@@ -120,49 +120,46 @@ func TestComputeSequentialLeaveConversion(t *testing.T) {
 		t.Fatalf("expected effective quota 15 (no double add) when DB has 15, got %d", got)
 	}
 
+	// Skenario 15 hari habis bertahap (mengikuti batas 3, 4, 5, 6 hr/bln) lalu Free 300m aktif:
+	// Bln 1 (3), Bln 2 (4), Bln 3 (5), Bln 4 (3) = 15 hari habis -> di Bln 4 Free 300m aktif, Bln 5 200m gratis, Bln 6 580m => 1 overflow.
 	ledger := SimulateYearlyLeaveLedger([]MonthlyLeaveLedgerInput{
-		{Year: 2027, Month: 1, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 3, MissingCheckInCount: 12, RawLateMinutes: 0},
-		{Year: 2027, Month: 2, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 0, RawLateMinutes: 200},
-		{Year: 2027, Month: 3, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 0, RawLateMinutes: 580},
+		{Year: 2027, Month: 1, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 3},
+		{Year: 2027, Month: 2, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 4},
+		{Year: 2027, Month: 3, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 5},
+		{Year: 2027, Month: 4, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 3},
+		{Year: 2027, Month: 5, EffectiveQuota: 15, EligibleForPostQuota: true, RawLateMinutes: 200},
+		{Year: 2027, Month: 6, EffectiveQuota: 15, EligibleForPostQuota: true, RawLateMinutes: 580},
 	})
-	if !ledger[0].Free300Active || ledger[0].Free300Remaining != 300 || ledger[0].OverflowDaysMonth != 0 {
-		t.Fatalf("expected month 1 to activate 300m free after 15d used: %+v", ledger[0])
+	if !ledger[3].Free300Active || ledger[3].Free300Remaining != 300 || ledger[3].OverflowDaysMonth != 0 {
+		t.Fatalf("expected month 4 to activate 300m free after 15d used: %+v", ledger[3])
 	}
-	if ledger[1].Free300UsedMonth != 200 || ledger[1].Free300Remaining != 100 || ledger[1].OverflowDaysMonth != 0 {
-		t.Fatalf("expected month 2 200m absorbed cleanly: %+v", ledger[1])
+	if ledger[4].Free300UsedMonth != 200 || ledger[4].Free300Remaining != 100 || ledger[4].OverflowDaysMonth != 0 {
+		t.Fatalf("expected month 5 200m absorbed cleanly: %+v", ledger[4])
 	}
-	if ledger[2].Free300UsedMonth != 100 || ledger[2].Free300Remaining != 0 || ledger[2].OverflowDaysMonth != 1 {
-		t.Fatalf("expected month 3 100m free + 480m => 1 overflow day: %+v", ledger[2])
+	if ledger[5].Free300UsedMonth != 100 || ledger[5].Free300Remaining != 0 || ledger[5].OverflowDaysMonth != 1 {
+		t.Fatalf("expected month 6 100m free + 480m => 1 overflow day: %+v", ledger[5])
 	}
 
-	// Uji batas pengambilan cuti per bulan (Jan=3, Feb=4, Mar=5, Apr..Des=6 hr/bln):
-	// Jan (cap 3): ambil 5 hr + lupa masuk 2x -> 3 masuk kuota, 2 prorate; sisa kuota = 10, Free300 belum aktif
-	// Feb (cap 4): ambil 4 hr -> 4 masuk kuota, 0 prorate; sisa kuota = 6
-	// Mar (cap 5): ambil 2 hr -> 2 masuk kuota, 0 prorate, sisa hak Mar = 3; sisa kuota = 4
-	// Apr (cap 6): ambil 6 hr saat kuota sisa 4 -> 4 masuk kuota, 2 prorate (karena kuota habis); sisa kuota = -2
-	// Mei..Des tetap batas 6/bulan.
+	// Uji batas bulanan 3-4-5-6 berlaku untuk GABUNGAN cuti + telat 480m + lupa absen masuk:
+	// Jan (cap 3): ambil cuti 3 hr (batas Jan habis) + telat 480m (1 hr) -> 1 hr telat tsb KENA PRO-RATE! Sisa kuota thn masih 12, Free300 belum aktif.
+	// Feb (cap 4): ambil cuti 2 hr + lupa masuk 1x + telat 480m (total 4 hr pas batas Feb) -> 0 pro-rate, sisa kuota thn = 8.
+	// Mar (cap 5): ambil cuti 4 hr + lupa masuk 2x (= 6 hr > 5) -> 5 masuk kuota, 1 kena pro-rate! Sisa kuota thn = 3.
 	if MonthlyLeaveRequestCap(15, 2027, 4) != 6 || MonthlyLeaveRequestCap(15, 2027, 12) != 6 {
 		t.Fatalf("expected month 4..12 monthly cap to equal 6")
 	}
 	plus2 := SimulateYearlyLeaveLedger([]MonthlyLeaveLedgerInput{
-		{Year: 2027, Month: 1, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 5, MissingCheckInCount: 2, RawLateMinutes: 0},
-		{Year: 2027, Month: 2, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 4, MissingCheckInCount: 0, RawLateMinutes: 0},
-		{Year: 2027, Month: 3, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 2, MissingCheckInCount: 0, RawLateMinutes: 0},
-		{Year: 2027, Month: 4, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 6, MissingCheckInCount: 0, RawLateMinutes: 0},
+		{Year: 2027, Month: 1, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 3, RawLateMinutes: 480},
+		{Year: 2027, Month: 2, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 2, MissingCheckInCount: 1, RawLateMinutes: 480},
+		{Year: 2027, Month: 3, EffectiveQuota: 15, EligibleForPostQuota: true, PaidLeaveDays: 4, MissingCheckInCount: 2, RawLateMinutes: 0},
 	})
-	if plus2[0].MonthlyCapCumulative != 3 || plus2[0].PaidLeaveCoveredMonth != 3 || plus2[0].PaidLeaveProrateMonth != 2 ||
-		plus2[0].OverflowDaysMonth != 2 || plus2[0].QuotaRemaining != 10 || plus2[0].Free300Active || plus2[0].SisaCutiTahun != 10 {
-		t.Fatalf("unexpected Jan +2 rule result: %+v", plus2[0])
+	if plus2[0].MonthlyCapCumulative != 3 || plus2[0].PaidLeaveCoveredMonth != 3 || plus2[0].LeaveFromLate != 1 ||
+		plus2[0].OverflowDaysMonth != 1 || plus2[0].QuotaRemaining != 12 || plus2[0].Free300Active || plus2[0].SisaCutiTahun != 12 {
+		t.Fatalf("expected Jan (3 leave + 480m late) => 1 prorate day, 12 quota remaining: %+v", plus2[0])
 	}
-	if plus2[1].MonthlyCapCumulative != 4 || plus2[1].PaidLeaveCoveredMonth != 4 || plus2[1].PaidLeaveProrateMonth != 0 ||
-		plus2[1].OverflowDaysMonth != 0 || plus2[1].QuotaRemaining != 6 || plus2[1].MonthlyCapRemaining != 0 {
-		t.Fatalf("unexpected Feb +2 rule result: %+v", plus2[1])
+	if plus2[1].MonthlyCapCumulative != 4 || plus2[1].OverflowDaysMonth != 0 || plus2[1].QuotaRemaining != 8 || plus2[1].MonthlyCapRemaining != 0 {
+		t.Fatalf("expected Feb (2 leave + 1 miss + 480m late = 4) => 0 overflow, 8 quota remaining: %+v", plus2[1])
 	}
-	if plus2[2].MonthlyCapCumulative != 5 || plus2[2].PaidLeaveCoveredMonth != 2 || plus2[2].QuotaRemaining != 4 || plus2[2].MonthlyCapRemaining != 3 {
-		t.Fatalf("unexpected Mar +2 rule result: %+v", plus2[2])
-	}
-	if plus2[3].MonthlyCapCumulative != 6 || plus2[3].PaidLeaveCoveredMonth != 4 || plus2[3].PaidLeaveProrateMonth != 2 ||
-		plus2[3].QuotaRemaining != 0 || plus2[3].SisaCutiTahun != -2 || !plus2[3].Free300Active {
-		t.Fatalf("unexpected Apr +2 rule result: %+v", plus2[3])
+	if plus2[2].MonthlyCapCumulative != 5 || plus2[2].OverflowDaysMonth != 1 || plus2[2].QuotaRemaining != 3 {
+		t.Fatalf("expected Mar (4 leave + 2 miss = 6 > 5) => 1 overflow, 3 quota remaining: %+v", plus2[2])
 	}
 }

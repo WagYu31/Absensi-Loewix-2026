@@ -421,41 +421,50 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
 
             $hariDendaBulan = 0;
 
-            // 1. Konsumsi pengajuan cuti disetujui (potong_gaji=1) dengan batas per bulan (Bln1=3, Bln2=4, Bln3=5, Bln4..12=6 hr/bln)
+            // 1. Batas bulanan (Bln1=3, Bln2=4, Bln3=5, Bln4..12=6 hr/bln) berlaku gabungan untuk:
+            //    pengajuan cuti + lupa absen masuk + konversi telat 480 menit.
             $monthlyCap = getMonthlyLeaveRequestCap($jatahEfektif, $cursorY, $cursorM);
-            $desiredWithinCap = min($paidLeaveMonth, $monthlyCap);
+            $monthUsedFromCap = 0;
+
+            $availCapPaid = max(0, $monthlyCap - $monthUsedFromCap);
+            $desiredWithinCap = min($paidLeaveMonth, $availCapPaid);
             $coveredPaid = min($quotaRemaining, $desiredWithinCap);
             $overQuotaPaid = $desiredWithinCap - $coveredPaid;
-            $overMonthlyCapPaid = $paidLeaveMonth - $desiredWithinCap;
-            $proratePaidMonth = $overMonthlyCapPaid + $overQuotaPaid;
+            $overCapPaid = $paidLeaveMonth - $desiredWithinCap;
+            $proratePaidMonth = $overCapPaid + $overQuotaPaid;
 
             $quotaRemaining -= $coveredPaid;
+            $monthUsedFromCap += $coveredPaid;
             $ytdOverflowAfterQuota += $overQuotaPaid;
-            $ytdProrateDays += $proratePaidMonth;
             $hariDendaBulan += $proratePaidMonth;
 
-            // 2. Konsumsi lupa absen masuk langsung terhadap kuota 15 hari (tidak dibatasi kuota bulanan)
+            // 2. Lupa absen masuk juga memakai sisa batas bulanan & sisa kuota tahunan 15 hari
             if ($lupaMasukMonth > 0) {
-                if ($quotaRemaining >= $lupaMasukMonth) {
-                    $quotaRemaining -= $lupaMasukMonth;
-                } else {
-                    $overMiss = $lupaMasukMonth - $quotaRemaining;
-                    $hariDendaBulan += $overMiss;
-                    $ytdOverflowAfterQuota += $overMiss;
-                    $quotaRemaining = 0;
-                }
+                $availCapMiss = max(0, $monthlyCap - $monthUsedFromCap);
+                $desiredMiss = min($lupaMasukMonth, $availCapMiss);
+                $coveredMiss = min($quotaRemaining, $desiredMiss);
+                $overQuotaMiss = $desiredMiss - $coveredMiss;
+                $overCapMiss = $lupaMasukMonth - $desiredMiss;
+
+                $quotaRemaining -= $coveredMiss;
+                $monthUsedFromCap += $coveredMiss;
+                $ytdOverflowAfterQuota += $overQuotaMiss;
+                $hariDendaBulan += ($overCapMiss + $overQuotaMiss);
             }
 
-            // 3. Konversi menit telat (480m = 1 cuti) selama jatah 15 hari masih tersisa
+            // 3. Konversi menit telat (480m = 1 cuti) selama kuota 15 hari & batas bulan masih ada
             $cutiTelat = 0;
             $remMenit = $totalMenit;
-            while ($remMenit >= MINUTES_PER_LEAVE_DAY && $quotaRemaining > 0) {
+            while ($remMenit >= MINUTES_PER_LEAVE_DAY && $quotaRemaining > 0 && $monthUsedFromCap < $monthlyCap) {
                 $remMenit -= MINUTES_PER_LEAVE_DAY;
                 $quotaRemaining--;
+                $monthUsedFromCap++;
                 $cutiTelat++;
             }
 
-            // 4. Jika jatah 15 hari SUDAH HABIS (quotaRemaining == 0), aktifkan FREE 300 menit
+            // 4. Penanganan sisa menit:
+            //    - Jika jatah 15 hari SUDAH HABIS (quotaRemaining == 0): aktifkan FREE 300 menit, kelebihannya pro-rate.
+            //    - Jika kuota tahunan masih ada (>0) tetapi batas bulan (3/4/5/6) SUDAH HABIS: tiap 480m langsung kena pro-rate.
             $free300Aktif = ($jatahEfektif > 0 && $quotaRemaining <= 0);
             $free300UsedMonth = 0;
             if ($quotaRemaining <= 0 && $remMenit > 0) {
@@ -472,6 +481,11 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
                     $hariDendaBulan += $extraLateDays;
                     $ytdOverflowAfterQuota += $extraLateDays;
                 }
+            } elseif ($monthUsedFromCap >= $monthlyCap && $remMenit >= MINUTES_PER_LEAVE_DAY) {
+                $extraLateDays = intdiv($remMenit, MINUTES_PER_LEAVE_DAY);
+                $remMenit = $remMenit % MINUTES_PER_LEAVE_DAY;
+                $cutiTelat += $extraLateDays;
+                $hariDendaBulan += $extraLateDays;
             }
 
             $carryOut = $remMenit;
@@ -482,19 +496,20 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
             $ytdPaidLeave += $paidLeaveMonth;
             $ytdFree300Used += $free300UsedMonth;
             $ytdOverflowDays += $hariDendaBulan;
+            $ytdProrateDays += $hariDendaBulan;
 
             if ($cursorY === $targetYear && $cursorM === $targetMonth) {
                 $ytdPotongAbsensi = $ytdCutiTelat + $ytdCutiLupa;
                 $sisaTahun = $quotaRemaining - $ytdOverflowAfterQuota;
                 $ytdQuotaTerpakai = $jatahEfektif - $sisaTahun;
-                $sisaHakBulan = min($quotaRemaining, max(0, $monthlyCap - $paidLeaveMonth));
+                $sisaHakBulan = min($quotaRemaining, max(0, $monthlyCap - $monthUsedFromCap));
                 $targetSummary = [
                     'is_new_rule' => true,
                     'jatah_efektif' => $jatahEfektif,
                     'batas_cuti_bulanan' => $monthlyCap,
-                    'terpakai_cuti_bulanan' => $coveredPaid,
+                    'terpakai_cuti_bulanan' => $monthUsedFromCap,
                     'sisa_hak_cuti_bulan' => $sisaHakBulan,
-                    'prorate_cuti_bulan' => $proratePaidMonth,
+                    'prorate_cuti_bulan' => $hariDendaBulan,
                     'ytd_prorate_cuti' => $ytdProrateDays,
                     'ytd_quota_terpakai' => $ytdQuotaTerpakai,
                     'raw_telat_menit' => $rawTelat,
