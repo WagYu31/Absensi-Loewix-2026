@@ -235,9 +235,14 @@ if ($result_locked && $result_locked->num_rows > 0) {
     <div class="main-content-wrapper p-0">
         <!-- Header Banner -->
         <div class="header-banner page-specific-header no-print">
-            <div class="container-fluid px-lg-4">
-                <h1>Kelola Denda Karyawan</h1>
-                <p class="small opacity-80 mb-0">Tambah denda manual, tinjau potongan keterlambatan, dan cetak laporan denda bulanan.</p>
+            <div class="container-fluid px-lg-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h1>Kelola Denda Karyawan</h1>
+                    <p class="small opacity-80 mb-0">Tambah denda manual, tinjau potongan keterlambatan, dan cetak laporan denda bulanan.</p>
+                </div>
+                <a href="simulasi_aturan_2027.php" class="btn btn-light btn-sm rounded-3 fw-bold px-3 shadow-sm">
+                    <i class="fa-solid fa-flask-vial me-1 text-primary"></i>Demo Simulasi 2027
+                </a>
             </div>
         </div>
 

@@ -411,7 +411,11 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
 
             $ymKey = sprintf('%04d-%02d', $cursorY, $cursorM);
             $attMap = $absenByMonth[$ymKey] ?? [];
-            $m = evaluateMonthAttendanceFromPreloaded($emp, $cursorM, $cursorY, $attMap, $holidaysByDate, $allApprovedLeaveDates, $shiftReqRanges, $todayStr);
+            if (isset($attMap['__sim_override']) && is_array($attMap['__sim_override'])) {
+                $m = $attMap['__sim_override'];
+            } else {
+                $m = evaluateMonthAttendanceFromPreloaded($emp, $cursorM, $cursorY, $attMap, $holidaysByDate, $allApprovedLeaveDates, $shiftReqRanges, $todayStr);
+            }
 
             $paidLeaveMonth = (int)($paidLeaveWorkdaysByMonth[$ymKey] ?? 0);
             $lupaMasukMonth = (int)($m['lupa_absen_potong'] ?? $m['tidak_absen_masuk']);
