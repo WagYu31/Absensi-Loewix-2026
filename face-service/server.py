@@ -28,7 +28,7 @@ MODEL_DIR = os.environ.get(
 YUNET_PATH = os.path.join(MODEL_DIR, "face_detection_yunet_2023mar.onnx")
 SFACE_PATH = os.path.join(MODEL_DIR, "face_recognition_sface_2021dec.onnx")
 
-DEFAULT_THRESHOLD = float(os.environ.get("FACE_MATCH_THRESHOLD", "0.38"))
+DEFAULT_THRESHOLD = float(os.environ.get("FACE_MATCH_THRESHOLD", "0.34"))
 MAX_IMAGE_DIM = 1280
 MAX_BODY_BYTES = 12 * 1024 * 1024
 

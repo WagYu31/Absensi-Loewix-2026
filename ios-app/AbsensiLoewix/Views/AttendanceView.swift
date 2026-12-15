@@ -21,6 +21,7 @@ struct AttendanceView: View {
     @State private var showFaceEnroll = false
     @State private var isEnrollingFace = false
     @State private var showConfirmSheet = false
+    @State private var confirmErrorText: String?
     @State private var noticeText: String?
     @State private var noticeTone: InlineNotice.Tone = .info
     @State private var isFollowingUser: Bool = true
@@ -136,12 +137,16 @@ struct AttendanceView: View {
                 )
             }
             .onChange(of: capturedImage) { newImage in
-                if newImage != nil { showConfirmSheet = true }
+                if newImage != nil {
+                    confirmErrorText = nil
+                    showConfirmSheet = true
+                }
             }
             .sheet(isPresented: $showConfirmSheet, onDismiss: {
                 if !isSubmitting {
                     capturedImage = nil
                     capturedLivenessPassed = false
+                    confirmErrorText = nil
                 }
             }) {
                 confirmSelfieSheet
@@ -863,6 +868,10 @@ struct AttendanceView: View {
                     }
                     .loewixCard(padding: 0)
 
+                    if let confirmErrorText {
+                        InlineNotice(text: confirmErrorText, tone: .error)
+                    }
+
                     Button {
                         Task { await submitPunch() }
                     } label: {
@@ -889,6 +898,7 @@ struct AttendanceView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Ulang") {
                         showConfirmSheet = false
+                        confirmErrorText = nil
                         let usedLiveness = capturedLivenessPassed
                         capturedImage = nil
                         capturedLivenessPassed = false
@@ -987,8 +997,9 @@ struct AttendanceView: View {
         guard let token = authStore.token,
               let type = pendingPunchType,
               let image = capturedImage,
-              let jpeg = image.jpegData(compressionQuality: 0.78) else { return }
+              let jpeg = image.jpegData(compressionQuality: 0.85) else { return }
 
+        confirmErrorText = nil
         isSubmitting = true
         defer { isSubmitting = false }
 
@@ -1004,6 +1015,7 @@ struct AttendanceView: View {
                 livenessPassed: capturedLivenessPassed ? true : nil
             )
             Haptics.success()
+            confirmErrorText = nil
             showConfirmSheet = false
             capturedImage = nil
             capturedLivenessPassed = false
@@ -1017,9 +1029,8 @@ struct AttendanceView: View {
             if let apiErr = error as? APIError, case .network = apiErr {
                 networkMonitor.reportUnstableConnection()
             }
-            showConfirmSheet = false
-            noticeTone = .error
-            noticeText = error.localizedDescription
+            // Pertahankan foto di sheet konfirmasi agar user bisa tekan Kirim Ulang tanpa scan wajah dari nol.
+            confirmErrorText = error.localizedDescription
         }
     }
 }

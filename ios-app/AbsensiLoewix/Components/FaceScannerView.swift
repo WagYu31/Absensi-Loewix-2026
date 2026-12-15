@@ -56,6 +56,8 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
     private var holdStartTime: CFTimeInterval?
     private var baselineYaw: Double = 0
     private var firstSideSign: Double = 0 // captures which side user turned first so 2nd side is opposite
+    private var prevCaptureYaw: Double = 0
+    private var prevCaptureCenter: CGPoint = .zero
 
     // Liveness state (Blink EAR + natural head turn fallback)
     private var maxOpenEAR: Double = 0.28
@@ -119,6 +121,8 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
             self.sawEyeClosed = false
             self.sawHeadTurn = false
             self.firstSideSign = 0
+            self.prevCaptureYaw = 0
+            self.prevCaptureCenter = .zero
             switch self.mode {
             case .enroll:
                 self.task = .enrollFront
@@ -422,19 +426,29 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
 
             if livenessCompleted {
                 holdStartTime = nil
+                prevCaptureYaw = yaw
+                prevCaptureCenter = CGPoint(x: cx, y: cy)
                 DispatchQueue.main.async {
                     Haptics.medium()
-                    self.ringProgress = 0.85
+                    self.ringProgress = 0.82
                     self.task = .verifyCapture
                     self.updatePromptsForCurrentTask()
                 }
             }
 
         case .verifyCapture:
-            let frontal = abs(yaw) <= 0.18
-            if frontal {
+            let frontal = abs(yaw) <= 0.16
+            let currentEAR = computeEyeAspectRatio(primary) ?? 0.25
+            let eyesOpen = currentEAR >= max(maxOpenEAR * 0.72, 0.18)
+            let deltaYaw = abs(yaw - prevCaptureYaw)
+            let deltaMove = hypot(cx - prevCaptureCenter.x, cy - prevCaptureCenter.y)
+            let steady = deltaYaw <= 0.035 && deltaMove <= 0.020
+            prevCaptureYaw = yaw
+            prevCaptureCenter = CGPoint(x: cx, y: cy)
+
+            if frontal && eyesOpen && steady {
                 if holdStartTime == nil { holdStartTime = now }
-                if now - (holdStartTime ?? now) >= 0.20 {
+                if now - (holdStartTime ?? now) >= 0.42 {
                     if let img = makeUIImage(from: pixelBuffer) {
                         DispatchQueue.main.async {
                             self.ringProgress = 0.92
@@ -447,8 +461,11 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
                 }
             } else {
                 holdStartTime = nil
+                let hint = !eyesOpen
+                    ? "Buka mata & tatap lurus ke kamera"
+                    : "Tahan posisi lurus sebentar tanpa bergerak"
                 DispatchQueue.main.async {
-                    self.promptSubtitle = "Hadap lurus sebentar untuk mengambil foto"
+                    self.promptSubtitle = hint
                 }
             }
 
@@ -996,7 +1013,7 @@ struct FaceScannerView: View {
     private func verifyIdentityAndFinish(with img: UIImage) {
         guard let token = authToken,
               !token.isEmpty,
-              let jpeg = img.jpegData(compressionQuality: 0.78) else {
+              let jpeg = img.jpegData(compressionQuality: 0.85) else {
             Haptics.success()
             engine.ringProgress = 1.0
             engine.isSuccessFlash = true

@@ -54,7 +54,7 @@ func Load() (*Config, error) {
 		OfficeLon:              getEnvFloat("OFFICE_LON", 106.75142085117402),
 		OfficeRadiusMeters:     getEnvFloat("OFFICE_RADIUS_METERS", 150),
 		FaceServiceURL:         strings.TrimRight(getEnv("FACE_SERVICE_URL", "http://127.0.0.1:8091"), "/"),
-		FaceMatchThreshold:     getEnvFloat("FACE_MATCH_THRESHOLD", 0.38),
+		FaceMatchThreshold:     getEnvFloat("FACE_MATCH_THRESHOLD", 0.34),
 		FaceDuplicateThreshold: getEnvFloat("FACE_DUPLICATE_THRESHOLD", 0.48),
 	}
 	if cfg.UploadFaceDir == "" {
