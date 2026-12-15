@@ -450,7 +450,7 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                             </div>
                             <div class="fine-info-row">
                                 <div class="fine-info-condition"><i class="fa-solid fa-circle-dot fine-info-icon"></i>Saat jatah cuti 15 hari habis</div>
-                                <div class="fine-info-amount">Aktif Free 300 mnt, lewatnya potong gaji (Gaji+Tunjangan)/25 <span class="per-unit">/hari</span></div>
+                                <div class="fine-info-amount">Aktif Free 300 mnt, lewatnya potong gaji Gaji Pokok/25 <span class="per-unit">/hari</span></div>
                             </div>
                         </div>
                     </div>

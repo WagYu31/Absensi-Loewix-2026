@@ -175,7 +175,7 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 			free300RemSlip = absPen.Free300Remaining
 			hariDenda = absPen.OverflowDaysMonth
 			if hariDenda > 0 {
-				dendaCuti = (gajiPokok + tunJabatan + tmk) / 25.0 * float64(hariDenda)
+				dendaCuti = gajiPokok / 25.0 * float64(hariDenda)
 			}
 		}
 	} else {

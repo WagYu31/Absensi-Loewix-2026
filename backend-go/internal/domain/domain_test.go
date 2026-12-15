@@ -106,10 +106,10 @@ func TestComputeSequentialLeaveConversion(t *testing.T) {
 		t.Fatalf("unexpected month 3 result: %+v", res[2])
 	}
 
-	// Saat jatah cuti 12 hari habis di 2027 (YTD = 13, bln ini = 2, gaji 5.000.000) -> potong 1 hari gaji / 25 = 200.000
-	daysOverflow, amountOverflow := ComputeLeavePenaltyForYear(2027, 5000000, 0, 0, 12, 13, 2)
+	// Saat jatah cuti 12/15 hari habis di 2027 (YTD = 13, bln ini = 2, gapok 5jt + tunj 1jt + tmk 500rb) -> hanya Gaji Pokok / 25 = 200.000
+	daysOverflow, amountOverflow := ComputeLeavePenaltyForYear(2027, 5000000, 1000000, 500000, 12, 13, 2)
 	if daysOverflow != 1 || math.Round(amountOverflow) != 200000 {
-		t.Fatalf("expected 1 overflow day / Rp 200.000 (divisor 25), got %d / %f", daysOverflow, amountOverflow)
+		t.Fatalf("expected 1 overflow day / Rp 200.000 (gapok only / 25), got %d / %f", daysOverflow, amountOverflow)
 	}
 
 	// Cek 12 cuti + 3 free = 15 hari, dan free 300 menit aktif setelah 15 hari habis

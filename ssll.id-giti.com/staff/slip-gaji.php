@@ -210,7 +210,7 @@ if (isAttendanceLeaveRuleActive($tahun_sebelumnya, $bulan_sebelumnya)) {
 }
 
 if ($hari_kena_denda > 0) {
-    $total_gaji_untuk_denda = $total_gapok;
+    $total_gaji_untuk_denda = isAttendanceLeaveRuleActive($tahun_sebelumnya, $bulan_sebelumnya) ? $gajiIt : $total_gapok;
     $pembagi_hari_kerja = getLeavePenaltyWorkdaysDivisor((int)$tahun_sebelumnya);
     $denda_per_hari = $total_gaji_untuk_denda / $pembagi_hari_kerja;
     $total_denda_cuti = $denda_per_hari * $hari_kena_denda;

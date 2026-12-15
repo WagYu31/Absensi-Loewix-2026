@@ -276,8 +276,8 @@ func ComputeSequentialLeaveConversion(months []MonthlyAttendanceRaw) []MonthlyAt
 	return out
 }
 
-// ComputeLeavePenaltyForYear menghitung denda cuti dengan pembagi hari kerja sesuai tahun periode absensi
-// (mulai tahun >= 2027 menggunakan 25 hari kerja, sedangkan tahun <= 2026 tetap 26 hari kerja).
+// ComputeLeavePenaltyForYear menghitung denda cuti dengan dasar dan pembagi hari kerja sesuai tahun periode absensi
+// (mulai tahun >= 2027 menggunakan Gaji Pokok / 25 hari kerja, sedangkan tahun <= 2026 tetap (Gaji + Tunj + TMK) / 26).
 func ComputeLeavePenaltyForYear(year int, gajiPokok, tunjanganJabatan, tmk float64, jatah, cutiYTD, cutiBulanLalu int) (int, float64) {
 	sisaSebelum := jatah - (cutiYTD - cutiBulanLalu)
 	hariDenda := 0
@@ -291,11 +291,10 @@ func ComputeLeavePenaltyForYear(year int, gajiPokok, tunjanganJabatan, tmk float
 	if hariDenda <= 0 {
 		return 0, 0
 	}
-	workdaysDivisor := 26.0
 	if IsAttendanceLeaveRuleActive(year) {
-		workdaysDivisor = 25.0
+		return hariDenda, gajiPokok / 25.0 * float64(hariDenda)
 	}
-	denda := (gajiPokok + tunjanganJabatan + tmk) / workdaysDivisor * float64(hariDenda)
+	denda := (gajiPokok + tunjanganJabatan + tmk) / 26.0 * float64(hariDenda)
 	return hariDenda, denda
 }
 

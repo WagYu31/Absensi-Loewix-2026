@@ -803,7 +803,7 @@ func (r *MySQLRepo) GetDashboardMetrics(ctx context.Context, emp *Employee, now 
 	if domain.IsAttendanceLeaveRuleActive(lmYear) {
 		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, lmYear, int(lmMonth), now); penErr == nil && absPen != nil {
 			if absPen.OverflowDaysMonth > 0 {
-				dendaCuti = (gajiPokok + tunJabatan + tmk) / 25.0 * float64(absPen.OverflowDaysMonth)
+				dendaCuti = gajiPokok / 25.0 * float64(absPen.OverflowDaysMonth)
 			}
 		}
 	} else {

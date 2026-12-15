@@ -1494,7 +1494,7 @@ struct HistoryView: View {
                         )
                         schemeRow(
                             label: "Saat 15 cuti habis (Bonus + Potong)",
-                            rate: "Free 300m -> / 25",
+                            rate: "Free 300m -> Gapok/25",
                             isActive: fines.free300Aktif,
                             accent: DS.danger
                         )

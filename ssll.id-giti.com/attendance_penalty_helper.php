@@ -10,7 +10,7 @@
  * - Lupa absen masuk (tidak absen masuk) = potong 1 hari cuti.
  * - Lupa absen pulang (tidak absen pulang) = TIDAK memotong cuti tahunan.
  * - Setelah jatah cuti 15 hari habis (sisa 0), aktif bonus FREE 300 menit keterlambatan
- *   sebelum kelebihan berikutnya dipotong gaji proporsional (Gaji Pokok + Tunj. Jabatan + TMK) / 25 per hari.
+ *   sebelum kelebihan berikutnya dipotong gaji proporsional Gaji Pokok / 25 per hari.
  * - Periode <= Desember 2026 tetap menggunakan aturan denda Rupiah lama & pembagi / 26.
  */
 

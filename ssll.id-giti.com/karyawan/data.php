@@ -390,7 +390,10 @@ if ($employee_dash) {
     }
     if ($hari_denda_cuti_dash > 0) {
         $pembagi_hari_dash = getLeavePenaltyWorkdaysDivisor((int)$thn_prev_dash);
-        $denda_cuti_dash = ($gajiIt_dash + $tunJabatan_dash + $tunjangan_masa_kerja_dash) / $pembagi_hari_dash * $hari_denda_cuti_dash;
+        $dasar_denda_dash = isAttendanceLeaveRuleActive((int)$thn_prev_dash, (int)$bln_prev_dash)
+            ? $gajiIt_dash
+            : ($gajiIt_dash + $tunJabatan_dash + $tunjangan_masa_kerja_dash);
+        $denda_cuti_dash = $dasar_denda_dash / $pembagi_hari_dash * $hari_denda_cuti_dash;
     }
 
     $totalGaji_dash = $gajiIt_dash +
