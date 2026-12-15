@@ -29,6 +29,9 @@ if (!defined('POST_EXHAUSTION_FREE_LATE_MINUTES')) {
 if (!defined('LEAVE_REQUEST_MONTHLY_BUFFER_2027')) {
     define('LEAVE_REQUEST_MONTHLY_BUFFER_2027', 2);
 }
+if (!defined('LEAVE_REQUEST_MONTHLY_MAX_CAP_2027')) {
+    define('LEAVE_REQUEST_MONTHLY_MAX_CAP_2027', 6);
+}
 
 if (!function_exists('isAttendanceLeaveRuleActive')) {
     function isAttendanceLeaveRuleActive($tahun, $bulan = 1): bool
@@ -39,8 +42,8 @@ if (!function_exists('isAttendanceLeaveRuleActive')) {
 
 if (!function_exists('getMonthlyLeaveRequestCap')) {
     /**
-     * Batas kumulatif pengajuan cuti hingga bulan ke-N dengan metode +2 mulai 2027:
-     * Jan = 1+2 = 3 hr, Feb = 2+2 = 4 hr, Mar = 3+2 = 5 hr, ..., Des = 14 hr (maks $effectiveQuota).
+     * Batas maksimal pengambilan cuti PER BULAN mulai 2027:
+     * Bln 1 = 3 hr, Bln 2 = 4 hr, Bln 3 = 5 hr, Bln 4..12 = 6 hr/bln (maks $effectiveQuota).
      */
     function getMonthlyLeaveRequestCap(int $effectiveQuota, int $tahun, int $bulan): int
     {
@@ -50,7 +53,7 @@ if (!function_exists('getMonthlyLeaveRequestCap')) {
         if (!isAttendanceLeaveRuleActive($tahun, $bulan) || $bulan < 1) {
             return $effectiveQuota;
         }
-        return min($effectiveQuota, $bulan + LEAVE_REQUEST_MONTHLY_BUFFER_2027);
+        return min($effectiveQuota, min(LEAVE_REQUEST_MONTHLY_MAX_CAP_2027, $bulan + LEAVE_REQUEST_MONTHLY_BUFFER_2027));
     }
 }
 
@@ -367,7 +370,6 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
         $ytdCutiTelat = 0;
         $ytdCutiLupa = 0;
         $ytdPaidLeave = 0;
-        $ytdQuotaCoveredPaid = 0;
         $ytdOverflowAfterQuota = 0;
         $ytdProrateDays = 0;
         $ytdFree300Used = 0;
@@ -401,7 +403,6 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
                 $ytdCutiTelat = 0;
                 $ytdCutiLupa = 0;
                 $ytdPaidLeave = 0;
-                $ytdQuotaCoveredPaid = 0;
                 $ytdOverflowAfterQuota = 0;
                 $ytdProrateDays = 0;
                 $ytdFree300Used = 0;
@@ -420,22 +421,20 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
 
             $hariDendaBulan = 0;
 
-            // 1. Konsumsi pengajuan cuti disetujui (potong_gaji=1) dengan metode +2 (Jan=3, Feb=4, Mar=5, ...)
+            // 1. Konsumsi pengajuan cuti disetujui (potong_gaji=1) dengan batas per bulan (Bln1=3, Bln2=4, Bln3=5, Bln4..12=6 hr/bln)
             $monthlyCap = getMonthlyLeaveRequestCap($jatahEfektif, $cursorY, $cursorM);
-            $monthlyCapAvail = max(0, $monthlyCap - $ytdQuotaCoveredPaid);
-            $desiredWithinCap = min($paidLeaveMonth, $monthlyCapAvail);
+            $desiredWithinCap = min($paidLeaveMonth, $monthlyCap);
             $coveredPaid = min($quotaRemaining, $desiredWithinCap);
             $overQuotaPaid = $desiredWithinCap - $coveredPaid;
             $overMonthlyCapPaid = $paidLeaveMonth - $desiredWithinCap;
             $proratePaidMonth = $overMonthlyCapPaid + $overQuotaPaid;
 
             $quotaRemaining -= $coveredPaid;
-            $ytdQuotaCoveredPaid += $coveredPaid;
             $ytdOverflowAfterQuota += $overQuotaPaid;
             $ytdProrateDays += $proratePaidMonth;
             $hariDendaBulan += $proratePaidMonth;
 
-            // 2. Konsumsi lupa absen masuk langsung terhadap kuota 15 hari (tidak dibatasi +2)
+            // 2. Konsumsi lupa absen masuk langsung terhadap kuota 15 hari (tidak dibatasi kuota bulanan)
             if ($lupaMasukMonth > 0) {
                 if ($quotaRemaining >= $lupaMasukMonth) {
                     $quotaRemaining -= $lupaMasukMonth;
@@ -488,12 +487,12 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
                 $ytdPotongAbsensi = $ytdCutiTelat + $ytdCutiLupa;
                 $sisaTahun = $quotaRemaining - $ytdOverflowAfterQuota;
                 $ytdQuotaTerpakai = $jatahEfektif - $sisaTahun;
-                $sisaHakBulan = min($quotaRemaining, max(0, $monthlyCap - $ytdQuotaCoveredPaid));
+                $sisaHakBulan = min($quotaRemaining, max(0, $monthlyCap - $paidLeaveMonth));
                 $targetSummary = [
                     'is_new_rule' => true,
                     'jatah_efektif' => $jatahEfektif,
                     'batas_cuti_bulanan' => $monthlyCap,
-                    'terpakai_cuti_bulanan' => $ytdQuotaCoveredPaid,
+                    'terpakai_cuti_bulanan' => $coveredPaid,
                     'sisa_hak_cuti_bulan' => $sisaHakBulan,
                     'prorate_cuti_bulan' => $proratePaidMonth,
                     'ytd_prorate_cuti' => $ytdProrateDays,

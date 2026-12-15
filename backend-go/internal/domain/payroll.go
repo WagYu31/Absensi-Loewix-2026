@@ -81,11 +81,13 @@ const (
 	AnnualBonusFreeDays2027 = 3
 	// PostQuotaFreeLateMinutes adalah jatah gratis 300 menit keterlambatan yang aktif setelah 15 hari cuti habis.
 	PostQuotaFreeLateMinutes = 300
-	// LeaveRequestMonthlyBuffer2027 adalah buffer +2 untuk batas kumulatif pengajuan cuti per bulan (Jan = 1+2 = 3 hari, Feb = 4 hari, dst.).
+	// LeaveRequestMonthlyBuffer2027 adalah buffer +2 untuk batas pengajuan cuti bulanan (Jan=3, Feb=4, Mar=5, Apr-Des=6 hr/bln).
 	LeaveRequestMonthlyBuffer2027 = 2
+	// LeaveRequestMonthlyMaxCap2027 adalah batas maksimal pengajuan cuti per bulan (6 hari/bulan mulai April).
+	LeaveRequestMonthlyMaxCap2027 = 6
 )
 
-// MonthlyLeaveRequestCap mengembalikan batas kumulatif pengajuan cuti sampai bulan ke-N (>= 2027 menggunakan metode +2).
+// MonthlyLeaveRequestCap mengembalikan batas maksimal pengambilan cuti per bulan (>= 2027: Bln 1=3, Bln 2=4, Bln 3=5, Bln 4..12=6 hr/bln).
 func MonthlyLeaveRequestCap(effectiveQuota, year, month int) int {
 	if effectiveQuota <= 0 {
 		return 0
@@ -93,7 +95,7 @@ func MonthlyLeaveRequestCap(effectiveQuota, year, month int) int {
 	if !IsAttendanceLeaveRuleActive(year) || month < 1 {
 		return effectiveQuota
 	}
-	cap := month + LeaveRequestMonthlyBuffer2027
+	cap := min(LeaveRequestMonthlyMaxCap2027, month+LeaveRequestMonthlyBuffer2027)
 	if cap > effectiveQuota {
 		return effectiveQuota
 	}
@@ -165,19 +167,19 @@ type MonthlyLeaveLedgerResult struct {
 // SimulateYearlyLeaveLedger menjalankan simulasi berurutan lintas bulan/tahun.
 func SimulateYearlyLeaveLedger(inputs []MonthlyLeaveLedgerInput) []MonthlyLeaveLedgerResult {
 	out := make([]MonthlyLeaveLedgerResult, 0, len(inputs))
-	carry := 0
-	currYear := -1
-	quotaRem := 0
-	free300Rem := 0
-	ytdQuotaCoveredPaid := 0
-	ytdOverflowAfterQuota := 0
-	ytdProrateDays := 0
+	var (
+		carry                 int
+		currYear              = -1
+		quotaRem              int
+		free300Rem            int
+		ytdOverflowAfterQuota int
+		ytdProrateDays        int
+	)
 
 	for _, in := range inputs {
 		if in.Year != currYear {
 			currYear = in.Year
 			quotaRem = in.EffectiveQuota
-			ytdQuotaCoveredPaid = 0
 			ytdOverflowAfterQuota = 0
 			ytdProrateDays = 0
 			if in.EligibleForPostQuota && IsAttendanceLeaveRuleActive(in.Year) {
@@ -193,22 +195,20 @@ func SimulateYearlyLeaveLedger(inputs []MonthlyLeaveLedgerInput) []MonthlyLeaveL
 		totalMenit := carry + rawLate
 		overflow := 0
 
-		// 1. Konsumsi pengajuan cuti (potong_gaji=1), dibatasi metode +2 per bulan mulai 2027.
+		// 1. Konsumsi pengajuan cuti (potong_gaji=1), dibatasi per bulan (Jan=3, Feb=4, Mar=5, Apr..Des=6 hr/bln).
 		monthlyCap := MonthlyLeaveRequestCap(in.EffectiveQuota, in.Year, in.Month)
-		monthlyCapAvail := max(0, monthlyCap-ytdQuotaCoveredPaid)
-		desiredWithinCap := min(paidLeave, monthlyCapAvail)
+		desiredWithinCap := min(paidLeave, monthlyCap)
 		coveredPaid := min(quotaRem, desiredWithinCap)
 		overQuotaPaid := desiredWithinCap - coveredPaid
 		overMonthlyCapPaid := paidLeave - desiredWithinCap
 		proratePaid := overMonthlyCapPaid + overQuotaPaid
 
 		quotaRem -= coveredPaid
-		ytdQuotaCoveredPaid += coveredPaid
 		ytdOverflowAfterQuota += overQuotaPaid
 		ytdProrateDays += proratePaid
 		overflow += proratePaid
 
-		// 2. Konsumsi lupa absen masuk langsung terhadap sisa kuota tahunan 15 hari (tidak dibatasi +2).
+		// 2. Konsumsi lupa absen masuk langsung terhadap sisa kuota tahunan 15 hari (tidak dibatasi kuota bulanan).
 		if missIn > 0 {
 			if quotaRem >= missIn {
 				quotaRem -= missIn
@@ -250,14 +250,14 @@ func SimulateYearlyLeaveLedger(inputs []MonthlyLeaveLedgerInput) []MonthlyLeaveL
 
 		sisaTahun := quotaRem - ytdOverflowAfterQuota
 		ytdQuotaUsed := in.EffectiveQuota - sisaTahun
-		monthlyCapRem := min(quotaRem, max(0, monthlyCap-ytdQuotaCoveredPaid))
+		monthlyCapRem := min(quotaRem, max(0, monthlyCap-paidLeave))
 
 		out = append(out, MonthlyLeaveLedgerResult{
 			Year:                  in.Year,
 			Month:                 in.Month,
 			EffectiveQuota:        in.EffectiveQuota,
 			MonthlyCapCumulative:  monthlyCap,
-			MonthlyCapUsedYTD:     ytdQuotaCoveredPaid,
+			MonthlyCapUsedYTD:     coveredPaid,
 			MonthlyCapRemaining:   monthlyCapRem,
 			RawLateMinutes:        rawLate,
 			CarryInMinutes:        carry,

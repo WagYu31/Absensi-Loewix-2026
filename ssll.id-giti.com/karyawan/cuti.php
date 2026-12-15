@@ -446,7 +446,7 @@ $asset_version = time();
                     <div class="mt-3 p-2 rounded-3 bg-primary-subtle border border-primary-subtle small text-primary-emphasis d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <span>
                             <i class="fa-solid fa-layer-group me-1"></i>
-                            <strong>Metode +2 (s/d <?php echo date('M Y'); ?>):</strong> Maks pengajuan <strong><?php echo (int)$stats['batas_bulanan']; ?> hr</strong> (terpakai kuota <strong><?php echo (int)$stats['terpakai_bulanan']; ?> hr</strong>, sisa hak bln ini <strong><?php echo (int)$stats['sisa_hak_bulan']; ?> hr</strong>)
+                            <strong>Batas Bulan <?php echo date('M Y'); ?> (Metode +2):</strong> Maks ambil <strong><?php echo (int)$stats['batas_bulanan']; ?> hr</strong> (terpakai kuota <strong><?php echo (int)$stats['terpakai_bulanan']; ?> hr</strong>, sisa hak bln ini <strong><?php echo (int)$stats['sisa_hak_bulan']; ?> hr</strong>)
                         </span>
                         <?php if ((int)$stats['prorate_ytd'] > 0): ?>
                             <span class="badge bg-danger rounded-pill px-2.5 py-1">Pro-rate YTD: <?php echo (int)$stats['prorate_ytd']; ?> hr (Gapok/25)</span>

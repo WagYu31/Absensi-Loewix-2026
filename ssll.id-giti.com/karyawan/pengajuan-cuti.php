@@ -163,7 +163,7 @@ $asset_version = time();
                     <div class="card-body p-3 p-lg-4">
                         <div class="alert alert-info rounded-3 border-0 shadow-sm mb-3 small">
                             <i class="fa-solid fa-layer-group me-2 text-primary"></i>
-                            <strong>Ketentuan Pengajuan Cuti (Mulai 2027 - Metode +2):</strong> Maksimal pengajuan cuti kumulatif adalah <strong>Bulan ke-N + 2</strong> (Jan maks <strong>3 hr</strong>, Feb <strong>4 hr</strong>, Mar <strong>5 hr</strong>, dst. dalam kuota tahunan 15 hr). Kelebihan di atas batas bulan berjalan dikenakan <strong>pro-rate Gaji Pokok / 25</strong> per hari.
+                            <strong>Ketentuan Pengajuan Cuti (Mulai 2027 - Metode +2):</strong> Batas pengambilan cuti per bulan adalah <strong>Bln 1 maks 3 hr</strong>, <strong>Bln 2 maks 4 hr</strong>, <strong>Bln 3 maks 5 hr</strong>, dan <strong>Bln 4–12 maks 6 hr/bulan</strong> (dalam total kuota 15 hr/thn). Kelebihan di atas batas bulan berjalan dikenakan <strong>pro-rate Gaji Pokok / 25</strong> per hari.
                         </div>
                         <form action="pengajuan-cuti.php" method="POST" enctype="multipart/form-data">
                             <div class="row g-3">
@@ -237,7 +237,7 @@ $asset_version = time();
 
                     <div class="card border-0 bg-light-subtle shadow-sm rounded-3 p-3 border-start border-4 border-danger">
                         <h6 class="fw-bold text-danger mb-1"><i class="fa-solid fa-coins me-2"></i>3. Cuti Lainnya &amp; Metode +2 (Mulai 2027)</h6>
-                        <p class="small text-secondary mb-0">Pengajuan cuti mengikuti metode <strong>+2</strong> per bulan (Jan maks 3 hr, Feb 4 hr, Mar 5 hr, dst. dalam total 15 hr). Kelebihan di atas batas bulan berjalan atau setelah kuota habis dikenakan pro-rate <strong>Gaji Pokok / 25</strong> per hari.</p>
+                        <p class="small text-secondary mb-0">Pengajuan cuti dibatasi per bulan (Bln 1 maks 3 hr, Bln 2 maks 4 hr, Bln 3 maks 5 hr, Bln 4–12 maks 6 hr/bulan dalam total 15 hr). Kelebihan di atas batas bulan berjalan atau setelah kuota habis dikenakan pro-rate <strong>Gaji Pokok / 25</strong> per hari.</p>
                     </div>
                 </div>
             </div>

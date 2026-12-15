@@ -1493,7 +1493,7 @@ struct HistoryView: View {
                             accent: DS.cerulean
                         )
                         schemeRow(
-                            label: "Pengajuan cuti metode +2 (Jan=3, Feb=4...)",
+                            label: "Batas cuti/bln (Bln 1=3, 2=4, 3=5, 4–12=6)",
                             rate: "Lebih = Pro-rate /25",
                             isActive: true,
                             accent: DS.cerulean

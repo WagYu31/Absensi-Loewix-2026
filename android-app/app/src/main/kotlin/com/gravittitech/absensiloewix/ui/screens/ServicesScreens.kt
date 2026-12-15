@@ -652,8 +652,8 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                                     ) {
                                         if (d.stats.isNewRule) {
                                             Text(
-                                                if (d.stats.prorateYtd > 0) "Metode +2: maks ${d.stats.batasBulanan} hr (sisa hak ${d.stats.sisaHakBulan} hr) · Pro-rate ${d.stats.prorateYtd} hr"
-                                                else "Metode +2 bln ini: maks ${d.stats.batasBulanan} hr · terpakai ${d.stats.terpakaiBulanan} hr · sisa hak ${d.stats.sisaHakBulan} hr",
+                                                if (d.stats.prorateYtd > 0) "Batas bln ini: maks ${d.stats.batasBulanan} hr (sisa hak ${d.stats.sisaHakBulan} hr) · Pro-rate ${d.stats.prorateYtd} hr"
+                                                else "Batas bln ini: maks ${d.stats.batasBulanan} hr · terpakai ${d.stats.terpakaiBulanan} hr · sisa hak ${d.stats.sisaHakBulan} hr",
                                                 fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = c.inkSecondary
@@ -735,7 +735,7 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
             ) {
                 Text("Ajukan Cuti / Izin", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
                 InlineNotice(
-                    "Mulai 2027 pengajuan cuti memakai metode +2 (Jan maks 3 hr, Feb 4 hr, Mar 5 hr...). Kelebihan hari dikenakan pro-rate Gaji Pokok / 25.",
+                    "Mulai 2027 pengajuan cuti per bulan dibatasi: Bln 1 maks 3 hr, Bln 2 maks 4 hr, Bln 3 maks 5 hr, Bln 4–12 maks 6 hr/bln. Kelebihan dikenakan pro-rate Gaji Pokok / 25.",
                     NoticeTone.INFO
                 )
                 if (errText != null) InlineNotice(errText!!, NoticeTone.ERROR)
