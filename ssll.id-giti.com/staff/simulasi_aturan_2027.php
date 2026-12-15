@@ -29,35 +29,35 @@ $presets = [
         'label' => '1. Jan Cuti 3 + Telat 480m (Bos)',
         'eligible' => 1,
         'rows' => [
-            1 => ['cuti' => 3, 'telat' => 480, 'lupa_in' => 0, 'lupa_out' => 0],
-            2 => ['cuti' => 4, 'telat' => 0,   'lupa_in' => 0, 'lupa_out' => 0],
+            1 => ['cuti' => 3, 'telat' => 480, 'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
+            2 => ['cuti' => 4, 'telat' => 0,   'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
         ],
     ],
     'pulang_cepat' => [
         'label' => '2. Carry-Over + Pulang Jam 12.00',
         'eligible' => 1,
         'rows' => [
-            1 => ['cuti' => 0, 'telat' => 600, 'lupa_in' => 0, 'lupa_out' => 0],
-            2 => ['cuti' => 0, 'telat' => 360, 'lupa_in' => 0, 'lupa_out' => 0], // 60m telat + 300m izin 12.00
+            1 => ['cuti' => 0, 'telat' => 600, 'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
+            2 => ['cuti' => 0, 'telat' => 60,  'pulang_jam' => 5, 'lupa_in' => 0, 'lupa_out' => 0],
         ],
     ],
     'free300' => [
         'label' => '3. 15 Hr Habis -> Free 300m',
         'eligible' => 1,
         'rows' => [
-            1 => ['cuti' => 3, 'telat' => 0,   'lupa_in' => 0, 'lupa_out' => 0],
-            2 => ['cuti' => 4, 'telat' => 0,   'lupa_in' => 0, 'lupa_out' => 0],
-            3 => ['cuti' => 5, 'telat' => 0,   'lupa_in' => 0, 'lupa_out' => 0],
-            4 => ['cuti' => 3, 'telat' => 0,   'lupa_in' => 0, 'lupa_out' => 0],
-            5 => ['cuti' => 0, 'telat' => 200, 'lupa_in' => 0, 'lupa_out' => 0],
-            6 => ['cuti' => 0, 'telat' => 580, 'lupa_in' => 0, 'lupa_out' => 0],
+            1 => ['cuti' => 3, 'telat' => 0,   'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
+            2 => ['cuti' => 4, 'telat' => 0,   'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
+            3 => ['cuti' => 5, 'telat' => 0,   'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
+            4 => ['cuti' => 3, 'telat' => 0,   'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
+            5 => ['cuti' => 0, 'telat' => 200, 'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
+            6 => ['cuti' => 0, 'telat' => 580, 'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0],
         ],
     ],
     'karyawan_baru' => [
         'label' => '4. Karyawan Baru (< 6 Bln)',
         'eligible' => 0,
         'rows' => [
-            1 => ['cuti' => 0, 'telat' => 480, 'lupa_in' => 1, 'lupa_out' => 1],
+            1 => ['cuti' => 0, 'telat' => 480, 'pulang_jam' => 0, 'lupa_in' => 1, 'lupa_out' => 1],
         ],
     ],
 ];
@@ -82,7 +82,7 @@ if ($selectedNip !== '' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $monthlyInputs = [];
 for ($m = 1; $m <= 12; $m++) {
-    $monthlyInputs[$m] = ['cuti' => 0, 'telat' => 0, 'lupa_in' => 0, 'lupa_out' => 0];
+    $monthlyInputs[$m] = ['cuti' => 0, 'telat' => 0, 'pulang_jam' => 0, 'lupa_in' => 0, 'lupa_out' => 0];
 }
 
 if (isset($presets[$presetKey])) {
@@ -93,10 +93,11 @@ if (isset($presets[$presetKey])) {
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     for ($m = 1; $m <= 12; $m++) {
         $monthlyInputs[$m] = [
-            'cuti'     => max(0, (int)($_POST['cuti'][$m] ?? 0)),
-            'telat'    => max(0, (int)($_POST['telat'][$m] ?? 0)),
-            'lupa_in'  => max(0, (int)($_POST['lupa_in'][$m] ?? 0)),
-            'lupa_out' => max(0, (int)($_POST['lupa_out'][$m] ?? 0)),
+            'cuti'       => max(0, (int)($_POST['cuti'][$m] ?? 0)),
+            'telat'      => max(0, (int)($_POST['telat'][$m] ?? 0)),
+            'pulang_jam' => max(0, (float)($_POST['pulang_jam'][$m] ?? 0)),
+            'lupa_in'    => max(0, (int)($_POST['lupa_in'][$m] ?? 0)),
+            'lupa_out'   => max(0, (int)($_POST['lupa_out'][$m] ?? 0)),
         ];
     }
 }
@@ -113,10 +114,11 @@ $paidLeaveByMonth = [];
 for ($m = 1; $m <= 12; $m++) {
     $ymKey = sprintf('2027-%02d', $m);
     $row = $monthlyInputs[$m];
+    $totalMenitTelatDanPulang = (int)$row['telat'] + (int)round(((float)$row['pulang_jam']) * 60);
     $paidLeaveByMonth[$ymKey] = $row['cuti'];
     $absenByMonth[$ymKey] = [
         '__sim_override' => [
-            'menit_terlambat'    => $row['telat'],
+            'menit_terlambat'    => $totalMenitTelatDanPulang,
             'tidak_absen_masuk'  => $row['lupa_in'],
             'tidak_absen_pulang' => $row['lupa_out'],
             'lupa_absen'         => $row['lupa_in'] + $row['lupa_out'],
@@ -311,8 +313,9 @@ $lastDec = $simResults[12] ?? [];
                                     <tr>
                                         <th>Bulan 2027</th>
                                         <th>Batas Bln</th>
-                                        <th>Cuti Diajukan (hr)</th>
-                                        <th>Telat + Pulang Cepat (mnt)</th>
+                                        <th>Cuti (hr)</th>
+                                        <th>Telat (mnt)</th>
+                                        <th>Pulang Cepat (jam)</th>
                                         <th>Lupa Masuk (x)</th>
                                         <th>Lupa Plg (x)</th>
                                         <th>Masuk Kuota Bln</th>
@@ -334,6 +337,12 @@ $lastDec = $simResults[12] ?? [];
                                         <td class="text-center"><span class="badge bg-primary-subtle text-primary fw-bold"><?php echo (int)($r['batas_cuti_bulanan'] ?? 0); ?> hr</span></td>
                                         <td class="text-center"><input type="number" min="0" name="cuti[<?php echo $m; ?>]" value="<?php echo (int)$inp['cuti']; ?>" class="form-control form-control-sm sim-input mx-auto"></td>
                                         <td class="text-center"><input type="number" min="0" name="telat[<?php echo $m; ?>]" value="<?php echo (int)$inp['telat']; ?>" class="form-control form-control-sm sim-input mx-auto"></td>
+                                        <td class="text-center">
+                                            <input type="number" min="0" step="0.5" name="pulang_jam[<?php echo $m; ?>]" value="<?php echo htmlspecialchars((string)(float)$inp['pulang_jam']); ?>" class="form-control form-control-sm sim-input mx-auto">
+                                            <?php if ((float)$inp['pulang_jam'] > 0): ?>
+                                                <div class="text-muted" style="font-size:0.68rem;">= <?php echo (int)round(((float)$inp['pulang_jam']) * 60); ?> mnt</div>
+                                            <?php endif; ?>
+                                        </td>
                                         <td class="text-center"><input type="number" min="0" name="lupa_in[<?php echo $m; ?>]" value="<?php echo (int)$inp['lupa_in']; ?>" class="form-control form-control-sm sim-input mx-auto"></td>
                                         <td class="text-center"><input type="number" min="0" name="lupa_out[<?php echo $m; ?>]" value="<?php echo (int)$inp['lupa_out']; ?>" class="form-control form-control-sm sim-input mx-auto"></td>
                                         <td class="text-center fw-semibold"><?php echo (int)($r['terpakai_cuti_bulanan'] ?? 0); ?> / <?php echo (int)($r['batas_cuti_bulanan'] ?? 0); ?> hr</td>
@@ -360,7 +369,7 @@ $lastDec = $simResults[12] ?? [];
                         </div>
                         <div class="small text-muted mt-2">
                             <i class="fa-solid fa-circle-info me-1 text-primary"></i>
-                            Tips: Izin pulang jam 12.00 (potong 5 jam kerja efektif) diisi sebagai <strong>300 menit</strong> di kolom <em>Telat + Pulang Cepat</em>. Lupa absen pulang sengaja tidak memotong kuota.
+                            Tips: Kolom <strong>Pulang Cepat (jam)</strong> otomatis dikonversi ke menit (<code>jam &times; 60</code>) dan digabungkan ke hitungan 480 menit (misal izin balik jam 12.00 = isi <strong>5 jam</strong> &rarr; 300 menit). Lupa absen pulang sengaja tidak memotong kuota.
                         </div>
                     </form>
                 </div>
