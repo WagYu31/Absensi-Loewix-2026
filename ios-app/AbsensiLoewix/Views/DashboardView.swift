@@ -83,6 +83,9 @@ struct DashboardView: View {
                     await loadDashboard(force: false)
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .loewixNetworkRecovered)) { _ in
+                Task { await loadDashboard(force: true) }
+            }
         }
     }
 
@@ -1127,7 +1130,9 @@ struct DashboardView: View {
             dashboard = data
             authStore.employee = data.employee
             checkoutReminder.syncTodayAttendance(today: data.today, shift: data.shift)
+            networkMonitor.markConnectionHealthy()
         } catch {
+            if error is CancellationError { return }
             authStore.handleUnauthorizedIfNeeded(error)
             if let apiErr = error as? APIError, case .network = apiErr {
                 networkMonitor.reportUnstableConnection()

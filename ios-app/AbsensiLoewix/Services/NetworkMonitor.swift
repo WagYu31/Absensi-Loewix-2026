@@ -57,6 +57,14 @@ final class NetworkMonitor: ObservableObject {
         showOfflineMascot = true
     }
 
+    func markConnectionHealthy() {
+        isUnstable = false
+        dismissedForCurrentOutage = false
+        if showOfflineMascot {
+            showOfflineMascot = false
+        }
+    }
+
     func dismissOfflineMascot() {
         dismissedForCurrentOutage = true
         showOfflineMascot = false
@@ -68,10 +76,15 @@ final class NetworkMonitor: ObservableObject {
             isUnstable = false
             Haptics.success()
             showOfflineMascot = false
+            NotificationCenter.default.post(name: .loewixNetworkRecovered, object: nil)
             return true
         } else {
             Haptics.error()
             return false
         }
     }
+}
+
+extension Notification.Name {
+    static let loewixNetworkRecovered = Notification.Name("loewixNetworkRecovered")
 }

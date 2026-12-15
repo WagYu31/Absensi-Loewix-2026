@@ -49,11 +49,41 @@ final class APIClient {
     }
 
     private func perform<T: Decodable>(_ request: URLRequest) async throws -> (data: T, message: String) {
-        let rawData: Data
-        let response: URLResponse
-        do {
-            (rawData, response) = try await session.data(for: request)
-        } catch {
+        let isGet = (request.httpMethod ?? "GET").uppercased() == "GET"
+        let maxAttempts = isGet ? 2 : 1
+        var rawData = Data()
+        var response: URLResponse?
+
+        for attempt in 1...maxAttempts {
+            do {
+                (rawData, response) = try await session.data(for: request)
+                break
+            } catch {
+                if error is CancellationError {
+                    throw CancellationError()
+                }
+                if let urlError = error as? URLError {
+                    if urlError.code == .cancelled {
+                        throw CancellationError()
+                    }
+                    let transientCodes: Set<URLError.Code> = [
+                        .timedOut,
+                        .networkConnectionLost,
+                        .cannotConnectToHost,
+                        .cannotFindHost,
+                        .dnsLookupFailed,
+                    ]
+                    if isGet, attempt < maxAttempts, transientCodes.contains(urlError.code) {
+                        try await Task.sleep(nanoseconds: 350_000_000)
+                        continue
+                    }
+                    throw APIError.network("Koneksi ke server bermasalah (kode \(urlError.code.rawValue)). Silakan coba lagi.")
+                }
+                throw APIError.network("Tidak dapat terhubung ke server. Periksa koneksi internet Anda.")
+            }
+        }
+
+        guard let response else {
             throw APIError.network("Tidak dapat terhubung ke server. Periksa koneksi internet Anda.")
         }
 

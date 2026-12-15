@@ -151,6 +151,9 @@ struct AttendanceView: View {
             }) {
                 confirmSelfieSheet
             }
+            .onReceive(NotificationCenter.default.publisher(for: .loewixNetworkRecovered)) { _ in
+                Task { await loadStatus() }
+            }
         }
     }
 
@@ -978,12 +981,17 @@ struct AttendanceView: View {
         do {
             let data = try await APIClient.shared.fetchTodayAttendance(token: token)
             statusData = data
+            if noticeTone == .error {
+                noticeText = nil
+            }
+            networkMonitor.markConnectionHealthy()
             locationManager.updateOfficeGeofence(
                 lat: data.geofence.officeLat,
                 lon: data.geofence.officeLon
             )
             checkoutReminder.syncTodayAttendance(today: data.today, shift: data.shift)
         } catch {
+            if error is CancellationError { return }
             authStore.handleUnauthorizedIfNeeded(error)
             if let apiErr = error as? APIError, case .network = apiErr {
                 networkMonitor.reportUnstableConnection()
@@ -1015,6 +1023,7 @@ struct AttendanceView: View {
                 livenessPassed: capturedLivenessPassed ? true : nil
             )
             Haptics.success()
+            networkMonitor.markConnectionHealthy()
             confirmErrorText = nil
             showConfirmSheet = false
             capturedImage = nil
@@ -1024,6 +1033,7 @@ struct AttendanceView: View {
             noticeText = res.message.isEmpty ? "Presensi berhasil dicatat." : res.message
             await loadStatus()
         } catch {
+            if error is CancellationError { return }
             Haptics.error()
             authStore.handleUnauthorizedIfNeeded(error)
             if let apiErr = error as? APIError, case .network = apiErr {
