@@ -27,19 +27,40 @@ mkdir -p "${WEBROOT}/uploads/attendance"
 mkdir -p "${WEBROOT}/uploads/bukti_cuti"
 mkdir -p "${WEBROOT}/uploads/face_profiles"
 
-# Sinkronkan file PHP Verifikasi Wajah dari subfolder git ssll.id-giti.com ke webroot aktif jika ada
+# Sinkronkan file PHP Web Admin, Verifikasi Wajah, & Kebijakan Cuti/Gaji 2027 dari subfolder git ssll.id-giti.com ke webroot aktif jika ada
 SUB_WEB="${WEBROOT}/ssll.id-giti.com"
 if [[ -d "${SUB_WEB}/staff" ]]; then
-  echo "==> 1b. Menyinkronkan file Web Admin & Verifikasi Wajah ke webroot aktif..."
-  cp -f "${SUB_WEB}/staff/face_schema.php" "${WEBROOT}/staff/face_schema.php"
-  cp -f "${SUB_WEB}/staff/api_face_verif.php" "${WEBROOT}/staff/api_face_verif.php"
-  cp -f "${SUB_WEB}/staff/verifikasi-wajah.php" "${WEBROOT}/staff/verifikasi-wajah.php"
-  cp -f "${SUB_WEB}/staff/nav/sidebar.php" "${WEBROOT}/staff/nav/sidebar.php"
-  cp -f "${SUB_WEB}/staff/data-absensi.php" "${WEBROOT}/staff/data-absensi.php"
-  cp -f "${SUB_WEB}/karyawan/process_attendance.php" "${WEBROOT}/karyawan/process_attendance.php"
-  if id -u www >/dev/null 2>&1; then
-    chown www:www "${WEBROOT}/staff/face_schema.php" "${WEBROOT}/staff/api_face_verif.php" "${WEBROOT}/staff/verifikasi-wajah.php" "${WEBROOT}/staff/nav/sidebar.php" "${WEBROOT}/staff/data-absensi.php" "${WEBROOT}/karyawan/process_attendance.php"
-  fi
+  echo "==> 1b. Menyinkronkan file Web Admin, Verifikasi Wajah & Cuti 2027 ke webroot aktif..."
+  SYNC_FILES=(
+    "attendance_penalty_helper.php"
+    "staff/face_schema.php"
+    "staff/api_face_verif.php"
+    "staff/verifikasi-wajah.php"
+    "staff/nav/sidebar.php"
+    "staff/data-absensi.php"
+    "staff/terlambat-db.php"
+    "staff/validasi-absen.php"
+    "staff/detail-absen.php"
+    "staff/denda.php"
+    "staff/rekap_cuti.php"
+    "staff/slip-gaji.php"
+    "staff/penggajian.php"
+    "staff/absen.php"
+    "karyawan/process_attendance.php"
+    "karyawan/cuti.php"
+    "karyawan/pengajuan-cuti.php"
+    "karyawan/data.php"
+    "karyawan/riwayat-gaji.php"
+    "karyawan/absen.php"
+  )
+  for rel in "${SYNC_FILES[@]}"; do
+    if [[ -f "${SUB_WEB}/${rel}" ]]; then
+      cp -f "${SUB_WEB}/${rel}" "${WEBROOT}/${rel}"
+      if id -u www >/dev/null 2>&1; then
+        chown www:www "${WEBROOT}/${rel}"
+      fi
+    fi
+  done
 fi
 
 # Install / update Face Recognition Service (YuNet + SFace pada 127.0.0.1:8091)
