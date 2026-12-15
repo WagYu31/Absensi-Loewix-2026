@@ -199,7 +199,7 @@ struct DashboardView: View {
             HStack(alignment: .center, spacing: 8) {
                 FintechBrandGlyph()
 
-                Text("ESTIMASI GAJI")
+                Text("GAJI BERSIH")
                     .font(.system(size: 10.5, weight: .heavy))
                     .tracking(1.2)
                     .foregroundStyle(Color.white.opacity(0.94))
@@ -286,7 +286,7 @@ struct DashboardView: View {
                     .minimumScaleFactor(0.72)
                     .shadow(color: Color(hex: 0x045B40, opacity: 0.24), radius: 2, y: 1)
 
-                Text("Gaji pokok \(showSalary ? payroll.gajiPokokFormatted : "••••••••")")
+                Text("Gaji Pokok \(showSalary ? payroll.gajiPokokFormatted : "••••••••")")
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.88))
                     .lineLimit(1)
@@ -383,7 +383,7 @@ struct DashboardView: View {
                 )
 
                 VStack(alignment: .leading, spacing: 2.5) {
-                    Text("TGL BAYAR")
+                    Text("TGL GAJIAN")
                         .font(.system(size: 8.5, weight: .bold))
                         .tracking(1.0)
                         .foregroundStyle(Color.white.opacity(0.78))

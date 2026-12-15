@@ -444,7 +444,7 @@ private fun BrightPayrollCard(
                     FintechBrandGlyph()
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "ESTIMASI GAJI",
+                        text = "GAJI BERSIH",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.2.sp,
@@ -536,7 +536,7 @@ private fun BrightPayrollCard(
                         maxLines = 1
                     )
                     Text(
-                        text = "Gaji pokok ${if (showSalary) payroll.gajiPokokFormatted else "••••••••"}",
+                        text = "Gaji Pokok ${if (showSalary) payroll.gajiPokokFormatted else "••••••••"}",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White.copy(alpha = 0.88f)
@@ -599,7 +599,7 @@ private fun BrightPayrollCard(
 
                     if (payroll.tanggalBayar.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("TGL BAYAR", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.78f))
+                            Text("TGL GAJIAN", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.78f))
                             Text(
                                 text = FormatHelper.compactIndonesianDate(payroll.tanggalBayar),
                                 fontSize = 11.5.sp,
