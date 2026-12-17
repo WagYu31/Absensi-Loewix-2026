@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"os"
@@ -373,6 +374,7 @@ func (h *AttendanceHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		LivenessPassed:  livenessPassed,
 	})
 	if err != nil {
+		log.Printf("[attendance/submit] gagal simpan DB nip=%s tipe=%s ip=%s verif=%s: %v", emp.NIP, tipeAbsen, ClientIP(r), verifStatus, err)
 		_ = os.Remove(fullpath)
 		WriteError(w, http.StatusInternalServerError, "Gagal menyimpan data presensi ke database.")
 		return

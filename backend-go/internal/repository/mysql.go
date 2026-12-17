@@ -304,6 +304,18 @@ type InsertAttendanceParams struct {
 	LivenessPassed  *bool
 }
 
+func truncateRunes(s string, maxRunes int) string {
+	s = strings.TrimSpace(s)
+	if maxRunes <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= maxRunes {
+		return s
+	}
+	return string(runes[:maxRunes])
+}
+
 func (r *MySQLRepo) InsertAttendance(ctx context.Context, p InsertAttendanceParams) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -319,8 +331,8 @@ func (r *MySQLRepo) InsertAttendance(ctx context.Context, p InsertAttendancePara
 	if p.FaceCosine != nil {
 		faceCosVal = *p.FaceCosine
 	}
-	if strings.TrimSpace(p.FaceStatus) != "" {
-		faceStatusVal = strings.TrimSpace(p.FaceStatus)
+	if fs := truncateRunes(p.FaceStatus, 32); fs != "" {
+		faceStatusVal = fs
 	}
 	if p.LivenessPassed != nil {
 		if *p.LivenessPassed {
@@ -337,23 +349,23 @@ func (r *MySQLRepo) InsertAttendance(ctx context.Context, p InsertAttendancePara
 			face_score, face_cosine, face_status, liveness_passed
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		tglAbsenStr,
-		p.TipeAbsen,
-		p.ImageFilename,
-		p.Pin,
-		p.NIP,
-		p.Nama,
-		p.LokasiAbsen,
-		p.LokasiKoordinat,
-		p.IPAddress,
-		p.DeviceName,
-		p.VerifStatus,
+		truncateRunes(p.TipeAbsen, 50),
+		truncateRunes(p.ImageFilename, 255),
+		truncateRunes(p.Pin, 50),
+		truncateRunes(p.NIP, 50),
+		truncateRunes(p.Nama, 255),
+		truncateRunes(p.LokasiAbsen, 500),
+		truncateRunes(p.LokasiKoordinat, 255),
+		truncateRunes(p.IPAddress, 64),
+		truncateRunes(p.DeviceName, 255),
+		truncateRunes(p.VerifStatus, 35),
 		faceScoreVal,
 		faceCosVal,
 		faceStatusVal,
 		livenessVal,
 	)
 	if err != nil {
-		return err
+		return fmt.Errorf("insert absen_manual: %w", err)
 	}
 
 	// Sinkron otomatis ke tabel absen bila terverifikasi (sama persis dengan process_attendance.php)
@@ -364,10 +376,13 @@ func (r *MySQLRepo) InsertAttendance(ctx context.Context, p InsertAttendancePara
 		_, err = tx.ExecContext(
 			ctx,
 			`INSERT INTO absen (tgl_scan, tanggal, jam, pin, nip, nama) VALUES (?, ?, ?, ?, ?, ?)`,
-			tglScan, tanggal, jam, p.Pin, p.NIK, p.Nama,
+			tglScan, tanggal, jam,
+			truncateRunes(p.Pin, 50),
+			truncateRunes(p.NIK, 50),
+			truncateRunes(p.Nama, 100),
 		)
 		if err != nil {
-			return err
+			return fmt.Errorf("insert absen: %w", err)
 		}
 	}
 

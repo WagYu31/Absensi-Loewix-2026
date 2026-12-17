@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 )
@@ -70,11 +71,44 @@ func (r *MySQLRepo) EnsureFaceSchema(ctx context.Context) {
 		log.Printf("[face-schema] peringatan buat tabel face_profiles: %v", err)
 	}
 
-	// 3. Kolom log skor wajah pada absen_manual (nullable, tidak memengaruhi baris lama)
+	// 3. Kolom log skor wajah & kolom operasional absen_manual / absen
+	r.ensureVarcharColumn(ctx, "absen_manual", "pin", 50)
+	r.ensureVarcharColumn(ctx, "absen_manual", "nip", 50)
+	r.ensureVarcharColumn(ctx, "absen", "pin", 50)
+	r.ensureVarcharColumn(ctx, "absen", "nip", 50)
+	r.ensureVarcharColumn(ctx, "absen_manual", "ip", 64)
+	r.ensureVarcharColumn(ctx, "absen_manual", "device_name", 255)
 	r.ensureColumn(ctx, "absen_manual", "face_score", "DECIMAL(5,2) NULL")
 	r.ensureColumn(ctx, "absen_manual", "face_cosine", "DECIMAL(6,4) NULL")
 	r.ensureColumn(ctx, "absen_manual", "face_status", "VARCHAR(32) NULL")
 	r.ensureColumn(ctx, "absen_manual", "liveness_passed", "TINYINT(1) NULL")
+}
+
+func (r *MySQLRepo) ensureVarcharColumn(ctx context.Context, table, column string, minLen int) {
+	var maxLen sql.NullInt64
+	err := r.db.QueryRowContext(
+		ctx,
+		`SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS
+		 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+		table, column,
+	).Scan(&maxLen)
+	if errors.Is(err, sql.ErrNoRows) {
+		q := fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s VARCHAR(%d) NULL", table, column, minLen)
+		if _, err := r.db.ExecContext(ctx, q); err != nil {
+			log.Printf("[schema] gagal tambah kolom %s.%s: %v", table, column, err)
+		}
+		return
+	}
+	if err != nil {
+		log.Printf("[schema] cek kolom %s.%s gagal: %v", table, column, err)
+		return
+	}
+	if !maxLen.Valid || maxLen.Int64 < int64(minLen) {
+		q := fmt.Sprintf("ALTER TABLE %s MODIFY COLUMN %s VARCHAR(%d) NULL", table, column, minLen)
+		if _, err := r.db.ExecContext(ctx, q); err != nil {
+			log.Printf("[schema] gagal perlebar kolom %s.%s: %v", table, column, err)
+		}
+	}
 }
 
 func (r *MySQLRepo) ensureColumn(ctx context.Context, table, column, definition string) {
