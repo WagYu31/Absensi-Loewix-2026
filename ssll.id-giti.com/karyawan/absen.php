@@ -7,6 +7,7 @@ if (!isset($_SESSION['nip'])) {
 }
 
 include '../conn.php';
+include_once __DIR__ . '/../attendance_penalty_helper.php';
 
 $loggedInUserNip = $_SESSION['nip']; 
 $loggedInUserRole = $_SESSION['role'] ?? 'karyawan'; 
@@ -320,7 +321,6 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                 <h5 class="section-title mt-4">Ringkasan <?php echo isAttendanceLeaveRuleActive($tahun_filter, $bulan_filter) ? 'Potong Cuti Absensi' : 'Denda'; ?> Bulan Ini</h5>
                 <div class="row g-3 summary-cards-container">
                     <?php
-                    include_once __DIR__ . '/../attendance_penalty_helper.php';
                     $is_new_leave_rule = isAttendanceLeaveRuleActive($tahun_filter, $bulan_filter);
                     $leave_penalty_summary = $is_new_leave_rule
                         ? computeAttendanceLeaveForEmployee($conn, $rowNk, (int)$tahun_filter, (int)$bulan_filter)
