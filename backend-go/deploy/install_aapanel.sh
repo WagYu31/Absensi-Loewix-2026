@@ -33,6 +33,7 @@ SUB_WEB="${WEBROOT}/ssll.id-giti.com"
 if [[ -d "${SUB_WEB}/staff" ]]; then
   echo "==> 1b. Menyinkronkan file Web Admin, Verifikasi Wajah & Cuti/Payroll ke webroot aktif..."
   SYNC_PHP_FILES=(
+    "index.php"
     "attendance_penalty_helper.php"
     "app-android.php"
     "downloads/android/.htaccess"
@@ -51,6 +52,7 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
     "staff/pengumuman.php"
     "staff/absen.php"
     "staff/simulasi_aturan_2027.php"
+    "karyawan/home.php"
     "karyawan/process_attendance.php"
     "karyawan/cuti.php"
     "karyawan/pengajuan-cuti.php"
@@ -66,6 +68,13 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
       fi
     fi
   done
+  if [[ -d "${SUB_WEB}/ios" ]]; then
+    mkdir -p "${WEBROOT}/ios/assets"
+    cp -rf "${SUB_WEB}/ios/." "${WEBROOT}/ios/"
+    if id -u www >/dev/null 2>&1; then
+      chown -R www:www "${WEBROOT}/ios"
+    fi
+  fi
   if [[ -f "${SUB_WEB}/downloads/android/version.json" ]]; then
     cp -f "${SUB_WEB}/downloads/android/version.json" "${WEBROOT}/downloads/android/version.json"
     if id -u www >/dev/null 2>&1; then

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("loewix_ios_color_scheme");
+        if (saved === "light" || saved === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <title>Absensi Loewix</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Absensi Loewix">
+  <link rel="manifest" href="/ios/manifest.webmanifest?v=20261221">
+  <link rel="apple-touch-icon" href="/img/loewix-icon-512.png?v=20261221">
+  <link rel="icon" type="image/png" href="/img/loewix-icon-192.png?v=20261221">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/ios/app.css?v=20261221">
+</head>
+<body>
+  <div id="app" class="app-root">
+    <div class="boot-splash">
+      <div class="boot-badge">
+        <img src="/img/loewix-icon-192.png" alt="Absensi Loewix" width="64" height="64">
+      </div>
+      <p class="boot-title">Absensi Loewix</p>
+      <p class="boot-sub">Menyiapkan pengalaman iPhone...</p>
+    </div>
+  </div>
+
+  <!-- Shared Modal Dialogs (Accessible Top-Layer native <dialog>) -->
+  <dialog id="sheetDialog" class="ios-dialog" closedby="any" aria-labelledby="sheetDialogTitle">
+    <div class="ios-dialog-handle" aria-hidden="true"></div>
+    <header class="ios-dialog-head">
+      <h1 id="sheetDialogTitle" class="ios-dialog-title">Detail</h1>
+      <button type="button" id="sheetDialogClose" class="ios-icon-close" aria-label="Tutup">&times;</button>
+    </header>
+    <div id="sheetDialogBody" class="ios-dialog-body"></div>
+  </dialog>
+
+  <dialog id="confirmDialog" class="ios-alert-dialog" closedby="any" aria-labelledby="confirmDialogTitle">
+    <h1 id="confirmDialogTitle" class="ios-alert-title">Konfirmasi</h1>
+    <p id="confirmDialogMsg" class="ios-alert-msg"></p>
+    <form method="dialog" class="ios-alert-actions">
+      <button type="submit" value="cancel" class="ios-btn ios-btn-ghost" autofocus>Batal</button>
+      <button type="submit" value="ok" id="confirmDialogOk" class="ios-btn ios-btn-danger">Lanjutkan</button>
+    </form>
+  </dialog>
+
+  <dialog id="cameraDialog" class="ios-camera-dialog" closedby="closerequest" aria-labelledby="cameraDialogTitle">
+    <div class="cam-wrap">
+      <header class="cam-topbar">
+        <button type="button" id="camCancelBtn" class="cam-pill-btn">Batal</button>
+        <div class="cam-title-box">
+          <h1 id="cameraDialogTitle" class="cam-title">Verifikasi Wajah</h1>
+          <span id="cameraDialogStep" class="cam-step">Posisikan wajah di dalam bingkai</span>
+        </div>
+        <span class="cam-live-badge" aria-hidden="true">LIVE</span>
+      </header>
+
+      <div class="cam-stage">
+        <video id="camVideo" playsinline muted autoplay class="cam-video"></video>
+        <canvas id="camCanvas" hidden></canvas>
+        <div class="cam-oval-mask" aria-hidden="true">
+          <div id="camOvalRing" class="cam-oval-ring"></div>
+        </div>
+        <div id="camStatusPill" class="cam-status-pill">Menyalakan kamera depan...</div>
+      </div>
+
+      <footer class="cam-footer">
+        <p id="camHintText" class="cam-hint">Pastikan cahaya cukup dan lepas masker atau kacamata hitam.</p>
+        <div class="cam-actions">
+          <button type="button" id="camShutterBtn" class="cam-shutter" aria-label="Ambil Foto">
+            <span class="cam-shutter-inner"></span>
+          </button>
+        </div>
+        <label class="cam-fallback-label">
+          <span>Gunakan Kamera Bawaan iPhone</span>
+          <input type="file" id="camFileFallback" accept="image/*" capture="user" class="sr-only">
+        </label>
+      </footer>
+    </div>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="/ios/app.js?v=20261221"></script>
+</body>
+</html>

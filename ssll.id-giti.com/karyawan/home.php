@@ -1,6 +1,21 @@
 <?php
 session_start();
 
+if (isset($_GET['classic']) && $_GET['classic'] === '1') {
+    setcookie('loewix_prefer_classic', '1', time() + (86400 * 30), '/', '', false, true);
+    $_COOKIE['loewix_prefer_classic'] = '1';
+}
+
+$ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+$isIphoneSafari = (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPod') !== false)
+    && stripos($ua, 'CriOS') === false
+    && stripos($ua, 'FxiOS') === false
+    && stripos($ua, 'EdgiOS') === false;
+if ($isIphoneSafari && (($_COOKIE['loewix_prefer_classic'] ?? '') !== '1')) {
+    header('Location: /ios/');
+    exit();
+}
+
 if (!isset($_SESSION['nip']) || $_SESSION['role'] !== 'karyawan') {
     header('Location: ../index.php');
     exit();

@@ -1,15 +1,40 @@
 <?php
 session_start();
 
+// Khusus iPhone Safari: arahkan ke web app /ios/ tanpa mengubah pengalaman Android & PC
+if (isset($_GET['classic']) && $_GET['classic'] === '1') {
+    setcookie('loewix_prefer_classic', '1', time() + (86400 * 30), '/', '', false, true);
+    $_COOKIE['loewix_prefer_classic'] = '1';
+} elseif (isset($_GET['ios']) && $_GET['ios'] === '1') {
+    setcookie('loewix_prefer_classic', '', time() - 3600, '/');
+    unset($_COOKIE['loewix_prefer_classic']);
+}
+
+$ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+$isIphoneSafari = (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPod') !== false)
+    && stripos($ua, 'CriOS') === false
+    && stripos($ua, 'FxiOS') === false
+    && stripos($ua, 'EdgiOS') === false;
+$preferClassic = ($_COOKIE['loewix_prefer_classic'] ?? '') === '1';
+
 // Jika pengguna sudah login, langsung arahkan ke Dashboard
 if (isset($_SESSION['nip']) && isset($_SESSION['role'])) {
     if ($_SESSION['role'] === 'karyawan') {
+        if ($isIphoneSafari && !$preferClassic) {
+            header("Location: /ios/");
+            exit();
+        }
         header("Location: karyawan/home.php");
         exit();
     } else {
         header("Location: staff/grafik-kinerja.php");
         exit();
     }
+}
+
+if ($isIphoneSafari && !$preferClassic) {
+    header("Location: /ios/");
+    exit();
 }
 
 include 'conn.php';
