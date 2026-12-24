@@ -750,13 +750,17 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
         ?string $imageFilename = null
     ): void {
         try {
-            $activeFrom = trim((string) env('ABSENSI_FIELD_SYNC_START_DATE', '2027-01-01'));
-            if ($activeFrom !== '' && $dateTime->toDateString() < $activeFrom) {
+            $teknisi = Teknisi::find($teknisiId);
+            if (!$teknisi) {
                 return;
             }
 
-            $teknisi = Teknisi::find($teknisiId);
-            if (!$teknisi) {
+            $nikTrim = trim((string) ($teknisi->nik ?? ''));
+            $isTestAccount = in_array($nikTrim, ['999001', '999002'], true)
+                || stripos((string) ($teknisi->nama ?? ''), 'testing') !== false;
+
+            $activeFrom = trim((string) env('ABSENSI_FIELD_SYNC_START_DATE', '2027-01-01'));
+            if (!$isTestAccount && $activeFrom !== '' && $dateTime->toDateString() < $activeFrom) {
                 return;
             }
 

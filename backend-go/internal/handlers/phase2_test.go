@@ -124,4 +124,12 @@ func TestFieldIntegrationAuthorizeAndPhotoGuard(t *testing.T) {
 	if body.Data["synced"] != false || body.Data["reason"] != "not_yet_active" {
 		t.Fatalf("expected synced=false & reason=not_yet_active on 2026-12-31, got %+v", body.Data)
 	}
+
+	// 5. Akun Teknisi Testing (NIK 999002) tetap lolos gate tanggal sebelum 2027-01-01, sedangkan teknisi asli tidak
+	if isFieldSyncTestAccount("503", "Robi Hidayat") {
+		t.Fatal("expected real technician 503 not to be treated as test account")
+	}
+	if !isFieldSyncTestAccount("999002", "Teknisi Testing") {
+		t.Fatal("expected NIK 999002 Teknisi Testing to bypass pre-2027 gate")
+	}
 }

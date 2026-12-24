@@ -56,6 +56,12 @@ func isDirectLoopbackRequest(r *http.Request) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+func isFieldSyncTestAccount(nik, nama string) bool {
+	cleanNIK := strings.TrimSpace(nik)
+	return cleanNIK == "999001" || cleanNIK == "999002" ||
+		strings.Contains(strings.ToLower(nama), "testing")
+}
+
 func (h *FieldIntegrationHandler) authorize(r *http.Request) bool {
 	expected := strings.TrimSpace(h.cfg.FieldSyncSecret)
 	provided := strings.TrimSpace(r.Header.Get("X-Integration-Secret"))
@@ -94,7 +100,7 @@ func (h *FieldIntegrationHandler) SyncFieldAttendance(w http.ResponseWriter, r *
 	}
 	dateYMD := eventTime.Format("2006-01-02")
 
-	if activeFrom := strings.TrimSpace(h.cfg.FieldSyncActiveFrom); activeFrom != "" && dateYMD < activeFrom {
+	if activeFrom := strings.TrimSpace(h.cfg.FieldSyncActiveFrom); !isFieldSyncTestAccount(req.NIK, req.Nama) && activeFrom != "" && dateYMD < activeFrom {
 		WriteOK(w, "Integrasi absensi lapangan terjadwal aktif mulai "+activeFrom+".", map[string]any{
 			"synced":      false,
 			"reason":      "not_yet_active",

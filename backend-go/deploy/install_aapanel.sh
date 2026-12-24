@@ -182,6 +182,36 @@ if [[ -f "${CONN_PHP}" ]] && command -v php >/dev/null 2>&1; then
       }
     }
     echo "    + kalender_kerja 2027: " . $added . " hari libur nasional baru ditambahkan.\n";
+
+    // Pastikan akun Teknisi Testing tersedia di database Absensi (Shift TEST 24 jam, tanpa duplikat)
+    $tNip = "TEST002";
+    $tNik = "999002";
+    $tNama = "Teknisi Testing";
+    $tUser = "teknisitesting";
+    $tHash = password_hash("test123456", PASSWORD_DEFAULT);
+    $resKarT = $conn->query("SELECT nip FROM karyawan WHERE nip = '\''TEST002'\'' OR nik = '\''999002'\'' LIMIT 1");
+    if ($resKarT && $resKarT->num_rows > 0) {
+      $conn->query("UPDATE karyawan SET nip = '\''TEST002'\'', nik = '\''999002'\'', nama = '\''Teknisi Testing'\'', status_karyawan = '\''aktif'\'', pin_absen = '\''TEST002'\'', jabatan = '\''Teknisi Testing'\'', shifting = '\''TEST'\'', deleted_at = NULL WHERE nip = '\''TEST002'\'' OR nik = '\''999002'\'' LIMIT 1");
+    } else {
+      $stK = $conn->prepare("INSERT INTO karyawan (nip, nik, nama, status_karyawan, pin_absen, jabatan, shifting, tanggal_masuk) VALUES (?, ?, ?, '\''aktif'\'', ?, '\''Teknisi Testing'\'', '\''TEST'\'', CURDATE())");
+      if ($stK) {
+        $stK->bind_param("ssss", $tNip, $tNik, $tNama, $tNip);
+        $stK->execute();
+        $stK->close();
+      }
+    }
+    $resU = $conn->query("SELECT nip FROM users WHERE username = '\''teknisitesting'\'' OR nip = '\''TEST002'\'' LIMIT 1");
+    if ($resU && $resU->num_rows === 0) {
+      $stU = $conn->prepare("INSERT INTO users (nip, username, password, role) VALUES (?, ?, ?, '\''karyawan'\'')");
+      if ($stU) {
+        $stU->bind_param("sss", $tNip, $tUser, $tHash);
+        $stU->execute();
+        $stU->close();
+      }
+    }
+    $conn->query("DELETE FROM shift_req WHERE nip = '\''TEST002'\''");
+    $conn->query("INSERT INTO shift_req (nip, tgl_mulai, tgl_selesai, shifting) VALUES ('\''TEST002'\'', '\''2026-01-01'\'', '\''2027-12-31'\'', '\''TEST'\'')");
+    echo "    + Akun Absensi Teknisi Testing siap (NIP: TEST002, NIK: 999002, Shift: TEST 24 Jam)\n";
   ' "${CONN_PHP}" || echo "PERINGATAN: Gagal menyemai data master 2027 (cek secara manual di Kelola Jatah Cuti / Kalender Kerja)."
 fi
 
@@ -280,6 +310,43 @@ if [[ -f "${TEKNISI_CTRL_SRC}" && -f "${TEKNISI_CTRL_DST}" ]]; then
   else
     echo "PERINGATAN: Validasi sintaks PHP gagal, PelaksanaanController.php tidak diubah."
   fi
+fi
+
+if [[ -f "${TEKNISI_ROOT}/vendor/autoload.php" && -f "${TEKNISI_ROOT}/bootstrap/app.php" ]] && command -v php >/dev/null 2>&1; then
+  echo "==> 3c. Memastikan akun Teknisi Testing tersedia di Aplikasi Teknisi..."
+  php -r '
+    $root = $argv[1];
+    require $root . "/vendor/autoload.php";
+    $app = require_once $root . "/bootstrap/app.php";
+    $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+    $kernel->bootstrap();
+
+    $tekData = [
+      "nama" => "Teknisi Testing",
+      "telp" => "081200009902",
+      "ktp"  => "9999000099990002",
+    ];
+    if (Illuminate\Support\Facades\Schema::hasColumn("teknisi", "jabatan")) {
+      $tekData["jabatan"] = "Teknisi Testing";
+    }
+    $tek = App\Models\Teknisi\Teknisi::updateOrCreate(["nik" => "999002"], $tekData);
+
+    $existingUser = App\Models\AppTeknisi\AppTeknisi::where("username", "teknisitesting")->first();
+    if (!$existingUser) {
+      App\Models\AppTeknisi\AppTeknisi::create([
+        "teknisi_id" => $tek->id,
+        "nama"       => "Teknisi Testing",
+        "username"   => "teknisitesting",
+        "password"   => Illuminate\Support\Facades\Hash::make("test123456"),
+      ]);
+    } else {
+      $existingUser->update([
+        "teknisi_id" => $tek->id,
+        "nama"       => "Teknisi Testing",
+      ]);
+    }
+    echo "    + Akun App Teknisi siap: Nama=\"Teknisi Testing\", Username=teknisitesting, NIK=999002 (ID=" . $tek->id . ")\n";
+  ' "${TEKNISI_ROOT}" || echo "PERINGATAN: Gagal membuat akun Teknisi Testing di DB Teknisi."
 fi
 
 echo "==> 4. Memasang & menjalankan systemd service absensi-api..."
