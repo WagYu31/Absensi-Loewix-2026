@@ -30,6 +30,7 @@ type Config struct {
 	FaceMatchThreshold     float64
 	FaceDuplicateThreshold float64
 	FieldSyncSecret        string
+	FieldSyncActiveFrom    string
 	AllowedFieldPhotoDir   string
 }
 
@@ -59,6 +60,7 @@ func Load() (*Config, error) {
 		FaceMatchThreshold:     getEnvFloat("FACE_MATCH_THRESHOLD", 0.34),
 		FaceDuplicateThreshold: getEnvFloat("FACE_DUPLICATE_THRESHOLD", 0.48),
 		FieldSyncSecret:        getEnv("FIELD_SYNC_SECRET", ""),
+		FieldSyncActiveFrom:    getEnv("FIELD_SYNC_ACTIVE_FROM", "2027-01-01"),
 		AllowedFieldPhotoDir:   getEnv("ALLOWED_FIELD_PHOTO_DIR", "/www/wwwroot/teknisi-api-github.id-giti.com/storage/app/public/image"),
 	}
 	if cfg.FieldSyncSecret == "" {

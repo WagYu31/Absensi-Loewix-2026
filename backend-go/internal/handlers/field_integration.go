@@ -86,6 +86,23 @@ func (h *FieldIntegrationHandler) SyncFieldAttendance(w http.ResponseWriter, r *
 		return
 	}
 
+	eventTime := time.Now().In(h.loc)
+	if ts := strings.TrimSpace(req.Timestamp); ts != "" {
+		if parsed, parseErr := time.ParseInLocation("2006-01-02 15:04:05", ts, h.loc); parseErr == nil {
+			eventTime = parsed
+		}
+	}
+	dateYMD := eventTime.Format("2006-01-02")
+
+	if activeFrom := strings.TrimSpace(h.cfg.FieldSyncActiveFrom); activeFrom != "" && dateYMD < activeFrom {
+		WriteOK(w, "Integrasi absensi lapangan terjadwal aktif mulai "+activeFrom+".", map[string]any{
+			"synced":      false,
+			"reason":      "not_yet_active",
+			"active_from": activeFrom,
+		})
+		return
+	}
+
 	emp, err := h.repo.FindEmployeeForFieldSync(r.Context(), req.NIK, req.Nama)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
@@ -98,14 +115,6 @@ func (h *FieldIntegrationHandler) SyncFieldAttendance(w http.ResponseWriter, r *
 		WriteError(w, http.StatusInternalServerError, "Gagal mencari data karyawan.")
 		return
 	}
-
-	eventTime := time.Now().In(h.loc)
-	if ts := strings.TrimSpace(req.Timestamp); ts != "" {
-		if parsed, parseErr := time.ParseInLocation("2006-01-02 15:04:05", ts, h.loc); parseErr == nil {
-			eventTime = parsed
-		}
-	}
-	dateYMD := eventTime.Format("2006-01-02")
 
 	// Salin foto dokumentasi kunjungan bila tersedia di direktori resmi server
 	copiedPhoto := h.copyAllowedFieldPhoto(emp.NIP, eventTime, req.LocalPhotoPath)

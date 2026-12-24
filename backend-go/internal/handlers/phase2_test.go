@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -95,5 +97,31 @@ func TestFieldIntegrationAuthorizeAndPhotoGuard(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(uploadDir, copied)); err != nil {
 		t.Fatalf("expected copied photo to exist in UploadAttendanceDir: %v", err)
+	}
+
+	// 4. Sebelum tanggal aktif (2027-01-01), endpoint otomatis skip (not_yet_active) tanpa menyentuh DB
+	hScheduled := NewFieldIntegrationHandler(nil, &config.Config{
+		FieldSyncSecret:     "super-secret-123",
+		FieldSyncActiveFrom: "2027-01-01",
+	}, loc)
+	reqDec := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/integrations/field-attendance",
+		strings.NewReader(`{"source":"teknisi","tipe_absen":"masuk","nik":"503","timestamp":"2026-12-31 08:25:00"}`),
+	)
+	reqDec.Header.Set("X-Integration-Secret", "super-secret-123")
+	rec := httptest.NewRecorder()
+	hScheduled.SyncFieldAttendance(rec, reqDec)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for pre-activation skip, got %d", rec.Code)
+	}
+	var body struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("unmarshal response: %v", err)
+	}
+	if body.Data["synced"] != false || body.Data["reason"] != "not_yet_active" {
+		t.Fatalf("expected synced=false & reason=not_yet_active on 2026-12-31, got %+v", body.Data)
 	}
 }
