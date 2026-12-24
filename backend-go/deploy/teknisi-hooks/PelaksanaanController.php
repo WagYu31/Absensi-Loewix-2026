@@ -95,7 +95,7 @@ class PelaksanaanController extends Controller
             $kegiatan->update(['status' => 'berjalan']);
         }
 
-        $this->syncAbsensiLoewix(
+        $absensiSync = $this->syncAbsensiLoewix(
             'masuk',
             $request->teknisi_id,
             $kegiatan,
@@ -106,7 +106,8 @@ class PelaksanaanController extends Controller
 
         return response()->json([
             'message' => 'Pelaksanaan kegiatan berhasil ditambahkan',
-            'data' => new PelaksanaanKegiatanResource($Kegiatan)
+            'data' => new PelaksanaanKegiatanResource($Kegiatan),
+            'absensi_sync' => $absensiSync,
         ], 201);
     } catch (\Throwable $e) {
             error_log("CLOCKIN_ERR: " . $e->getMessage());
@@ -202,7 +203,7 @@ public function clockOut(Request $request)
         $kegiatan->update(['status' => 'selesai']);
     }
 
-    $this->syncAbsensiLoewix(
+    $absensiSync = $this->syncAbsensiLoewix(
         'pulang',
         $request->teknisi_id,
         $kegiatan,
@@ -213,7 +214,8 @@ public function clockOut(Request $request)
 
     return response()->json([
         'message' => 'Pelaksanaan kegiatan berhasil diselesaikan',
-        'data' => new PelaksanaanKegiatanResource($checkKegiatan)
+        'data' => new PelaksanaanKegiatanResource($checkKegiatan),
+        'absensi_sync' => $absensiSync,
     ], 201);
 }
 
@@ -372,7 +374,7 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
                     if ($uk->status != 'Lanjut Nanti') {
                         $uk->update(['status' => 'selesai']);
                     }
-                    $this->syncAbsensiLoewix(
+                    $absensiSync = $this->syncAbsensiLoewix(
                         $alreadyClockedOut ? 'attach_photo' : 'pulang',
                         $j['teknisi_id'],
                         $uk,
@@ -381,7 +383,11 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
                         $reportTime,
                         $data['image_1'] ?? null
                     );
-                    return response()->json(['message' => 'Pelaksanaan kegiatan berhasil diselesaikan', 'data' => $ck->fresh()], 201);
+                    return response()->json([
+                        'message' => 'Pelaksanaan kegiatan berhasil diselesaikan',
+                        'data' => $ck->fresh(),
+                        'absensi_sync' => $absensiSync,
+                    ], 201);
                 }
                 return response()->json(['message' => 'Data tidak ditemukan'], 404);
             } catch (\Throwable $e) {
@@ -480,7 +486,7 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
                                 $updateKegiatan->update(['status' => 'selesai']);
                             }
 
-                            $this->syncAbsensiLoewix(
+                            $absensiSync = $this->syncAbsensiLoewix(
                                 $alreadyClockedOut ? 'attach_photo' : 'pulang',
                                 $request->teknisi_id,
                                 $updateKegiatan,
@@ -492,7 +498,8 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
                             
                             return response()->json([
                                 'message' => 'Pelaksanaan kegiatan berhasil diselesaikan',
-                                'data' => new PelaksanaanKegiatanResource($checkKegiatan)
+                                'data' => new PelaksanaanKegiatanResource($checkKegiatan),
+                                'absensi_sync' => $absensiSync,
                             ], 201);
                         } else {
                             return response()->json([
@@ -701,7 +708,7 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
                                 }
                             }
 
-                            $this->syncAbsensiLoewix(
+                            $absensiSync = $this->syncAbsensiLoewix(
                                 'pulang',
                                 $request->teknisi_id,
                                 $updateKegiatan,
@@ -713,7 +720,8 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
 
                             return response()->json([
                                 'message' => 'Pelaksanaan kegiatan berhasil diselesaikan',
-                                'data' => new PelaksanaanKegiatanResource($checkKegiatan)
+                                'data' => new PelaksanaanKegiatanResource($checkKegiatan),
+                                'absensi_sync' => $absensiSync,
                             ], 201);
                         } else {
                             return response()->json([
@@ -748,11 +756,11 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
         $lon,
         Carbon $dateTime,
         ?string $imageFilename = null
-    ): void {
+    ): ?array {
         try {
             $teknisi = Teknisi::find($teknisiId);
             if (!$teknisi) {
-                return;
+                return null;
             }
 
             $nikTrim = trim((string) ($teknisi->nik ?? ''));
@@ -761,7 +769,7 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
 
             $activeFrom = trim((string) env('ABSENSI_FIELD_SYNC_START_DATE', '2027-01-01'));
             if (!$isTestAccount && $activeFrom !== '' && $dateTime->toDateString() < $activeFrom) {
-                return;
+                return null;
             }
 
             $customerNama = '';
@@ -831,7 +839,7 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
             $url = env('ABSENSI_FIELD_SYNC_URL', 'http://127.0.0.1:8080/api/v1/integrations/field-attendance');
             $ch = curl_init($url);
             if ($ch === false) {
-                return;
+                return null;
             }
 
             $headers = ['Content-Type: application/json', 'Accept: application/json'];
@@ -848,10 +856,19 @@ private function isWithinRadius($userLat, $userLon, $taskLat, $taskLon, $radius)
                 CURLOPT_TIMEOUT_MS => 2000,
             ]);
 
-            curl_exec($ch);
+            $rawResp = curl_exec($ch);
             curl_close($ch);
+
+            if (is_string($rawResp) && $rawResp !== '') {
+                $decoded = json_decode($rawResp, true);
+                if (is_array($decoded) && isset($decoded['data']) && is_array($decoded['data'])) {
+                    return $decoded['data'];
+                }
+            }
+            return null;
         } catch (\Throwable $e) {
             \Log::warning('Absensi Loewix sync skipped: ' . $e->getMessage());
+            return null;
         }
     }
 

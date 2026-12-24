@@ -172,7 +172,7 @@ if (!function_exists('isAttendancePenaltyBypassEmployee')) {
         $nip = strtoupper(trim((string)($emp['nip'] ?? '')));
         $nik = trim((string)($emp['nik'] ?? ''));
         $shift = strtoupper(trim((string)($emp['shifting'] ?? '')));
-        return ($nip === 'TEST001' || $shift === 'TEST' || $nip === '001' || $nip === '70326' || $nik === '114');
+        return ($nip === 'TEST001' || $nip === 'TEST002' || $shift === 'TEST' || $nip === '001' || $nip === '70326' || $nik === '114' || $nik === '999002');
     }
 }
 

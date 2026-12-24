@@ -185,10 +185,18 @@ func (h *FieldIntegrationHandler) SyncFieldAttendance(w http.ResponseWriter, r *
 			return
 		}
 		if shiftInfo.IsPastCheckInLock {
-			WriteOK(w, "Kunjungan di luar jam buka absen masuk pagi (wajib sudah absen pagi di kantor).", map[string]any{
-				"synced":         false,
-				"reason":         "past_morning_checkin_limit",
-				"check_in_limit": shiftInfo.CheckInLimit,
+			warnMsg := fmt.Sprintf(
+				"Kunjungan dimulai lewat batas absen pagi (%s WIB). Absen Masuk lapangan terkunci — teknisi wajib sudah Absen Masuk di kantor.",
+				shiftInfo.CheckInLimit,
+			)
+			WriteOK(w, warnMsg, map[string]any{
+				"synced":              false,
+				"reason":              "past_morning_checkin_limit",
+				"must_checkin_office": true,
+				"warning_title":       "Batas Absen Pagi Terlewat!",
+				"warning_message":     warnMsg,
+				"check_in_limit":      shiftInfo.CheckInLimit,
+				"distance_km":         distKm,
 			})
 			return
 		}
@@ -239,12 +247,29 @@ func (h *FieldIntegrationHandler) SyncFieldAttendance(w http.ResponseWriter, r *
 
 	if !shiftInfo.IsBypass && currMin < minOutMin {
 		minStr := fmt.Sprintf("%02d:%02d", minOutMin/60, minOutMin%60)
-		WriteOK(w, "Belum memasuki batas jam pulang lapangan (wajib kembali & absen pulang di kantor).", map[string]any{
-			"synced":            false,
-			"reason":            "before_min_field_checkout",
-			"distance_km":       distKm,
-			"tier":              tierLabel,
-			"min_checkout_time": minStr,
+		var warnTitle, warnMsg string
+		if distKm < 15.0 {
+			warnTitle = "Wajib Absen Pulang di Kantor!"
+			warnMsg = fmt.Sprintf(
+				"Tugas pelanggan selesai, namun lokasi masih Dekat Kantor (%.1f km < 15 km) & belum pukul %s WIB. Absen Pulang belum tercatat — silakan kembali ke kantor untuk Absen Pulang.",
+				distKm, minStr,
+			)
+		} else {
+			warnTitle = "Belum Masuk Jam Pulang Lapangan!"
+			warnMsg = fmt.Sprintf(
+				"Tugas pelanggan selesai pukul %s WIB (sebelum batas pulang lapangan %s WIB untuk jarak %.1f km). Absen Pulang belum tercatat — silakan kembali ke kantor untuk Absen Pulang.",
+				eventTime.Format("15:04"), minStr, distKm,
+			)
+		}
+		WriteOK(w, warnMsg, map[string]any{
+			"synced":             false,
+			"reason":             "before_min_field_checkout",
+			"must_return_office": true,
+			"warning_title":      warnTitle,
+			"warning_message":    warnMsg,
+			"distance_km":        distKm,
+			"tier":               tierLabel,
+			"min_checkout_time":  minStr,
 		})
 		return
 	}

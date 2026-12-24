@@ -183,7 +183,7 @@ if [[ -f "${CONN_PHP}" ]] && command -v php >/dev/null 2>&1; then
     }
     echo "    + kalender_kerja 2027: " . $added . " hari libur nasional baru ditambahkan.\n";
 
-    // Pastikan akun Teknisi Testing tersedia di database Absensi (Shift TEST 24 jam, tanpa duplikat)
+    // Pastikan akun Teknisi Testing tersedia di database Absensi (Shift M seperti teknisi asli agar kuncian Opsi A teruji nyata, namun tetap dikecualikan dari denda)
     $tNip = "TEST002";
     $tNik = "999002";
     $tNama = "Teknisi Testing";
@@ -191,9 +191,9 @@ if [[ -f "${CONN_PHP}" ]] && command -v php >/dev/null 2>&1; then
     $tHash = password_hash("test123456", PASSWORD_DEFAULT);
     $resKarT = $conn->query("SELECT nip FROM karyawan WHERE nip = '\''TEST002'\'' OR nik = '\''999002'\'' LIMIT 1");
     if ($resKarT && $resKarT->num_rows > 0) {
-      $conn->query("UPDATE karyawan SET nip = '\''TEST002'\'', nik = '\''999002'\'', nama = '\''Teknisi Testing'\'', status_karyawan = '\''aktif'\'', pin_absen = '\''TEST002'\'', jabatan = '\''Teknisi Testing'\'', shifting = '\''TEST'\'', deleted_at = NULL WHERE nip = '\''TEST002'\'' OR nik = '\''999002'\'' LIMIT 1");
+      $conn->query("UPDATE karyawan SET nip = '\''TEST002'\'', nik = '\''999002'\'', nama = '\''Teknisi Testing'\'', status_karyawan = '\''aktif'\'', pin_absen = '\''TEST002'\'', jabatan = '\''Teknisi Testing'\'', shifting = '\''M'\'', deleted_at = NULL WHERE nip = '\''TEST002'\'' OR nik = '\''999002'\'' LIMIT 1");
     } else {
-      $stK = $conn->prepare("INSERT INTO karyawan (nip, nik, nama, status_karyawan, pin_absen, jabatan, shifting, tanggal_masuk) VALUES (?, ?, ?, '\''aktif'\'', ?, '\''Teknisi Testing'\'', '\''TEST'\'', CURDATE())");
+      $stK = $conn->prepare("INSERT INTO karyawan (nip, nik, nama, status_karyawan, pin_absen, jabatan, shifting, tanggal_masuk) VALUES (?, ?, ?, '\''aktif'\'', ?, '\''Teknisi Testing'\'', '\''M'\'', CURDATE())");
       if ($stK) {
         $stK->bind_param("ssss", $tNip, $tNik, $tNama, $tNip);
         $stK->execute();
@@ -210,8 +210,10 @@ if [[ -f "${CONN_PHP}" ]] && command -v php >/dev/null 2>&1; then
       }
     }
     $conn->query("DELETE FROM shift_req WHERE nip = '\''TEST002'\''");
-    $conn->query("INSERT INTO shift_req (nip, tgl_mulai, tgl_selesai, shifting) VALUES ('\''TEST002'\'', '\''2026-01-01'\'', '\''2027-12-31'\'', '\''TEST'\'')");
-    echo "    + Akun Absensi Teknisi Testing siap (NIP: TEST002, NIK: 999002, Shift: TEST 24 Jam)\n";
+    // Bersihkan record tes pulang Shift TEST sebelumnya pada 2026-12-25 agar tes ulang Shift M terlihat bersih
+    $conn->query("DELETE FROM absen_manual WHERE (nip = '\''TEST002'\'' OR pin = '\''TEST002'\'') AND LOWER(tipe_absen) = '\''pulang'\'' AND DATE(tgl_absen) = '\''2026-12-25'\''");
+    $conn->query("DELETE FROM absen WHERE (pin = '\''TEST002'\'' OR nip = '\''999002'\'') AND tanggal = '\''2026-12-25'\'' AND jam = '\''00:07:19'\''");
+    echo "    + Akun Absensi Teknisi Testing siap (NIP: TEST002, NIK: 999002, Shift: M 08:30-17:30)\n";
   ' "${CONN_PHP}" || echo "PERINGATAN: Gagal menyemai data master 2027 (cek secara manual di Kelola Jatah Cuti / Kalender Kerja)."
 fi
 
@@ -347,6 +349,76 @@ if [[ -f "${TEKNISI_ROOT}/vendor/autoload.php" && -f "${TEKNISI_ROOT}/bootstrap/
     }
     echo "    + Akun App Teknisi siap: Nama=\"Teknisi Testing\", Username=teknisitesting, NIK=999002 (ID=" . $tek->id . ")\n";
   ' "${TEKNISI_ROOT}" || echo "PERINGATAN: Gagal membuat akun Teknisi Testing di DB Teknisi."
+fi
+
+JADWAL_STAFF="/www/wwwroot/jadwal.id-giti.com/staff"
+if [[ -d "${JADWAL_STAFF}" ]] && command -v curl >/dev/null 2>&1; then
+  echo "==> 3d. Menyiapkan update OTA APK Teknisi v4.0.39 di ${JADWAL_STAFF}..."
+  mkdir -p "${JADWAL_STAFF}/download" "${JADWAL_STAFF}/apk"
+  TEK_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/teknisi-v4.0.39/teknisi-v4.0.39.apk"
+  TEK_APK_SHA="9e92464b95019ce782314a4394218c8ecfcebc46fed7e3d71dc5f2bb1f7b6cd0"
+  TEK_APK_DST="${JADWAL_STAFF}/download/teknisi-v4.0.39.apk"
+  NEED_TEK_DL=1
+  if [[ -f "${TEK_APK_DST}" ]]; then
+    CUR_TEK_SHA=$(sha256sum "${TEK_APK_DST}" | awk '{print tolower($1)}')
+    if [[ "${CUR_TEK_SHA}" == "${TEK_APK_SHA}" ]]; then
+      NEED_TEK_DL=0
+    fi
+  fi
+  TEK_APK_READY=0
+  if [[ "${NEED_TEK_DL}" -eq 0 ]]; then
+    TEK_APK_READY=1
+    echo "    + APK teknisi-v4.0.39.apk sudah up-to-date."
+  else
+    echo "    + Mengunduh teknisi-v4.0.39.apk dari GitHub Releases..."
+    if curl -fL --retry 3 --connect-timeout 15 -o "${TEK_APK_DST}.tmp" "${TEK_APK_URL}"; then
+      DL_TEK_SHA=$(sha256sum "${TEK_APK_DST}.tmp" | awk '{print tolower($1)}')
+      if [[ "${DL_TEK_SHA}" == "${TEK_APK_SHA}" ]]; then
+        mv -f "${TEK_APK_DST}.tmp" "${TEK_APK_DST}"
+        TEK_APK_READY=1
+      else
+        echo "PERINGATAN: SHA-256 teknisi-v4.0.39.apk tidak cocok, unduhan dibatalkan."
+        rm -f "${TEK_APK_DST}.tmp"
+      fi
+    else
+      rm -f "${TEK_APK_DST}.tmp"
+      echo "PERINGATAN: Gagal mengunduh teknisi-v4.0.39.apk dari GitHub Releases."
+    fi
+  fi
+
+  if [[ "${TEK_APK_READY}" -eq 1 ]]; then
+    cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk"
+    cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/apk/teknisi-v4.0.39.apk"
+    cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/apk/teknisi.apk"
+    chmod 644 "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.39.apk" "${JADWAL_STAFF}/apk/teknisi.apk"
+    cat > "${JADWAL_STAFF}/api_app_version.php.tmp" <<'EOFPHP'
+<?php
+header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Cache-Control: post-check=0, pre-check=0', false);
+header('Pragma: no-cache');
+header('Expires: Mon, 26 Jul 1997 05:00:00 GMT');
+
+$response = [
+    'min_version'     => '4.0.39',
+    'latest_version'  => '4.0.39',
+    'update_url'      => 'https://jadwal.id-giti.com/staff/download/teknisi-v4.0.39.apk?v=' . time(),
+    'update_message'  => 'Versi terbaru (v4.0.39) tersedia! Sinkronisasi absensi kunjungan lapangan otomatis & indikator peringatan jam pulang kantor.',
+    'force_message'   => 'Silakan perbarui ke versi v4.0.39 untuk sinkronisasi absensi kunjungan lapangan & indikator peringatan jam pulang kantor.',
+];
+
+echo json_encode($response);
+?>
+EOFPHP
+    chmod 644 "${JADWAL_STAFF}/api_app_version.php.tmp"
+    mv -f "${JADWAL_STAFF}/api_app_version.php.tmp" "${JADWAL_STAFF}/api_app_version.php"
+    if id -u www >/dev/null 2>&1; then
+      chown www:www "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.39.apk" "${JADWAL_STAFF}/apk/teknisi.apk" "${JADWAL_STAFF}/api_app_version.php"
+    fi
+    echo "    OK: OTA Aplikasi Teknisi v4.0.39 aktif di jadwal.id-giti.com!"
+  fi
 fi
 
 echo "==> 4. Memasang & menjalankan systemd service absensi-api..."

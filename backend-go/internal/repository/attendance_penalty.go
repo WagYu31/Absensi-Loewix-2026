@@ -51,7 +51,7 @@ func isBypassAttendanceEmployee(emp *Employee) bool {
 	nip := strings.ToUpper(strings.TrimSpace(emp.NIP))
 	nik := strings.TrimSpace(emp.NIK)
 	shift := strings.ToUpper(strings.TrimSpace(emp.Shifting))
-	return nip == "TEST001" || shift == "TEST" || nip == "001" || nip == "70326" || nik == "114"
+	return nip == "TEST001" || nip == "TEST002" || shift == "TEST" || nip == "001" || nip == "70326" || nik == "114" || nik == "999002"
 }
 
 func expectedCheckInForAttendanceRule(shiftCode string, dt time.Time) time.Time {
