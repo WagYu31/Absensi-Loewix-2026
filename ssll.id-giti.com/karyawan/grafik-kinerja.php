@@ -55,7 +55,7 @@ if ($res_kar) {
 }
 
 $holidays = [];
-$res_libur = $conn->query("SELECT tanggal_merah FROM kalender_kerja WHERE libur='yes' AND YEAR(tanggal_merah) = '$tahun_filter'");
+$res_libur = $conn->query("SELECT tanggal_merah FROM kalender_kerja WHERE libur='yes' AND YEAR(tanggal_merah) = '$tahun_filter' AND deleted_at IS NULL");
 while ($l = $res_libur->fetch_assoc()) $holidays[$l['tanggal_merah']] = true;
 
 $start_dt = new DateTime($start_date);

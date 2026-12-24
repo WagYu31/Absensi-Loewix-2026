@@ -43,7 +43,7 @@ if ($res_kar) {
 }
 
 $holidays = [];
-$sql_holidays = "SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND MONTH(tanggal_merah) = ? AND YEAR(tanggal_merah) = ?";
+$sql_holidays = "SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND MONTH(tanggal_merah) = ? AND YEAR(tanggal_merah) = ? AND deleted_at IS NULL";
 $stmt_h = $conn->prepare($sql_holidays);
 $stmt_h->bind_param("ss", $bulan, $tahun);
 $stmt_h->execute();
@@ -60,19 +60,6 @@ function isWorkingDay($date, $holidays) {
     return true;
 }
 
-$workingDays = [];
-$daysInMonth = date('t', strtotime("$tahun-$bulan-01"));
-for ($i = 1; $i <= $daysInMonth; $i++) {
-    $dateStr = sprintf("%04d-%02d-%02d", $tahun, $bulan, $i);
-    if (isWorkingDay($dateStr, $holidays)) {
-        $workingDays[] = [
-            'day' => $i,
-            'date' => $dateStr,
-            'dayName' => date('l', strtotime($dateStr))
-        ];
-    }
-}
-
 $datesWithData = [];
 $res_data_dates = $conn->query("SELECT DATE(tgl_absen) as tgl, COUNT(*) as total FROM absen_manual WHERE MONTH(tgl_absen) = '$bulan' AND YEAR(tgl_absen) = '$tahun' GROUP BY DATE(tgl_absen)");
 if ($res_data_dates) {
@@ -81,12 +68,25 @@ if ($res_data_dates) {
     }
 }
 
+$workingDays = [];
+$daysInMonth = date('t', strtotime("$tahun-$bulan-01"));
+for ($i = 1; $i <= $daysInMonth; $i++) {
+    $dateStr = sprintf("%04d-%02d-%02d", $tahun, $bulan, $i);
+    if (isWorkingDay($dateStr, $holidays) || isset($datesWithData[$dateStr])) {
+        $workingDays[] = [
+            'day' => $i,
+            'date' => $dateStr,
+            'dayName' => date('l', strtotime($dateStr))
+        ];
+    }
+}
+
 $today = date('Y-m-d');
 $currentMonthYear = date('m-Y', strtotime($today)) === "$bulan-$tahun";
 
 if (isset($_GET['tgl']) && !empty($_GET['tgl'])) {
     $selectedDate = $_GET['tgl'];
-} else if ($currentMonthYear && isWorkingDay($today, $holidays)) {
+} else if ($currentMonthYear && (isWorkingDay($today, $holidays) || isset($datesWithData[$today]))) {
     $selectedDate = $today;
 } else {
     $firstDataDate = "";

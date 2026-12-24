@@ -40,7 +40,7 @@ $public_holidays_last_month_dates = [];
 
 // Query tanggal merah dari kalender_kerja untuk bulan lalu
 // Menggunakan nama kolom `tanggal_merah` yang berisi tanggalnya
-$stmt_holidays = $conn->prepare("SELECT tanggal_merah FROM kalender_kerja WHERE YEAR(tanggal_merah) = ? AND MONTH(tanggal_merah) = ? AND libur = 'Yes'");
+$stmt_holidays = $conn->prepare("SELECT tanggal_merah FROM kalender_kerja WHERE YEAR(tanggal_merah) = ? AND MONTH(tanggal_merah) = ? AND libur = 'Yes' AND deleted_at IS NULL");
 if ($stmt_holidays) {
     $stmt_holidays->bind_param("ss", $last_month_year_absensi, $last_month_num_absensi);
     $stmt_holidays->execute();

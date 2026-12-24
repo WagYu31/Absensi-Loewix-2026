@@ -313,15 +313,6 @@ private struct CreateLeaveSheet: View {
                     }
                 }
 
-                Section {
-                    InlineNotice(
-                        text: "Mulai 2027 batas gabungan per bulan (cuti + telat 480m + lupa masuk): Bln 1 maks 3 hr, Bln 2 maks 4 hr, Bln 3 maks 5 hr, Bln 4–12 maks 6 hr/bln. Kelebihan dikenakan pro-rate Gaji Pokok / 25.",
-                        tone: .info
-                    )
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-
                 Section("Detail Pengajuan") {
                     Picker("Jenis", selection: $jenis) {
                         ForEach(jenisOptions, id: \.code) { opt in

@@ -22,7 +22,7 @@ $pesan_error = '';
 $current_year = isset($_GET['tahun']) && preg_match('/^\d{4}$/', $_GET['tahun']) ? $_GET['tahun'] : date('Y');
 
 $holidays = [];
-$sql_holidays = "SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = $current_year";
+$sql_holidays = "SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = $current_year AND deleted_at IS NULL";
 $result_holidays = $conn->query($sql_holidays);
 if ($result_holidays) {
     while ($row = $result_holidays->fetch_assoc()) {

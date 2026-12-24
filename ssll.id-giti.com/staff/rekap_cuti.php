@@ -31,7 +31,7 @@ $month_num = date('m', strtotime($selected_month . '-01'));
 $start_of_year = $current_year . '-01-01';
 
 $holidays = [];
-$sql_holidays = "SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = $current_year";
+$sql_holidays = "SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = $current_year AND deleted_at IS NULL";
 $result_holidays = $conn->query($sql_holidays);
 if ($result_holidays) {
     while ($row = $result_holidays->fetch_assoc()) {

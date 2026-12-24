@@ -62,7 +62,7 @@ if ($res_kar) {
 
 // === 2. AMBIL DATA LIBUR ===
 $holidays = [];
-$res_libur = $conn->query("SELECT tanggal_merah FROM kalender_kerja WHERE libur='yes' AND YEAR(tanggal_merah) = '$tahun_filter'");
+$res_libur = $conn->query("SELECT tanggal_merah FROM kalender_kerja WHERE libur='yes' AND YEAR(tanggal_merah) = '$tahun_filter' AND deleted_at IS NULL");
 if ($res_libur) {
     while ($l = $res_libur->fetch_assoc()) $holidays[$l['tanggal_merah']] = true;
 }

@@ -734,10 +734,6 @@ fun LeaveScreen(authStore: AuthStore, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Ajukan Cuti / Izin", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                InlineNotice(
-                    "Mulai 2027 batas gabungan per bulan (cuti + telat 480m + lupa masuk): Bln 1 maks 3 hr, Bln 2 maks 4 hr, Bln 3 maks 5 hr, Bln 4–12 maks 6 hr/bln. Kelebihan dikenakan pro-rate Gaji Pokok / 25.",
-                    NoticeTone.INFO
-                )
                 if (errText != null) InlineNotice(errText!!, NoticeTone.ERROR)
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -107,7 +107,7 @@ if ($result_quota->num_rows > 0) {
 }
 $stmt_quota->close();
 
-$stmt_holidays = $conn->prepare("SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = ?");
+$stmt_holidays = $conn->prepare("SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = ? AND deleted_at IS NULL");
 $stmt_holidays->bind_param("s", $tahun_denda);
 $stmt_holidays->execute();
 $result_holidays = $stmt_holidays->get_result();
