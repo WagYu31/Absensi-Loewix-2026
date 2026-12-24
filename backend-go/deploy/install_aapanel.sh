@@ -247,13 +247,38 @@ if id -u www >/dev/null 2>&1; then
   chown www:www "${FIELD_SECRET_FILE}"
 fi
 
-# Salin secret ke storage/app/ milik API Teknisi agar terbaca aman di dalam open_basedir PHP-FPM
-TEKNISI_STORAGE_APP="/www/wwwroot/teknisi-api-github.id-giti.com/storage/app"
+# Salin secret & hook PelaksanaanController ke API Teknisi secara otomatis (tanpa terkendala SSH key repo teknisi)
+TEKNISI_ROOT="/www/wwwroot/teknisi-api-github.id-giti.com"
+TEKNISI_STORAGE_APP="${TEKNISI_ROOT}/storage/app"
 if [[ -d "${TEKNISI_STORAGE_APP}" ]]; then
   cp -f "${FIELD_SECRET_FILE}" "${TEKNISI_STORAGE_APP}/.absensi_field_sync_secret"
   chmod 640 "${TEKNISI_STORAGE_APP}/.absensi_field_sync_secret"
   if id -u www >/dev/null 2>&1; then
     chown www:www "${TEKNISI_STORAGE_APP}/.absensi_field_sync_secret"
+  fi
+fi
+
+TEKNISI_CTRL_SRC="${REPO_DEPLOY_DIR}/teknisi-hooks/PelaksanaanController.php"
+TEKNISI_CTRL_DST="${TEKNISI_ROOT}/app/Http/Controllers/AppTeknisi/Pelaksanaan/PelaksanaanController.php"
+if [[ -f "${TEKNISI_CTRL_SRC}" && -f "${TEKNISI_CTRL_DST}" ]]; then
+  echo "==> 3b. Memasang hook Auto-Absensi Teknisi (aktif otomatis 2027-01-01)..."
+  if [[ -d "${TEKNISI_STORAGE_APP}" && ! -f "${TEKNISI_STORAGE_APP}/PelaksanaanController.php.pre2027.bak" ]]; then
+    cp -f "${TEKNISI_CTRL_DST}" "${TEKNISI_STORAGE_APP}/PelaksanaanController.php.pre2027.bak"
+  fi
+  HOOK_OK=1
+  if command -v php >/dev/null 2>&1; then
+    php -l "${TEKNISI_CTRL_SRC}" >/dev/null || HOOK_OK=0
+  fi
+  if [[ "${HOOK_OK}" -eq 1 ]]; then
+    cp -f "${TEKNISI_CTRL_SRC}" "${TEKNISI_CTRL_DST}.tmp"
+    chmod 644 "${TEKNISI_CTRL_DST}.tmp"
+    if id -u www >/dev/null 2>&1; then
+      chown www:www "${TEKNISI_CTRL_DST}.tmp"
+    fi
+    mv -f "${TEKNISI_CTRL_DST}.tmp" "${TEKNISI_CTRL_DST}"
+    echo "    OK: PelaksanaanController.php terpasang di ${TEKNISI_ROOT}"
+  else
+    echo "PERINGATAN: Validasi sintaks PHP gagal, PelaksanaanController.php tidak diubah."
   fi
 fi
 
