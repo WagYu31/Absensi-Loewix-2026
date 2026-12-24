@@ -666,8 +666,15 @@ $asset_version = time();
 
                                                     <div class="d-flex gap-3 align-items-center mt-2">
                                                          <?php
-                                                         $rawImg = $item['image'] ?? '';
-                                                         if (strpos($rawImg, 'data:image') === 0) {
+                                                         $rawImg = trim((string)($item['image'] ?? ''));
+                                                         $isFieldAppSync = (stripos((string)($item['device_name'] ?? ''), 'App Teknisi') !== false || stripos((string)($item['device_name'] ?? ''), 'App Sales') !== false);
+                                                         $svgBadgeLabel = $isFieldAppSync ? 'App Teknisi' : 'Foto Absen';
+                                                         $svgBgHex = $isFieldAppSync ? '%23eff6ff' : '%23f1f5f9';
+                                                         $svgFgHex = $isFieldAppSync ? '%232563eb' : '%2394a3b8';
+                                                         $svg_abs_fallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='150' viewBox='0 0 150 150'><rect width='150' height='150' rx='10' fill='{$svgBgHex}'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='{$svgFgHex}' font-family='sans-serif' font-size='12' font-weight='bold'>{$svgBadgeLabel}</text></svg>";
+                                                         if ($rawImg === '') {
+                                                             $finalImgSrc = $svg_abs_fallback;
+                                                         } elseif (strpos($rawImg, 'data:image') === 0) {
                                                              $finalImgSrc = $rawImg;
                                                          } else {
                                                              $cleanImg = ltrim($rawImg, '/');
@@ -682,8 +689,7 @@ $asset_version = time();
                                                              }
                                                          }
                                                          ?>
-                                                         <?php $svg_abs_fallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='150' viewBox='0 0 150 150'><rect width='150' height='150' rx='10' fill='%23f1f5f9'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%2394a3b8' font-family='sans-serif' font-size='12' font-weight='bold'>Foto Absen</text></svg>"; ?>
-                                                         <img src="<?php echo htmlspecialchars($finalImgSrc); ?>" class="abs-photo" onclick="previewImage(this.src)" onerror="if(this.src.indexOf('/uploads/attendance/')!=-1){this.src=this.src.replace('/uploads/attendance/','/uploads/');}else if(this.src.indexOf('/uploads/')!=-1){this.src=this.src.replace('/uploads/','/uploads/attendance/');}else{this.onerror=null;this.src='<?php echo $svg_abs_fallback; ?>';}">
+                                                         <img src="<?php echo htmlspecialchars($finalImgSrc); ?>" class="abs-photo" onclick="previewImage(this.src)" onerror="this.onerror=null;this.src='<?php echo $svg_abs_fallback; ?>';">
                                                         <div class="flex-grow-1 min-w-0" style="font-size: 0.85rem;">
                                                             <div class="fw-bold text-primary mb-1 d-flex align-items-center justify-content-between">
                                                                 <span><i class="fa-solid fa-clock me-1"></i><?php echo date('H:i:s', strtotime($item['tgl_absen'])); ?></span>

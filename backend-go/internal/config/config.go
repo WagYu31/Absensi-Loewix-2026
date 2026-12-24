@@ -29,6 +29,8 @@ type Config struct {
 	FaceServiceURL         string
 	FaceMatchThreshold     float64
 	FaceDuplicateThreshold float64
+	FieldSyncSecret        string
+	AllowedFieldPhotoDir   string
 }
 
 func Load() (*Config, error) {
@@ -56,6 +58,14 @@ func Load() (*Config, error) {
 		FaceServiceURL:         strings.TrimRight(getEnv("FACE_SERVICE_URL", "http://127.0.0.1:8091"), "/"),
 		FaceMatchThreshold:     getEnvFloat("FACE_MATCH_THRESHOLD", 0.34),
 		FaceDuplicateThreshold: getEnvFloat("FACE_DUPLICATE_THRESHOLD", 0.48),
+		FieldSyncSecret:        getEnv("FIELD_SYNC_SECRET", ""),
+		AllowedFieldPhotoDir:   getEnv("ALLOWED_FIELD_PHOTO_DIR", "/www/wwwroot/teknisi-api-github.id-giti.com/storage/app/public/image"),
+	}
+	if cfg.FieldSyncSecret == "" {
+		secretFile := getEnv("FIELD_SYNC_SECRET_FILE", "/www/wwwroot/ssll.id-giti.com/api-go/.field_sync_secret")
+		if b, err := os.ReadFile(secretFile); err == nil {
+			cfg.FieldSyncSecret = strings.TrimSpace(string(b))
+		}
 	}
 	if cfg.UploadFaceDir == "" {
 		cfg.UploadFaceDir = strings.TrimRight(cfg.UploadRootDir, "/") + "/face_profiles"

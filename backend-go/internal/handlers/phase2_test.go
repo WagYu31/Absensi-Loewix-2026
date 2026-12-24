@@ -1,6 +1,15 @@
 package handlers
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"absensi-api/internal/config"
+)
 
 func TestNormalizeLeaveJenis(t *testing.T) {
 	cases := []struct {
@@ -22,5 +31,69 @@ func TestNormalizeLeaveJenis(t *testing.T) {
 		if ok != tc.ok || got != tc.want {
 			t.Fatalf("normalizeLeaveJenis(%q) = (%q, %v), want (%q, %v)", tc.in, got, ok, tc.want, tc.ok)
 		}
+	}
+}
+
+func TestFieldIntegrationAuthorizeAndPhotoGuard(t *testing.T) {
+	loc := time.FixedZone("WIB", 7*3600)
+	allowedDir := t.TempDir()
+	uploadDir := t.TempDir()
+
+	// 1. Saat FieldSyncSecret aktif, header X-Integration-Secret wajib cocok secara constant-time
+	h := NewFieldIntegrationHandler(nil, &config.Config{
+		FieldSyncSecret:      "super-secret-123",
+		AllowedFieldPhotoDir: allowedDir,
+		UploadAttendanceDir:  uploadDir,
+	}, loc)
+
+	reqMissing := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/field-attendance", nil)
+	reqMissing.RemoteAddr = "127.0.0.1:54321"
+	if h.authorize(reqMissing) {
+		t.Fatal("expected missing secret header to be rejected when FieldSyncSecret is configured")
+	}
+
+	reqWrong := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/field-attendance", nil)
+	reqWrong.RemoteAddr = "127.0.0.1:54321"
+	reqWrong.Header.Set("X-Integration-Secret", "wrong-secret")
+	if h.authorize(reqWrong) {
+		t.Fatal("expected wrong secret header to be rejected")
+	}
+
+	reqValid := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/field-attendance", nil)
+	reqValid.RemoteAddr = "127.0.0.1:54321"
+	reqValid.Header.Set("X-Integration-Secret", "super-secret-123")
+	if !h.authorize(reqValid) {
+		t.Fatal("expected valid secret header to be authorized")
+	}
+
+	// 2. Fallback tanpa secret hanya mengizinkan direct loopback (tanpa X-Real-IP / X-Forwarded-For dari Nginx)
+	hFallback := NewFieldIntegrationHandler(nil, &config.Config{}, loc)
+	reqProxied := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/field-attendance", nil)
+	reqProxied.RemoteAddr = "127.0.0.1:54321"
+	reqProxied.Header.Set("X-Real-IP", "203.0.113.9")
+	if hFallback.authorize(reqProxied) {
+		t.Fatal("expected Nginx-proxied request with X-Real-IP to be rejected")
+	}
+	reqDirect := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/field-attendance", nil)
+	reqDirect.RemoteAddr = "127.0.0.1:54321"
+	if !hFallback.authorize(reqDirect) {
+		t.Fatal("expected direct loopback request without proxy headers to pass fallback")
+	}
+
+	// 3. Guard copyAllowedFieldPhoto menolak path di luar AllowedFieldPhotoDir dan menyalin foto yang sah
+	outsideFile := filepath.Join(t.TempDir(), "evil.jpg")
+	_ = os.WriteFile(outsideFile, []byte("fakejpg"), 0o644)
+	if got := h.copyAllowedFieldPhoto("16503", time.Date(2026, 12, 26, 16, 35, 0, 0, loc), outsideFile); got != "" {
+		t.Fatalf("expected path outside AllowedFieldPhotoDir to be rejected, got %q", got)
+	}
+
+	insideFile := filepath.Join(allowedDir, "visit1.jpg")
+	_ = os.WriteFile(insideFile, []byte("valid-photo-bytes"), 0o644)
+	copied := h.copyAllowedFieldPhoto("16503", time.Date(2026, 12, 26, 16, 35, 0, 0, loc), insideFile)
+	if copied == "" {
+		t.Fatal("expected valid photo inside AllowedFieldPhotoDir to be copied")
+	}
+	if _, err := os.Stat(filepath.Join(uploadDir, copied)); err != nil {
+		t.Fatalf("expected copied photo to exist in UploadAttendanceDir: %v", err)
 	}
 }

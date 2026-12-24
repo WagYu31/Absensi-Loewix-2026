@@ -1,0 +1,298 @@
+package handlers
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"math"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"absensi-api/internal/config"
+	"absensi-api/internal/domain"
+	"absensi-api/internal/repository"
+)
+
+type FieldIntegrationHandler struct {
+	repo *repository.MySQLRepo
+	cfg  *config.Config
+	loc  *time.Location
+}
+
+func NewFieldIntegrationHandler(repo *repository.MySQLRepo, cfg *config.Config, loc *time.Location) *FieldIntegrationHandler {
+	return &FieldIntegrationHandler{repo: repo, cfg: cfg, loc: loc}
+}
+
+type FieldAttendanceRequest struct {
+	Source                string   `json:"source"`
+	TipeAbsen             string   `json:"tipe_absen"` // "masuk" | "pulang" | "attach_photo"
+	NIK                   string   `json:"nik"`
+	Nama                  string   `json:"nama"`
+	Latitude              *float64 `json:"latitude"`
+	Longitude             *float64 `json:"longitude"`
+	CustomerNama          string   `json:"customer_nama"`
+	Alamat                string   `json:"alamat"`
+	KegiatanKode          string   `json:"kegiatan_kode"`
+	Timestamp             string   `json:"timestamp,omitempty"`
+	HasRemainingTaskToday bool     `json:"has_remaining_task_today"`
+	LocalPhotoPath        string   `json:"local_photo_path,omitempty"`
+}
+
+func isDirectLoopbackRequest(r *http.Request) bool {
+	if strings.TrimSpace(r.Header.Get("X-Real-IP")) != "" || strings.TrimSpace(r.Header.Get("X-Forwarded-For")) != "" {
+		return false
+	}
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err != nil {
+		host = strings.TrimSpace(r.RemoteAddr)
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func (h *FieldIntegrationHandler) authorize(r *http.Request) bool {
+	expected := strings.TrimSpace(h.cfg.FieldSyncSecret)
+	provided := strings.TrimSpace(r.Header.Get("X-Integration-Secret"))
+	if expected != "" {
+		return len(provided) == len(expected) && subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1
+	}
+	// Fallback hanya jika file secret belum dibuat dan panggilan murni loopback lokal tanpa proxy Nginx.
+	return isDirectLoopbackRequest(r)
+}
+
+// POST /api/v1/integrations/field-attendance
+func (h *FieldIntegrationHandler) SyncFieldAttendance(w http.ResponseWriter, r *http.Request) {
+	if !h.authorize(r) {
+		WriteError(w, http.StatusForbidden, "Akses integrasi ditolak.")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var req FieldAttendanceRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, http.StatusBadRequest, "Payload JSON integrasi tidak valid.")
+		return
+	}
+
+	tipe := strings.ToLower(strings.TrimSpace(req.TipeAbsen))
+	if tipe != "masuk" && tipe != "pulang" && tipe != "attach_photo" {
+		WriteError(w, http.StatusBadRequest, "tipe_absen harus 'masuk', 'pulang', atau 'attach_photo'.")
+		return
+	}
+
+	emp, err := h.repo.FindEmployeeForFieldSync(r.Context(), req.NIK, req.Nama)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			WriteOK(w, "Karyawan tidak ditemukan di database Absensi.", map[string]any{
+				"synced": false,
+				"reason": "employee_not_found",
+			})
+			return
+		}
+		WriteError(w, http.StatusInternalServerError, "Gagal mencari data karyawan.")
+		return
+	}
+
+	eventTime := time.Now().In(h.loc)
+	if ts := strings.TrimSpace(req.Timestamp); ts != "" {
+		if parsed, parseErr := time.ParseInLocation("2006-01-02 15:04:05", ts, h.loc); parseErr == nil {
+			eventTime = parsed
+		}
+	}
+	dateYMD := eventTime.Format("2006-01-02")
+
+	// Salin foto dokumentasi kunjungan bila tersedia di direktori resmi server
+	copiedPhoto := h.copyAllowedFieldPhoto(emp.NIP, eventTime, req.LocalPhotoPath)
+
+	if tipe == "attach_photo" {
+		if copiedPhoto != "" {
+			_ = h.repo.AttachFieldPhotoIfEmpty(r.Context(), emp, dateYMD, copiedPhoto)
+		}
+		WriteOK(w, "Sinkronisasi foto kunjungan selesai.", map[string]any{
+			"synced": copiedPhoto != "",
+			"photo":  copiedPhoto,
+		})
+		return
+	}
+
+	if req.Latitude == nil || req.Longitude == nil || !domain.IsValidCoordinates(*req.Latitude, *req.Longitude) {
+		WriteOK(w, "Koordinat GPS kunjungan tidak valid.", map[string]any{
+			"synced": false,
+			"reason": "invalid_coordinates",
+		})
+		return
+	}
+
+	distMeters := domain.HaversineMeters(*req.Latitude, *req.Longitude, h.cfg.OfficeLat, h.cfg.OfficeLon)
+	distKm := math.Round((distMeters/1000.0)*10) / 10
+	koordStr := fmt.Sprintf("%.7f,%.7f", *req.Latitude, *req.Longitude)
+
+	sourceLabel := "Kunjungan Teknisi"
+	deviceLabel := "App Teknisi Loewix"
+	if strings.EqualFold(strings.TrimSpace(req.Source), "sales") {
+		sourceLabel = "Kunjungan Sales"
+		deviceLabel = "App Sales Loewix"
+	}
+
+	lokasiParts := []string{}
+	if cn := strings.TrimSpace(req.CustomerNama); cn != "" {
+		lokasiParts = append(lokasiParts, cn)
+	}
+	if al := strings.TrimSpace(req.Alamat); al != "" {
+		lokasiParts = append(lokasiParts, al)
+	}
+	lokasiDesc := strings.Join(lokasiParts, " — ")
+	if lokasiDesc == "" {
+		lokasiDesc = "Lokasi Customer"
+	}
+	lokasiFinal := fmt.Sprintf("[%s] %s (%.1f km dari kantor)", sourceLabel, lokasiDesc, distKm)
+
+	effShift := h.repo.GetEffectiveShift(r.Context(), emp, dateYMD)
+	shiftInfo := domain.ResolveShiftInfo(effShift, emp.NIP, eventTime)
+
+	if tipe == "masuk" {
+		todayAtt, attErr := h.repo.GetTodayAttendance(r.Context(), emp, dateYMD)
+		if attErr != nil {
+			WriteError(w, http.StatusInternalServerError, "Gagal memeriksa presensi hari ini.")
+			return
+		}
+		if !shiftInfo.IsBypass && todayAtt != nil && todayAtt.Masuk != nil {
+			WriteOK(w, "Karyawan sudah memiliki Absen Masuk hari ini.", map[string]any{
+				"synced": false,
+				"reason": "already_checked_in",
+			})
+			return
+		}
+		if shiftInfo.IsPastCheckInLock {
+			WriteOK(w, "Kunjungan di luar jam buka absen masuk pagi (wajib sudah absen pagi di kantor).", map[string]any{
+				"synced":         false,
+				"reason":         "past_morning_checkin_limit",
+				"check_in_limit": shiftInfo.CheckInLimit,
+			})
+			return
+		}
+
+		err = h.repo.InsertAttendance(r.Context(), repository.InsertAttendanceParams{
+			Now:             eventTime,
+			TipeAbsen:       "masuk",
+			ImageFilename:   copiedPhoto,
+			Pin:             emp.PinAbsen,
+			NIP:             emp.NIP,
+			NIK:             emp.NIK,
+			Nama:            emp.Nama,
+			LokasiAbsen:     lokasiFinal,
+			LokasiKoordinat: koordStr,
+			IPAddress:       ClientIP(r),
+			DeviceName:      deviceLabel + " (Auto Clock-In)",
+			VerifStatus:     "Yes",
+		})
+		if err != nil {
+			log.Printf("[field-sync] gagal simpan masuk nip=%s: %v", emp.NIP, err)
+			WriteError(w, http.StatusInternalServerError, "Gagal menyimpan Absen Masuk lapangan.")
+			return
+		}
+
+		WriteOK(w, "Absen Masuk lapangan tercatat otomatis.", map[string]any{
+			"synced":      true,
+			"tipe_absen":  "masuk",
+			"nip":         emp.NIP,
+			"jam":         eventTime.Format("15:04:05"),
+			"distance_km": distKm,
+		})
+		return
+	}
+
+	// tipe == "pulang" (Opsi A berdasarkan jarak GPS dari kantor PIK)
+	stdEndMin := domain.ShiftStandardEndMinutes(effShift, eventTime)
+	minOutMin, tierLabel := domain.MinFieldCheckOutMinutes(effShift, emp.NIP, eventTime, distKm)
+	currMin := eventTime.Hour()*60 + eventTime.Minute()
+
+	if !shiftInfo.IsBypass && req.HasRemainingTaskToday && currMin < stdEndMin {
+		WriteOK(w, "Masih ada jadwal kunjungan aktif lain hari ini sebelum jam pulang shift.", map[string]any{
+			"synced":      false,
+			"reason":      "has_remaining_task_today",
+			"distance_km": distKm,
+		})
+		return
+	}
+
+	if !shiftInfo.IsBypass && currMin < minOutMin {
+		minStr := fmt.Sprintf("%02d:%02d", minOutMin/60, minOutMin%60)
+		WriteOK(w, "Belum memasuki batas jam pulang lapangan (wajib kembali & absen pulang di kantor).", map[string]any{
+			"synced":            false,
+			"reason":            "before_min_field_checkout",
+			"distance_km":       distKm,
+			"tier":              tierLabel,
+			"min_checkout_time": minStr,
+		})
+		return
+	}
+
+	err = h.repo.UpsertFieldCheckOut(r.Context(), repository.InsertAttendanceParams{
+		Now:             eventTime,
+		TipeAbsen:       "pulang",
+		ImageFilename:   copiedPhoto,
+		Pin:             emp.PinAbsen,
+		NIP:             emp.NIP,
+		NIK:             emp.NIK,
+		Nama:            emp.Nama,
+		LokasiAbsen:     lokasiFinal,
+		LokasiKoordinat: koordStr,
+		IPAddress:       ClientIP(r),
+		DeviceName:      fmt.Sprintf("%s (%s)", deviceLabel, tierLabel),
+		VerifStatus:     "Yes",
+	})
+	if err != nil {
+		log.Printf("[field-sync] gagal simpan pulang nip=%s: %v", emp.NIP, err)
+		WriteError(w, http.StatusInternalServerError, "Gagal menyimpan Absen Pulang lapangan.")
+		return
+	}
+
+	WriteOK(w, "Absen Pulang lapangan tercatat otomatis.", map[string]any{
+		"synced":      true,
+		"tipe_absen":  "pulang",
+		"nip":         emp.NIP,
+		"jam":         eventTime.Format("15:04:05"),
+		"distance_km": distKm,
+		"tier":        tierLabel,
+	})
+}
+
+func (h *FieldIntegrationHandler) copyAllowedFieldPhoto(nip string, ts time.Time, rawPath string) string {
+	rawPath = strings.TrimSpace(rawPath)
+	allowedBase := strings.TrimSpace(h.cfg.AllowedFieldPhotoDir)
+	if rawPath == "" || allowedBase == "" {
+		return ""
+	}
+	cleanAllowed := filepath.Clean(allowedBase)
+	cleanTarget := filepath.Clean(rawPath)
+	if !strings.HasPrefix(cleanTarget, cleanAllowed+string(os.PathSeparator)) {
+		return ""
+	}
+	ext := strings.ToLower(filepath.Ext(cleanTarget))
+	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" {
+		return ""
+	}
+	data, err := os.ReadFile(cleanTarget)
+	if err != nil || len(data) == 0 || len(data) > 10<<20 {
+		return ""
+	}
+	if err := os.MkdirAll(h.cfg.UploadAttendanceDir, 0o775); err != nil {
+		return ""
+	}
+	if ext == ".jpeg" {
+		ext = ".jpg"
+	}
+	filename := fmt.Sprintf("presensi_%s_%s_field%s", nip, ts.Format("20060102_150405"), ext)
+	dst := filepath.Join(h.cfg.UploadAttendanceDir, filename)
+	if err := os.WriteFile(dst, data, 0o664); err != nil {
+		return ""
+	}
+	return filename
+}

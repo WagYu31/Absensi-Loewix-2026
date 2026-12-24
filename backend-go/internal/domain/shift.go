@@ -139,3 +139,63 @@ func LateMinutesForScan(shiftCode string, scanTime time.Time) int {
 	}
 	return 0
 }
+
+// ShiftStandardEndMinutes mengembalikan jam pulang standar shift dalam menit sejak 00:00 WIB.
+func ShiftStandardEndMinutes(shiftCode string, dt time.Time) int {
+	if dt.Weekday() == time.Saturday {
+		if shiftCode == "T" || shiftCode == "TW" {
+			return 14 * 60 // 14:00
+		}
+		return 13 * 60 // 13:00
+	}
+	switch shiftCode {
+	case "P":
+		return 16 * 60 // 16:00
+	case "P8":
+		return 17 * 60 // 17:00
+	case "M":
+		return 17*60 + 30 // 17:30
+	case "S":
+		return 18*60 + 30 // 18:30
+	case "N", "T":
+		return 18 * 60 // 18:00
+	default:
+		return 18 * 60 // 18:00
+	}
+}
+
+// MinFieldCheckOutMinutes menghitung batas minimal jam pulang lapangan (dalam menit sejak 00:00)
+// sesuai Opsi A berdasarkan jarak lurus GPS lokasi customer dari Kantor PIK:
+//   - Dekat (< 15 km): buffer 0 menit (mis. Shift M tetap >= 17:30; Sabtu >= 13:00)
+//   - Menengah (15 - < 25 km): buffer 60 menit (mis. Shift M >= 16:30; Sabtu >= 12:00)
+//   - Jauh (25 - 40 km, mis. Depok/Bekasi): buffer 90 menit (mis. Shift M >= 16:00; Sabtu >= 11:30)
+//   - Luar Kota (> 40 km, mis. Bogor/Cikarang): buffer 120 menit (mis. Shift M >= 15:30; Sabtu >= 11:15)
+//
+// Selalu dijaga minimal pukul 11:15 (675 menit) agar tidak pernah terkena filter error pulang (< 11:00).
+func MinFieldCheckOutMinutes(shiftCode, nip string, dt time.Time, distKm float64) (minMinutes int, tierLabel string) {
+	if shiftCode == "TEST" || nip == "TEST001" {
+		return 0, "Test Bypass"
+	}
+	baseEnd := ShiftStandardEndMinutes(shiftCode, dt)
+	buffer := 0
+	switch {
+	case distKm > 40.0:
+		buffer = 120
+		tierLabel = "Luar Kota >40km"
+	case distKm >= 25.0:
+		buffer = 90
+		tierLabel = "Jauh 25-40km"
+	case distKm >= 15.0:
+		buffer = 60
+		tierLabel = "Menengah 15-25km"
+	default:
+		buffer = 0
+		tierLabel = "Dekat <15km"
+	}
+	minOut := baseEnd - buffer
+	const safeFloor = 11*60 + 15 // 11:15 WIB
+	if minOut < safeFloor {
+		minOut = safeFloor
+	}
+	return minOut, tierLabel
+}

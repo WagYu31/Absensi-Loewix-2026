@@ -179,3 +179,36 @@ func TestComputeSequentialLeaveConversion(t *testing.T) {
 	checkWin(2027, 5, "2027-04-22", "2027-05-26")  // Sabtu 29 Mei -> H-3 = Rabu 26 Mei
 	checkWin(2027, 12, "2027-11-25", "2027-12-22") // Sabtu 25 Des -> H-3 = Rabu 22 Des
 }
+
+func TestMinFieldCheckOutMinutes(t *testing.T) {
+	loc := time.FixedZone("WIB", 7*3600)
+	mon := time.Date(2026, 12, 28, 16, 0, 0, 0, loc) // Senin (Shift M standar 17:30 = 1050)
+	sat := time.Date(2026, 12, 26, 12, 0, 0, 0, loc) // Sabtu (Shift M standar 13:00 = 780)
+
+	cases := []struct {
+		name     string
+		dt       time.Time
+		distKm   float64
+		wantMin  int
+		wantTier string
+	}{
+		{"Dekat PIK (<15km) Senin", mon, 8.4, 17*60 + 30, "Dekat <15km"},
+		{"Menengah BSD (15-25km) Senin", mon, 20.0, 16*60 + 30, "Menengah 15-25km"},
+		{"Jauh Depok/Bekasi (25-40km) Senin", mon, 32.5, 16 * 60, "Jauh 25-40km"},
+		{"Luar Kota Bogor (>40km) Senin", mon, 48.2, 15*60 + 30, "Luar Kota >40km"},
+		{"Dekat PIK (<15km) Sabtu", sat, 5.0, 13 * 60, "Dekat <15km"},
+		{"Menengah BSD (15-25km) Sabtu", sat, 18.0, 12 * 60, "Menengah 15-25km"},
+		{"Jauh Depok/Bekasi (25-40km) Sabtu", sat, 28.0, 11*60 + 30, "Jauh 25-40km"},
+		{"Luar Kota Bogor (>40km) Sabtu (dijaga floor 11:15)", sat, 55.0, 11*60 + 15, "Luar Kota >40km"},
+	}
+	for _, tc := range cases {
+		gotMin, gotTier := MinFieldCheckOutMinutes("M", "16503", tc.dt, tc.distKm)
+		if gotMin != tc.wantMin || gotTier != tc.wantTier {
+			t.Fatalf("%s: got (%d, %q), want (%d, %q)", tc.name, gotMin, gotTier, tc.wantMin, tc.wantTier)
+		}
+	}
+
+	if gotMin, _ := MinFieldCheckOutMinutes("TEST", "TEST001", mon, 2.0); gotMin != 0 {
+		t.Fatalf("expected TEST bypass to return 0 min, got %d", gotMin)
+	}
+}

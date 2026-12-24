@@ -238,6 +238,25 @@ if id -u www >/dev/null 2>&1; then
   chown -R www:www "${WEBROOT}/uploads/face_profiles"
 fi
 
+FIELD_SECRET_FILE="${TARGET_DIR}/.field_sync_secret"
+if [[ ! -f "${FIELD_SECRET_FILE}" ]]; then
+  openssl rand -hex 32 > "${FIELD_SECRET_FILE}"
+fi
+chmod 640 "${FIELD_SECRET_FILE}"
+if id -u www >/dev/null 2>&1; then
+  chown www:www "${FIELD_SECRET_FILE}"
+fi
+
+# Salin secret ke storage/app/ milik API Teknisi agar terbaca aman di dalam open_basedir PHP-FPM
+TEKNISI_STORAGE_APP="/www/wwwroot/teknisi-api-github.id-giti.com/storage/app"
+if [[ -d "${TEKNISI_STORAGE_APP}" ]]; then
+  cp -f "${FIELD_SECRET_FILE}" "${TEKNISI_STORAGE_APP}/.absensi_field_sync_secret"
+  chmod 640 "${TEKNISI_STORAGE_APP}/.absensi_field_sync_secret"
+  if id -u www >/dev/null 2>&1; then
+    chown www:www "${TEKNISI_STORAGE_APP}/.absensi_field_sync_secret"
+  fi
+fi
+
 echo "==> 4. Memasang & menjalankan systemd service absensi-api..."
 cp -f "${SERVICE_SRC}" "${SERVICE_DST}"
 systemctl daemon-reload

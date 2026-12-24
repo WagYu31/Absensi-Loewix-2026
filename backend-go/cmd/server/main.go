@@ -64,6 +64,7 @@ func main() {
 	profHandler := handlers.NewProfileHandler(repo)
 	phase2Handler := handlers.NewPhase2Handler(repo, cfg, loc)
 	faceHandler := handlers.NewFaceHandler(repo, cfg, loc, faceClient)
+	fieldHandler := handlers.NewFieldIntegrationHandler(repo, cfg, loc)
 
 	onUnauth := func(w http.ResponseWriter, msg string) {
 		handlers.WriteError(w, http.StatusUnauthorized, msg)
@@ -113,6 +114,9 @@ func main() {
 	mux.HandleFunc("GET /api/v1/face/status", jwtMgr.RequireAuth(faceHandler.GetStatus, onUnauth))
 	mux.HandleFunc("POST /api/v1/face/enroll", jwtMgr.RequireAuth(faceHandler.Enroll, onUnauth))
 	mux.HandleFunc("POST /api/v1/face/verify", jwtMgr.RequireAuth(faceHandler.Verify, onUnauth))
+
+	// Integrasi Internal Server-to-Server (Auto Clock-In/Out Kunjungan Lapangan Teknisi)
+	mux.HandleFunc("POST /api/v1/integrations/field-attendance", fieldHandler.SyncFieldAttendance)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
