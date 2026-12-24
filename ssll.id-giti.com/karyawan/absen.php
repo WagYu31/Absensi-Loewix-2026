@@ -92,7 +92,7 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                     <select id="tahun" name="tahun" class="form-select">
                                         <?php
                                         $tahunSekarang = date('Y');
-                                        for ($i = $tahunSekarang; $i >= $tahunSekarang - 5; $i--) {
+                                        for ($i = $tahunSekarang + 1; $i >= $tahunSekarang - 5; $i--) {
                                             $selected = ($i == $tahun_filter) ? 'selected' : '';
                                             echo "<option value='$i' $selected>$i</option>";
                                         }
@@ -112,11 +112,15 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                     </div>
                 </div>
 
+                <?php $cycle_win_kar = getPayrollCycleWindow((int)$tahun_filter, (int)$bulan_filter); ?>
                 <div class="card attendance-table-card mb-4">
                     <div class="card-header">
                         <h5 class="card-title mb-0">
                             <i class="fa-solid fa-list-check title-icon"></i>
                             Absensi Bulan: <?php echo htmlspecialchars($bulanNames[$bulan_filter] . " " . $tahun_filter); ?>
+                            <?php if (isAttendanceLeaveRuleActive($tahun_filter, $bulan_filter)): ?>
+                                <span class="badge bg-info-subtle text-primary border ms-2 fw-semibold" style="font-size:0.76rem;">Cut-Off H-3: <?php echo htmlspecialchars($cycle_win_kar['label']); ?></span>
+                            <?php endif; ?>
                         </h5>
                     </div>
                     <div class="card-body p-0">
@@ -142,8 +146,7 @@ $current_page_basename = basename($_SERVER['PHP_SELF']);
                                         FROM absen a
                                         JOIN karyawan k ON a.nip = k.nik
                                         WHERE k.nik = '$nik_to_display' AND
-                                            MONTH(STR_TO_DATE(a.tgl_scan, '%d-%m-%Y %H:%i:%s')) = '$bulan_filter' AND
-                                            YEAR(STR_TO_DATE(a.tgl_scan, '%d-%m-%Y %H:%i:%s')) = '$tahun_filter'
+                                            STR_TO_DATE(a.tgl_scan, '%d-%m-%Y %H:%i:%s') BETWEEN '{$cycle_win_kar['start']} 00:00:00' AND '{$cycle_win_kar['end']} 23:59:59'
                                         GROUP BY a.nip, DATE_FORMAT(STR_TO_DATE(a.tgl_scan, '%d-%m-%Y %H:%i:%s'), '%Y-%m-%d')
                                         ORDER BY tgl_scan ASC";
                                     $result = $conn->query($sql);

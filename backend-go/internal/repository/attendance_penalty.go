@@ -158,7 +158,7 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 
 	// 2. Approved leaves overlapping range
 	leaveDates := make(map[string]bool)
-	paidLeaveByMonth := make(map[string]int)
+	paidLeaveDates := make(map[string]bool)
 	rowsC, err := r.db.QueryContext(
 		ctx,
 		`SELECT DATE_FORMAT(tgl_mulai, '%Y-%m-%d'), DATE_FORMAT(tgl_selesai, '%Y-%m-%d'), COALESCE(potong_gaji, 0)
@@ -192,8 +192,7 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 				dStr := d.Format("2006-01-02")
 				leaveDates[dStr] = true
 				if potong == 1 && d.Weekday() != time.Sunday && !holidays[dStr] {
-					ym := d.Format("2006-01")
-					paidLeaveByMonth[ym]++
+					paidLeaveDates[dStr] = true
 				}
 			}
 		}
@@ -228,18 +227,17 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 	if nikKey == "" {
 		nikKey = emp.NIP
 	}
-	absenByMonth := make(map[string]map[string]absenDaySpan)
+	absenByDate := make(map[string]absenDaySpan)
 	rowsA, err := r.db.QueryContext(
 		ctx,
 		`SELECT
-			DATE_FORMAT(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s'), '%Y-%m') AS ym_key,
 			DATE_FORMAT(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s'), '%Y-%m-%d') AS date_key,
 			DATE_FORMAT(MIN(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s')), '%Y-%m-%d %H:%i:%s') AS tgl_in,
 			DATE_FORMAT(MAX(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s')), '%Y-%m-%d %H:%i:%s') AS tgl_out
 		 FROM absen
 		 WHERE (nip = ? OR nip = ? OR pin = ? OR pin = ?)
 		   AND STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s') BETWEEN ? AND ?
-		 GROUP BY ym_key, date_key`,
+		 GROUP BY date_key`,
 		nikKey, emp.NIP, pin, nikKey,
 		rangeStartStr+" 00:00:00",
 		rangeEndStr+" 23:59:59",
@@ -247,8 +245,8 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 	if err == nil {
 		defer rowsA.Close()
 		for rowsA.Next() {
-			var ymKey, dateKey, inStr, outStr string
-			if rowsA.Scan(&ymKey, &dateKey, &inStr, &outStr) != nil || dateKey == "" {
+			var dateKey, inStr, outStr string
+			if rowsA.Scan(&dateKey, &inStr, &outStr) != nil || dateKey == "" {
 				continue
 			}
 			inDT, err1 := time.ParseInLocation("2006-01-02 15:04:05", inStr, loc)
@@ -259,10 +257,7 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 			if err2 != nil {
 				outDT = inDT
 			}
-			if absenByMonth[ymKey] == nil {
-				absenByMonth[ymKey] = make(map[string]absenDaySpan)
-			}
-			absenByMonth[ymKey][dateKey] = absenDaySpan{inDT: inDT, outDT: outDT}
+			absenByDate[dateKey] = absenDaySpan{inDT: inDT, outDT: outDT}
 		}
 	}
 
@@ -271,12 +266,69 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 		tglMasukDT, _ = time.ParseInLocation("2006-01-02", emp.TanggalMasuk[:min(10, len(emp.TanggalMasuk))], loc)
 	}
 
+	evalRange := func(winStart, winEnd time.Time) (lateMenit, missIn, missOut, paidDays int) {
+		for d := winStart; !d.After(winEnd); d = d.AddDate(0, 0, 1) {
+			dateStr := d.Format("2006-01-02")
+			if paidLeaveDates[dateStr] {
+				paidDays++
+			}
+			if dateStr > todayStr {
+				continue
+			}
+			span, ok := absenByDate[dateStr]
+			if !ok {
+				continue
+			}
+
+			isErrorMasuk := false
+			inSec := span.inDT.Hour()*3600 + span.inDT.Minute()*60 + span.inDT.Second()
+			outSec := span.outDT.Hour()*3600 + span.outDT.Minute()*60 + span.outDT.Second()
+
+			if span.outDT.Equal(span.inDT) {
+				if inSec >= 12*3600 {
+					if dateStr != todayStr {
+						missIn++
+					}
+					isErrorMasuk = true
+				} else if dateStr != todayStr {
+					missOut++
+				}
+			} else {
+				if inSec > 13*3600 {
+					if dateStr != todayStr {
+						missIn++
+					}
+					isErrorMasuk = true
+				}
+				if outSec < 11*3600 && dateStr != todayStr {
+					missOut++
+				}
+			}
+
+			if !isErrorMasuk {
+				effShift := emp.Shifting
+				for _, sr := range shiftReqs {
+					if dateStr >= sr.start && dateStr <= sr.end {
+						effShift = sr.shift
+						break
+					}
+				}
+				expected := expectedCheckInForAttendanceRule(effShift, span.inDT)
+				if span.inDT.After(expected) {
+					lateMenit += int(span.inDT.Sub(expected).Seconds() / 60)
+				}
+			}
+		}
+		return lateMenit, missIn, missOut, paidDays
+	}
+
 	type missingDetail struct {
 		inCount  int
 		outCount int
 	}
 	missingByYM := make(map[string]missingDetail)
 	var ledgerInputs []domain.MonthlyLeaveLedgerInput
+	pendingTailOverflow := 0
 
 	for y := domain.AttendanceLeaveCutoffYear; y <= targetYear; y++ {
 		maxM := 12
@@ -293,66 +345,13 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 
 		for m := 1; m <= maxM; m++ {
 			ymKey := fmt.Sprintf("%04d-%02d", y, m)
-			dayMap := absenByMonth[ymKey]
-			daysInMonth := time.Date(y, time.Month(m)+1, 0, 0, 0, 0, 0, loc).Day()
+			winStart, winEnd := domain.PayrollCycleWindow(y, m, loc)
+			lateMenit, missIn, missOut, paidDays := evalRange(winStart, winEnd)
 
-			lateMenit := 0
-			missIn := 0
-			missOut := 0
-
-			for d := 1; d <= daysInMonth; d++ {
-				dateStr := fmt.Sprintf("%04d-%02d-%02d", y, m, d)
-				if dateStr > todayStr {
-					break
-				}
-				dt, _ := time.ParseInLocation("2006-01-02", dateStr, loc)
-				if dt.Weekday() == time.Sunday || holidays[dateStr] || leaveDates[dateStr] {
-					_ = dt
-				}
-
-				span, ok := dayMap[dateStr]
-				if !ok {
-					continue
-				}
-
-				isErrorMasuk := false
-				inSec := span.inDT.Hour()*3600 + span.inDT.Minute()*60 + span.inDT.Second()
-				outSec := span.outDT.Hour()*3600 + span.outDT.Minute()*60 + span.outDT.Second()
-
-				if span.outDT.Equal(span.inDT) {
-					if inSec >= 12*3600 {
-						if dateStr != todayStr {
-							missIn++
-						}
-						isErrorMasuk = true
-					} else if dateStr != todayStr {
-						missOut++
-					}
-				} else {
-					if inSec > 13*3600 {
-						if dateStr != todayStr {
-							missIn++
-						}
-						isErrorMasuk = true
-					}
-					if outSec < 11*3600 && dateStr != todayStr {
-						missOut++
-					}
-				}
-
-				if !isErrorMasuk {
-					effShift := emp.Shifting
-					for _, sr := range shiftReqs {
-						if dateStr >= sr.start && dateStr <= sr.end {
-							effShift = sr.shift
-							break
-						}
-					}
-					expected := expectedCheckInForAttendanceRule(effShift, span.inDT)
-					if span.inDT.After(expected) {
-						lateMenit += int(span.inDT.Sub(expected).Seconds() / 60)
-					}
-				}
+			prevTail := 0
+			if m == 1 {
+				prevTail = pendingTailOverflow
+				pendingTailOverflow = 0
 			}
 
 			missingByYM[ymKey] = missingDetail{inCount: missIn, outCount: missOut}
@@ -361,10 +360,35 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 				Month:                m,
 				EffectiveQuota:       effQuota,
 				EligibleForPostQuota: eligible,
-				PaidLeaveDays:        paidLeaveByMonth[ymKey],
+				PrevYearTailOverflow: prevTail,
+				PaidLeaveDays:        paidDays,
 				RawLateMinutes:       lateMenit,
 				MissingCheckInCount:  missIn,
 			})
+
+			// Sisa hari akhir tahun setelah cut-off H-3 Desember (mis. 23..31 Des YYYY):
+			// tetap memakai sisa jatah cuti tahun YYYY, dan bila timbul pro-rate baru ditagihkan pada gajian Januari (YYYY+1).
+			if m == 12 && y < targetYear {
+				tailStart := winEnd.AddDate(0, 0, 1)
+				tailEnd := time.Date(y, time.December, 31, 0, 0, 0, 0, loc)
+				if !tailStart.After(tailEnd) {
+					tLate, tMissIn, _, tPaid := evalRange(tailStart, tailEnd)
+					tailSim := domain.SimulateYearlyLeaveLedger(append(
+						append([]domain.MonthlyLeaveLedgerInput(nil), ledgerInputs...),
+						domain.MonthlyLeaveLedgerInput{
+							Year:                 y,
+							Month:                12,
+							EffectiveQuota:       effQuota,
+							EligibleForPostQuota: eligible,
+							PaidLeaveDays:        tPaid,
+							RawLateMinutes:       tLate,
+							MissingCheckInCount:  tMissIn,
+							IsYearEndTail:        true,
+						},
+					))
+					pendingTailOverflow = tailSim[len(tailSim)-1].OverflowDaysMonth
+				}
+			}
 		}
 	}
 

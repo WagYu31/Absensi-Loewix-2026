@@ -122,13 +122,13 @@ function calculateAbsensiLengkap($conn, $row_karyawan, $bulan_filter, $tahun_fil
         $summary = computeAttendanceLeaveForEmployee($conn, $row_karyawan, (int)$tahun_filter, (int)$bulan_filter);
         upsertPotonganCutiAbsensi($conn, $row_karyawan, (int)$tahun_filter, (int)$bulan_filter, $summary);
 
-        // Pastikan tidak ada record denda Rupiah otomatis dari keterlambatan/lupa absen pada periode >= Jan 2027
-        $nextPeriod = (new DateTime("$tahun_filter-$bulan_filter-01"))->modify('+1 month');
-        $gMonth = (int)$nextPeriod->format('m');
-        $gYear = (int)$nextPeriod->format('Y');
-        $stmt_del_auto = $conn->prepare("DELETE FROM denda WHERE nip = ? AND MONTH(tanggal) = ? AND YEAR(tanggal) = ? AND keterangan LIKE 'Denda telat Periode %'");
+        // Pastikan tidak ada record denda Rupiah otomatis dari keterlambatan/lupa absen untuk periode >= Jan 2027 ini
+        // (tanpa menghapus Denda telat Periode Desember 2026 yang dibayarkan di Januari 2027)
+        $bulanMapAuto = ['01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni','07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'];
+        $ketAutoLike = 'Denda telat Periode ' . ($bulanMapAuto[$bulan_filter] ?? $bulan_filter) . ' ' . $tahun_filter . '%';
+        $stmt_del_auto = $conn->prepare("DELETE FROM denda WHERE nip = ? AND keterangan LIKE ?");
         if ($stmt_del_auto) {
-            $stmt_del_auto->bind_param("sii", $nip_karyawan, $gMonth, $gYear);
+            $stmt_del_auto->bind_param("ss", $nip_karyawan, $ketAutoLike);
             $stmt_del_auto->execute();
             $stmt_del_auto->close();
         }

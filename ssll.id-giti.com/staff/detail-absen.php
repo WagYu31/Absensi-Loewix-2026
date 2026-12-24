@@ -7,6 +7,7 @@ if (!isset($_SESSION['nip']) || !in_array($_SESSION['role'], ['admin', 'superadm
     exit();
 }
 include '../conn.php';
+include_once __DIR__ . '/../attendance_penalty_helper.php';
 
 $loggedInUserNip = $_SESSION['nip'];
 $loggedInUserRole = $_SESSION['role'] ?? 'karyawan';
@@ -49,10 +50,13 @@ if ($resultNama && $resultNama->num_rows > 0) {
     $nipKr = $dataNama['nipKr'];
 }
 
+$cycle_win_detail = getPayrollCycleWindow((int)$tahun_filter, (int)$bulan_filter);
+$cycle_start_detail = $cycle_win_detail['start'];
+$cycle_end_detail = $cycle_win_detail['end'];
+
 $holidays = [];
 $queryHolidays = "SELECT tanggal_merah, libur, keterangan FROM kalender_kerja 
-                  WHERE MONTH(tanggal_merah) = '$bulan_filter' 
-                  AND YEAR(tanggal_merah) = '$tahun_filter' 
+                  WHERE tanggal_merah BETWEEN '$cycle_start_detail' AND '$cycle_end_detail' 
                   AND deleted_at IS NULL";
 $resHolidays = $conn->query($queryHolidays);
 while ($h = $resHolidays->fetch_assoc()) {
@@ -86,8 +90,7 @@ $sqlAbsen = "SELECT
         a.pin
     FROM absen a
     WHERE a.nip = '$nik_to_display' AND
-    MONTH(STR_TO_DATE(a.tgl_scan, '%d-%m-%Y %H:%i:%s')) = '$bulan_filter' AND
-    YEAR(STR_TO_DATE(a.tgl_scan, '%d-%m-%Y %H:%i:%s')) = '$tahun_filter'
+    STR_TO_DATE(a.tgl_scan, '%d-%m-%Y %H:%i:%s') BETWEEN '$cycle_start_detail 00:00:00' AND '$cycle_end_detail 23:59:59'
     GROUP BY DATE_FORMAT(STR_TO_DATE(a.tgl_scan, '%d-%m-%Y %H:%i:%s'), '%Y-%m-%d')";
 $resAbsen = $conn->query($sqlAbsen);
 while ($rowA = $resAbsen->fetch_assoc()) {
@@ -149,7 +152,7 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
                                     <select id="tahun" name="tahun" class="form-select">
                                         <?php
                                         $tahunSekarang = date('Y');
-                                        for ($i = $tahunSekarang; $i >= $tahunSekarang - 5; $i--) {
+                                        for ($i = $tahunSekarang + 1; $i >= $tahunSekarang - 5; $i--) {
                                             $selected = ($i == $tahun_filter) ? 'selected' : '';
                                             echo "<option value='$i' $selected>$i</option>";
                                         }
@@ -165,7 +168,7 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
 
                 <div class="card attendance-table-card mb-4">
                     <div class="card-header">
-                        <h5 class="card-title mb-0"><i class="fa-solid fa-list-check title-icon"></i> Absensi Bulan: <?php echo htmlspecialchars($bulanNames[$bulan_filter] . " " . $tahun_filter); ?></h5>
+                        <h5 class="card-title mb-0"><i class="fa-solid fa-list-check title-icon"></i> Absensi Bulan: <?php echo htmlspecialchars($bulanNames[$bulan_filter] . " " . $tahun_filter); ?><?php if (isAttendanceLeaveRuleActive($tahun_filter, $bulan_filter)): ?> <span class="badge bg-info-subtle text-primary border ms-2 fw-semibold" style="font-size:0.76rem;">Cut-Off H-3: <?php echo htmlspecialchars($cycle_win_detail['label']); ?></span><?php endif; ?></h5>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -184,16 +187,19 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
                                 </thead>
                                 <tbody>
                                     <?php
-                                    $num_days = date('t', mktime(0, 0, 0, $bulan_filter, 1, $tahun_filter));
                                     $no = 1;
                                     $jumlah_terlambat_total_menit = 0; $totalJamKerja = 0; $totalMenitKerja = 0;
                                     $jumlah_tidak_absen_masuk = 0; $jumlah_tidak_absen_pulang = 0;
                                     $total_hari_kerja_efektif = 0; $total_cuti = 0;
                                     $denda_detail_list = [];
 
-                                    for ($d = 1; $d <= $num_days; $d++) {
-                                        $currentDateStr = $tahun_filter . '-' . $bulan_filter . '-' . str_pad($d, 2, '0', STR_PAD_LEFT);
-                                        $currentDateObj = new DateTime($currentDateStr);
+                                    $iterPeriodDetail = new DatePeriod(
+                                        new DateTime($cycle_start_detail),
+                                        new DateInterval('P1D'),
+                                        (new DateTime($cycle_end_detail))->modify('+1 day')
+                                    );
+                                    foreach ($iterPeriodDetail as $currentDateObj) {
+                                        $currentDateStr = $currentDateObj->format('Y-m-d');
                                         $dayNameEng = $currentDateObj->format('l');
                                         $dayNameIdn = ['Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu', 'Sunday' => 'Minggu'][$dayNameEng];
                                         

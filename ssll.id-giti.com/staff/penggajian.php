@@ -94,88 +94,9 @@ while ($r = $res_cb->fetch_assoc()) {
 }
 $stmt_cb->close();
 
-// Global Jatah Cuti & Holidays
-$global_jatah_cuti = 0;
-$holidays = [];
-
-$stmt_quota = $conn->prepare("SELECT jumlah FROM jatah_cuti_tahunan WHERE tahun = ? LIMIT 1");
-$stmt_quota->bind_param("s", $tahun_denda);
-$stmt_quota->execute();
-$result_quota = $stmt_quota->get_result();
-if ($result_quota->num_rows > 0) {
-    $global_jatah_cuti = (int)$result_quota->fetch_assoc()['jumlah'];
-}
-$stmt_quota->close();
-
-$stmt_holidays = $conn->prepare("SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = ? AND deleted_at IS NULL");
-$stmt_holidays->bind_param("s", $tahun_denda);
-$stmt_holidays->execute();
-$result_holidays = $stmt_holidays->get_result();
-while ($row = $result_holidays->fetch_assoc()) {
-    if (!empty($row['tanggal_merah'])) {
-        $holidays[$row['tanggal_merah']] = true;
-    }
-}
-$stmt_holidays->close();
-
-if (!function_exists('hitungHariKerjaCuti')) {
-    function hitungHariKerjaCuti($tgl_mulai, $tgl_selesai, $holidays) {
-        if (empty($tgl_mulai) || empty($tgl_selesai) || $tgl_mulai == '0000-00-00' || $tgl_selesai == '0000-00-00') {
-            return 0;
-        }
-        try {
-            $start = new DateTime($tgl_mulai);
-            $end = new DateTime($tgl_selesai);
-            if ($start > $end) return 0;
-            
-            $end->modify('+1 day');
-            $period = new DatePeriod($start, new DateInterval('P1D'), $end);
-            $duration = 0;
-            
-            foreach ($period as $date) {
-                $dayOfWeek = $date->format('N');
-                $dateString = $date->format('Y-m-d');
-                if ($dayOfWeek != 7 && !isset($holidays[$dateString])) {
-                    $duration++;
-                }
-            }
-            return $duration;
-        } catch (Exception $e) {
-            return 0;
-        }
-    }
-}
-
-// --- BULK HIGH-PERFORMANCE QUERY 2 & 3: LEAVE RECORDS ---
-$cuti_ytd_map = [];
-$cuti_bulan_map = [];
-$absensi_leave_denda_map = isAttendanceLeaveRuleActive($tahun_denda, $bulan_denda)
-    ? computeAttendanceLeaveMapForAll($conn, $karyawan_list, (int)$tahun_denda, (int)$bulan_denda)
-    : [];
-
-$year_start_denda_str = "$tahun_denda-01-01";
-$end_date_denda_month_str = $end_date_denda_dt->format('Y-m-d');
-$start_date_denda_month_str = $periode_denda_dt->format('Y-m-01');
-
-$sql_cuti_ytd = "SELECT nip, tgl_mulai, tgl_selesai FROM cuti WHERE verif = 'Disetujui' AND potong_gaji = 1 AND deleted_at IS NULL AND tgl_selesai >= ? AND tgl_mulai <= ?";
-$stmt_c_ytd = $conn->prepare($sql_cuti_ytd);
-$stmt_c_ytd->bind_param("ss", $year_start_denda_str, $end_date_denda_month_str);
-$stmt_c_ytd->execute();
-$res_c_ytd = $stmt_c_ytd->get_result();
-while ($r = $res_c_ytd->fetch_assoc()) {
-    $cuti_ytd_map[$r['nip']][] = $r;
-}
-$stmt_c_ytd->close();
-
-$sql_cuti_bln = "SELECT nip, tgl_mulai, tgl_selesai FROM cuti WHERE verif = 'Disetujui' AND potong_gaji = 1 AND deleted_at IS NULL AND tgl_selesai >= ? AND tgl_mulai <= ?";
-$stmt_c_bln = $conn->prepare($sql_cuti_bln);
-$stmt_c_bln->bind_param("ss", $start_date_denda_month_str, $end_date_denda_month_str);
-$stmt_c_bln->execute();
-$res_c_bln = $stmt_c_bln->get_result();
-while ($r = $res_c_bln->fetch_assoc()) {
-    $cuti_bulan_map[$r['nip']][] = $r;
-}
-$stmt_c_bln->close();
+// --- BULK HIGH-PERFORMANCE QUERY 2: PAYROLL LEAVE & ATTENDANCE DEDUCTION ---
+// <= Des 2026: M-1 (/ 26); Jan 2027: Gabungan Des 2026 (/ 26) + Jan 2027 (/ 25); >= Feb 2027: bulan berjalan M (/ 25)
+$payroll_leave_deduction_map = computePayrollLeaveDeductionMap($conn, $karyawan_list, (int)$tahun_gaji, (int)$bulan_gaji);
 
 $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April', '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus', '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'];
 ?>
@@ -399,7 +320,7 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
                                         <label for="tahun" class="form-label fw-bold text-secondary small mb-1"><i class="fa-solid fa-calendar-days me-1 text-primary"></i>Tahun</label>
                                         <select id="tahun" name="tahun" class="form-select form-select-sm rounded-3">
                                             <?php $currentYear = date('Y');
-                                            for ($i = $currentYear; $i >= $currentYear - 10; $i--): ?>
+                                            for ($i = $currentYear + 1; $i >= $currentYear - 10; $i--): ?>
                                                 <option value="<?php echo $i; ?>" <?php if($i == $tahun_gaji) echo 'selected'; ?>><?php echo $i; ?></option>
                                             <?php endfor; ?>
                                         </select>
@@ -518,57 +439,13 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
                                                 $bayar_cashbon = $pembayaran_cashbon_map[$nip] ?? 0;
                                                 $gaji_mingguan = ($karyawan['jenis_gaji'] === 'mingguan') ? ($data['m1'] ?? 0) : 0;
                                                 
-                                                $total_denda_cuti = 0;
-                                                $jatah_cuti_karyawan_ini = 0;
-                                                
-                                                if (!empty($karyawan['tanggal_masuk']) && $karyawan['tanggal_masuk'] != '0000-00-00') {
-                                                    try {
-                                                        $tgl_masuk_plus_6_bulan = (new DateTime($karyawan['tanggal_masuk']))->modify('+6 months');
-                                                        if ($tgl_masuk_plus_6_bulan <= $end_date_denda_dt) {
-                                                            $jatah_cuti_karyawan_ini = $global_jatah_cuti;
-                                                        }
-                                                    } catch (Exception $e) { }
-                                                }
-
-                                                $total_cuti_terpakai_ytd = 0;
-                                                $total_cuti_terpakai_bulan_ini = 0;
-                                                $hari_kena_denda = 0;
-
-                                                if (isset($absensi_leave_denda_map[$nip])) {
-                                                    $jatah_cuti_karyawan_ini = (int)($absensi_leave_denda_map[$nip]['jatah_efektif'] ?? $jatah_cuti_karyawan_ini);
-                                                    $total_cuti_terpakai_ytd = (int)($absensi_leave_denda_map[$nip]['ytd_total_terpakai'] ?? 0);
-                                                    $hari_kena_denda = (int)($absensi_leave_denda_map[$nip]['hari_denda_bulan'] ?? 0);
-                                                } else {
-                                                    $user_cuti_ytd = $cuti_ytd_map[$nip] ?? [];
-                                                    foreach ($user_cuti_ytd as $cuti_row) {
-                                                        $cuti_start = new DateTime(max($cuti_row['tgl_mulai'], $year_start_denda_str));
-                                                        $cuti_end = new DateTime(min($cuti_row['tgl_selesai'], $end_date_denda_month_str));
-                                                        $total_cuti_terpakai_ytd += hitungHariKerjaCuti($cuti_start->format('Y-m-d'), $cuti_end->format('Y-m-d'), $holidays);
-                                                    }
-
-                                                    $user_cuti_bln = $cuti_bulan_map[$nip] ?? [];
-                                                    foreach ($user_cuti_bln as $cuti_row_bulan) {
-                                                        $cuti_start_bulan = new DateTime(max($cuti_row_bulan['tgl_mulai'], $start_date_denda_month_str));
-                                                        $cuti_end_bulan = new DateTime(min($cuti_row_bulan['tgl_selesai'], $end_date_denda_month_str));
-                                                        $total_cuti_terpakai_bulan_ini += hitungHariKerjaCuti($cuti_start_bulan->format('Y-m-d'), $cuti_end_bulan->format('Y-m-d'), $holidays);
-                                                    }
-
-                                                    $sisa_cuti_sebelum_bulan_ini = $jatah_cuti_karyawan_ini - ($total_cuti_terpakai_ytd - $total_cuti_terpakai_bulan_ini);
-                                                    if ($sisa_cuti_sebelum_bulan_ini < $total_cuti_terpakai_bulan_ini) {
-                                                        $hari_kena_denda = $total_cuti_terpakai_bulan_ini - max(0, $sisa_cuti_sebelum_bulan_ini);
-                                                    }
-                                                }
-                                                
-                                                $gaji_dasar_denda = (!empty($data['gaji']) && $data['gaji'] != 0) ? $data['gaji'] : $karyawan['gaji_pokok'];
-                                                $tunj_jabatan_denda = (!empty($data['tunjangan_jabatan']) && $data['tunjangan_jabatan'] != 0) ? $data['tunjangan_jabatan'] : 0;
-                                                include_once __DIR__ . '/../attendance_penalty_helper.php';
-                                                // Mulai 2027: potongan kelebihan cuti hanya dari Gaji Pokok / 25 (tanpa tunjangan jabatan & TMK)
-                                                $total_gaji_untuk_denda = isAttendanceLeaveRuleActive($tahun_denda, $bulan_denda)
-                                                    ? $gaji_dasar_denda
-                                                    : ($gaji_dasar_denda + $tunj_jabatan_denda + $tunjangan_masa_kerja);
-                                                $pembagi_hari_kerja = getLeavePenaltyWorkdaysDivisor((int)$tahun_denda);
-                                                $denda_per_hari = $total_gaji_untuk_denda / $pembagi_hari_kerja;
-                                                $total_denda_cuti = $denda_per_hari * $hari_kena_denda;
+                                                $ded_info = $payroll_leave_deduction_map[$nip] ?? [];
+                                                $jatah_cuti_karyawan_ini = (int)($ded_info['jatah'] ?? 0);
+                                                $total_cuti_terpakai_ytd = (int)($ded_info['terpakai_ytd'] ?? 0);
+                                                $hari_kena_denda = (int)($ded_info['total_hari_denda'] ?? 0);
+                                                $gaji_dasar_denda = (!empty($data['gaji']) && $data['gaji'] != 0) ? (float)$data['gaji'] : (float)$karyawan['gaji_pokok'];
+                                                $tunj_jabatan_denda = (!empty($data['tunjangan_jabatan']) && $data['tunjangan_jabatan'] != 0) ? (float)$data['tunjangan_jabatan'] : 0.0;
+                                                $total_denda_cuti = calculatePayrollLeavePenaltyRupiah($ded_info, $gaji_dasar_denda, $tunj_jabatan_denda, (float)$tunjangan_masa_kerja);
                                                 
                                                 $total_gaji = ($data['gaji'] ?? 0) - $gaji_mingguan + $total_tunjangan - ($data['denda'] ?? 0) - $bayar_cashbon - $total_denda_cuti;
                                                 $grand_total += $total_gaji;

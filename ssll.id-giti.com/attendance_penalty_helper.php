@@ -57,6 +57,83 @@ if (!function_exists('getMonthlyLeaveRequestCap')) {
     }
 }
 
+if (!function_exists('getLastSaturdayDateOfMonth')) {
+    function getLastSaturdayDateOfMonth(int $tahun, int $bulan): string
+    {
+        $dt = new DateTime(sprintf('%04d-%02d-01', $tahun, $bulan));
+        $dt->modify('last day of this month');
+        while ((int)$dt->format('N') !== 6) {
+            $dt->modify('-1 day');
+        }
+        return $dt->format('Y-m-d');
+    }
+}
+
+if (!function_exists('getPayrollCycleCutoffDate')) {
+    /**
+     * Cut-off tutup buku absensi & cuti = H-3 sebelum Sabtu terakhir (jatuh pada hari Rabu).
+     */
+    function getPayrollCycleCutoffDate(int $tahun, int $bulan): string
+    {
+        $dt = new DateTime(getLastSaturdayDateOfMonth($tahun, $bulan));
+        $dt->modify('-3 days');
+        return $dt->format('Y-m-d');
+    }
+}
+
+if (!function_exists('formatCycleDateShortId')) {
+    function formatCycleDateShortId(string $ymd): string
+    {
+        $months = [1=>'Jan',2=>'Feb',3=>'Mar',4=>'Apr',5=>'Mei',6=>'Jun',7=>'Jul',8=>'Agu',9=>'Sep',10=>'Okt',11=>'Nov',12=>'Des'];
+        $ts = strtotime($ymd);
+        if (!$ts) {
+            return $ymd;
+        }
+        return date('d', $ts) . ' ' . ($months[(int)date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts);
+    }
+}
+
+if (!function_exists('getPayrollCycleWindow')) {
+    /**
+     * Mengembalikan rentang tanggal siklus absensi & cuti untuk periode ($tahun, $bulan):
+     * - <= 2026: 1 s/d akhir bulan kalender.
+     * - >= 2027:
+     *   * Bulan 1 (Januari): 1 Jan YYYY s/d Rabu H-3 sebelum Sabtu gajian Januari.
+     *     (Khusus 23..31 Des tahun sebelumnya tetap memakai sisa kuota tahun sebelumnya & bila ada pro-rate ikut tertagih di Jan berikutnya).
+     *   * Bulan 2..12: Kamis (H-2 bulan lalu) s/d Rabu (H-3 sebelum Sabtu gajian bulan ini).
+     */
+    function getPayrollCycleWindow(int $tahun, int $bulan): array
+    {
+        $payday = getLastSaturdayDateOfMonth($tahun, $bulan);
+        if (!isAttendanceLeaveRuleActive($tahun, $bulan)) {
+            $start = sprintf('%04d-%02d-01', $tahun, $bulan);
+            $end = date('Y-m-t', mktime(0, 0, 0, $bulan, 1, $tahun));
+            return [
+                'start' => $start,
+                'end' => $end,
+                'payday' => $payday,
+                'label' => formatCycleDateShortId($start) . ' – ' . formatCycleDateShortId($end),
+            ];
+        }
+
+        $end = getPayrollCycleCutoffDate($tahun, $bulan);
+        if ($bulan <= 1) {
+            $start = sprintf('%04d-01-01', $tahun);
+        } else {
+            $prevCut = new DateTime(getPayrollCycleCutoffDate($tahun, $bulan - 1));
+            $prevCut->modify('+1 day');
+            $start = $prevCut->format('Y-m-d');
+        }
+
+        return [
+            'start' => $start,
+            'end' => $end,
+            'payday' => $payday,
+            'label' => formatCycleDateShortId($start) . ' – ' . formatCycleDateShortId($end),
+        ];
+    }
+}
+
 if (!function_exists('getLeavePenaltyWorkdaysDivisor')) {
     function getLeavePenaltyWorkdaysDivisor(int $tahun): int
     {
@@ -145,11 +222,11 @@ if (!function_exists('resolveExpectedCheckInTimestamp')) {
     }
 }
 
-if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
-    function evaluateMonthAttendanceFromPreloaded(
+if (!function_exists('evaluateRangeAttendanceFromPreloaded')) {
+    function evaluateRangeAttendanceFromPreloaded(
         array $emp,
-        int $bulan,
-        int $tahun,
+        string $startDateStr,
+        string $endDateStr,
         array $attendanceByDate,
         array $holidaysByDate,
         array $approvedLeaveDates,
@@ -157,23 +234,38 @@ if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
         string $todayStr
     ): array {
         if (isAttendancePenaltyBypassEmployee($emp)) {
+            $cnt = 0;
+            foreach ($attendanceByDate as $dk => $_v) {
+                if ($dk >= $startDateStr && $dk <= $endDateStr) {
+                    $cnt++;
+                }
+            }
             return [
                 'menit_terlambat' => 0,
                 'tidak_absen_masuk' => 0,
                 'tidak_absen_pulang' => 0,
                 'lupa_absen' => 0,
                 'lupa_absen_potong' => 0,
-                'hadir' => count($attendanceByDate),
+                'hadir' => $cnt,
                 'cuti' => 0,
                 'alfa' => 0,
             ];
         }
 
-        $bulanStr = sprintf('%02d', $bulan);
-        $tahunStr = sprintf('%04d', $tahun);
-        $daysInMonth = (int)date('t', mktime(0, 0, 0, $bulan, 1, $tahun));
-        $defaultShift = trim((string)($emp['shifting'] ?? 'N'));
+        if ($startDateStr > $endDateStr) {
+            return [
+                'menit_terlambat' => 0,
+                'tidak_absen_masuk' => 0,
+                'tidak_absen_pulang' => 0,
+                'lupa_absen' => 0,
+                'lupa_absen_potong' => 0,
+                'hadir' => 0,
+                'cuti' => 0,
+                'alfa' => 0,
+            ];
+        }
 
+        $defaultShift = trim((string)($emp['shifting'] ?? 'N'));
         $totalMenitTelat = 0;
         $tidakAbsenMasuk = 0;
         $tidakAbsenPulang = 0;
@@ -181,13 +273,15 @@ if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
         $totalCuti = 0;
         $totalAlfa = 0;
 
-        for ($d = 1; $d <= $daysInMonth; $d++) {
-            $dateStr = $tahunStr . '-' . $bulanStr . '-' . str_pad((string)$d, 2, '0', STR_PAD_LEFT);
+        $curDT = new DateTime($startDateStr);
+        $endDT = new DateTime($endDateStr);
+        while ($curDT <= $endDT) {
+            $dateStr = $curDT->format('Y-m-d');
             if ($dateStr > $todayStr) {
                 break;
             }
 
-            $isSunday = (date('l', strtotime($dateStr)) === 'Sunday');
+            $isSunday = ((int)$curDT->format('N') === 7);
             $isHoliday = isset($holidaysByDate[$dateStr]);
             $isWorkDay = !$isSunday && !$isHoliday;
 
@@ -196,51 +290,50 @@ if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
                 $rowA = $attendanceByDate[$dateStr];
                 $tglInStr = $rowA['tgl_in'] ?? '';
                 $tglOutStr = $rowA['tgl_out'] ?? '';
-                if ($tglInStr === '') {
-                    continue;
-                }
-                $inTs = strtotime($tglInStr);
-                $outTs = ($tglOutStr !== '') ? strtotime($tglOutStr) : $inTs;
-                $jamInStr = date('H:i', $inTs);
-                $jamOutStr = date('H:i', $outTs);
+                if ($tglInStr !== '') {
+                    $inTs = strtotime($tglInStr);
+                    $outTs = ($tglOutStr !== '') ? strtotime($tglOutStr) : $inTs;
+                    $jamInStr = date('H:i', $inTs);
+                    $jamOutStr = date('H:i', $outTs);
 
-                $isErrorMasuk = false;
-                if ($outTs === $inTs) {
-                    if (strtotime($jamInStr) >= strtotime('12:00')) {
-                        if ($dateStr !== $todayStr) {
-                            $tidakAbsenMasuk++;
+                    $isErrorMasuk = false;
+                    if ($outTs === $inTs) {
+                        if (strtotime($jamInStr) >= strtotime('12:00')) {
+                            if ($dateStr !== $todayStr) {
+                                $tidakAbsenMasuk++;
+                            }
+                            $isErrorMasuk = true;
+                        } else {
+                            if ($dateStr !== $todayStr) {
+                                $tidakAbsenPulang++;
+                            }
                         }
-                        $isErrorMasuk = true;
                     } else {
-                        if ($dateStr !== $todayStr) {
-                            $tidakAbsenPulang++;
+                        if (strtotime($jamInStr) > strtotime('13:00')) {
+                            if ($dateStr !== $todayStr) {
+                                $tidakAbsenMasuk++;
+                            }
+                            $isErrorMasuk = true;
+                        }
+                        if (strtotime($jamOutStr) < strtotime('11:00')) {
+                            if ($dateStr !== $todayStr) {
+                                $tidakAbsenPulang++;
+                            }
                         }
                     }
-                } else {
-                    if (strtotime($jamInStr) > strtotime('13:00')) {
-                        if ($dateStr !== $todayStr) {
-                            $tidakAbsenMasuk++;
-                        }
-                        $isErrorMasuk = true;
-                    }
-                    if (strtotime($jamOutStr) < strtotime('11:00')) {
-                        if ($dateStr !== $todayStr) {
-                            $tidakAbsenPulang++;
-                        }
-                    }
-                }
 
-                if (!$isErrorMasuk) {
-                    $effShift = $defaultShift;
-                    foreach ($shiftReqRanges as $sr) {
-                        if ($dateStr >= $sr['tgl_mulai'] && $dateStr <= $sr['tgl_selesai']) {
-                            $effShift = $sr['shifting'];
-                            break;
+                    if (!$isErrorMasuk) {
+                        $effShift = $defaultShift;
+                        foreach ($shiftReqRanges as $sr) {
+                            if ($dateStr >= $sr['tgl_mulai'] && $dateStr <= $sr['tgl_selesai']) {
+                                $effShift = $sr['shifting'];
+                                break;
+                            }
                         }
-                    }
-                    $expectedTs = resolveExpectedCheckInTimestamp($dateStr, $effShift);
-                    if ($inTs > $expectedTs) {
-                        $totalMenitTelat += (int)floor(($inTs - $expectedTs) / 60);
+                        $expectedTs = resolveExpectedCheckInTimestamp($dateStr, $effShift);
+                        if ($inTs > $expectedTs) {
+                            $totalMenitTelat += (int)floor(($inTs - $expectedTs) / 60);
+                        }
                     }
                 }
             } else {
@@ -252,6 +345,8 @@ if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
                     }
                 }
             }
+
+            $curDT->modify('+1 day');
         }
 
         return [
@@ -264,6 +359,25 @@ if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
             'cuti' => $totalCuti,
             'alfa' => $totalAlfa,
         ];
+    }
+}
+
+if (!function_exists('evaluateMonthAttendanceFromPreloaded')) {
+    function evaluateMonthAttendanceFromPreloaded(
+        array $emp,
+        int $bulan,
+        int $tahun,
+        array $attendanceByDate,
+        array $holidaysByDate,
+        array $approvedLeaveDates,
+        array $shiftReqRanges,
+        string $todayStr
+    ): array {
+        $startStr = sprintf('%04d-%02d-01', $tahun, $bulan);
+        $endStr = date('Y-m-t', mktime(0, 0, 0, $bulan, 1, $tahun));
+        return evaluateRangeAttendanceFromPreloaded(
+            $emp, $startStr, $endStr, $attendanceByDate, $holidaysByDate, $approvedLeaveDates, $shiftReqRanges, $todayStr
+        );
     }
 }
 
@@ -374,6 +488,15 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
         $ytdProrateDays = 0;
         $ytdFree300Used = 0;
         $ytdOverflowDays = 0;
+        $pendingPrevYearTailOverflow = 0;
+        $allFlatAbsen = [];
+        foreach ($absenByMonth as $_ym => $dMap) {
+            if (is_array($dMap) && !isset($dMap['__sim_override'])) {
+                foreach ($dMap as $dk => $dv) {
+                    $allFlatAbsen[$dk] = $dv;
+                }
+            }
+        }
         $targetSummary = null;
 
         $cursorY = ATTENDANCE_LEAVE_CUTOFF_YEAR;
@@ -381,7 +504,7 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
         while ($cursorY < $targetYear || ($cursorY === $targetYear && $cursorM <= $targetMonth)) {
             if ($cursorY !== $currYear) {
                 $currYear = $cursorY;
-                $endOfYearCutoffStr = sprintf('%04d-12-31', $cursorY);
+                $carry = 0;
                 $eligible = false;
                 $tglMasukStr = trim((string)($emp['tanggal_masuk'] ?? ''));
                 if ($tglMasukStr !== '' && $tglMasukStr !== '0000-00-00') {
@@ -410,20 +533,35 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
             }
 
             $ymKey = sprintf('%04d-%02d', $cursorY, $cursorM);
+            $cycleWin = getPayrollCycleWindow($cursorY, $cursorM);
             $attMap = $absenByMonth[$ymKey] ?? [];
             if (isset($attMap['__sim_override']) && is_array($attMap['__sim_override'])) {
                 $m = $attMap['__sim_override'];
             } else {
-                $m = evaluateMonthAttendanceFromPreloaded($emp, $cursorM, $cursorY, $attMap, $holidaysByDate, $allApprovedLeaveDates, $shiftReqRanges, $todayStr);
+                $m = evaluateRangeAttendanceFromPreloaded(
+                    $emp, $cycleWin['start'], $cycleWin['end'], $allFlatAbsen, $holidaysByDate, $allApprovedLeaveDates, $shiftReqRanges, $todayStr
+                );
             }
 
-            $paidLeaveMonth = (int)($paidLeaveWorkdaysByMonth[$ymKey] ?? 0);
+            $paidLeaveMonth = 0;
+            if (isset($paidLeaveWorkdaysByMonth['__by_date']) && is_array($paidLeaveWorkdaysByMonth['__by_date'])) {
+                foreach ($paidLeaveWorkdaysByMonth['__by_date'] as $plDate => $plVal) {
+                    if ($plDate >= $cycleWin['start'] && $plDate <= $cycleWin['end']) {
+                        $paidLeaveMonth += (int)$plVal;
+                    }
+                }
+            } else {
+                $paidLeaveMonth = (int)($paidLeaveWorkdaysByMonth[$ymKey] ?? 0);
+            }
             $lupaMasukMonth = (int)($m['lupa_absen_potong'] ?? $m['tidak_absen_masuk']);
             $carryIn = $carry;
             $rawTelat = (int)$m['menit_terlambat'];
             $totalMenit = $carryIn + $rawTelat;
 
-            $hariDendaBulan = 0;
+            $hariDendaBulan = ($cursorM === 1) ? $pendingPrevYearTailOverflow : 0;
+            if ($cursorM === 1) {
+                $pendingPrevYearTailOverflow = 0;
+            }
 
             // 1. Batas bulanan (Bln1=3, Bln2=4, Bln3=5, Bln4..12=6 hr/bln) berlaku gabungan untuk:
             //    pengajuan cuti + lupa absen masuk + konversi telat 480 menit.
@@ -541,10 +679,72 @@ if (!function_exists('simulateYearlyLeaveAndPenaltyTimeline')) {
                     'hadir_bulan' => $m['hadir'],
                     'cuti_hari_bulan' => $m['cuti'],
                     'alfa_bulan' => $m['alfa'],
+                    'periode_cut_off_mulai' => $cycleWin['start'],
+                    'periode_cut_off_selesai' => $cycleWin['end'],
+                    'periode_cut_off_label' => $cycleWin['label'],
                 ];
             }
 
             $carry = $carryOut;
+
+            // Sisa hari akhir tahun setelah cut-off H-3 Desember (mis. 23..31 Des YYYY):
+            // tetap memakai sisa jatah cuti tahun YYYY, dan bila timbul pro-rate baru ditagihkan pada gajian Januari (YYYY+1).
+            if ($cursorM === 12 && $cursorY < $targetYear) {
+                $tailStartDT = (new DateTime($cycleWin['end']))->modify('+1 day');
+                $tailStartStr = $tailStartDT->format('Y-m-d');
+                $tailEndStr = sprintf('%04d-12-31', $cursorY);
+                if ($tailStartStr <= $tailEndStr) {
+                    $mTail = evaluateRangeAttendanceFromPreloaded(
+                        $emp, $tailStartStr, $tailEndStr, $allFlatAbsen, $holidaysByDate, $allApprovedLeaveDates, $shiftReqRanges, $todayStr
+                    );
+                    $paidTail = 0;
+                    if (isset($paidLeaveWorkdaysByMonth['__by_date']) && is_array($paidLeaveWorkdaysByMonth['__by_date'])) {
+                        foreach ($paidLeaveWorkdaysByMonth['__by_date'] as $plDate => $plVal) {
+                            if ($plDate >= $tailStartStr && $plDate <= $tailEndStr) {
+                                $paidTail += (int)$plVal;
+                            }
+                        }
+                    }
+                    $tailOverflow = 0;
+                    $availTailCap = max(0, $monthlyCap - $monthUsedFromCap);
+                    $desTailPaid = min($paidTail, $availTailCap);
+                    $covTailPaid = min($quotaRemaining, $desTailPaid);
+                    $tailOverflow += ($paidTail - $desTailPaid) + ($desTailPaid - $covTailPaid);
+                    $quotaRemaining -= $covTailPaid;
+                    $monthUsedFromCap += $covTailPaid;
+
+                    $lupaTail = (int)($mTail['lupa_absen_potong'] ?? $mTail['tidak_absen_masuk']);
+                    if ($lupaTail > 0) {
+                        $availTailMiss = max(0, $monthlyCap - $monthUsedFromCap);
+                        $desTailMiss = min($lupaTail, $availTailMiss);
+                        $covTailMiss = min($quotaRemaining, $desTailMiss);
+                        $tailOverflow += ($lupaTail - $desTailMiss) + ($desTailMiss - $covTailMiss);
+                        $quotaRemaining -= $covTailMiss;
+                        $monthUsedFromCap += $covTailMiss;
+                    }
+
+                    $remTailMenit = $carry + (int)$mTail['menit_terlambat'];
+                    while ($remTailMenit >= MINUTES_PER_LEAVE_DAY && $quotaRemaining > 0 && $monthUsedFromCap < $monthlyCap) {
+                        $remTailMenit -= MINUTES_PER_LEAVE_DAY;
+                        $quotaRemaining--;
+                        $monthUsedFromCap++;
+                    }
+                    if ($quotaRemaining <= 0 && $remTailMenit > 0) {
+                        if ($free300Remaining > 0) {
+                            $absTail = min($remTailMenit, $free300Remaining);
+                            $free300Remaining -= $absTail;
+                            $remTailMenit -= $absTail;
+                        }
+                        if ($remTailMenit >= MINUTES_PER_LEAVE_DAY) {
+                            $tailOverflow += intdiv($remTailMenit, MINUTES_PER_LEAVE_DAY);
+                        }
+                    } elseif ($monthUsedFromCap >= $monthlyCap && $remTailMenit >= MINUTES_PER_LEAVE_DAY) {
+                        $tailOverflow += intdiv($remTailMenit, MINUTES_PER_LEAVE_DAY);
+                    }
+                    $pendingPrevYearTailOverflow = $tailOverflow;
+                }
+            }
+
             $cursorM++;
             if ($cursorM > 12) {
                 $cursorM = 1;
@@ -621,6 +821,7 @@ if (!function_exists('computeAttendanceLeaveMapForAll')) {
                             if ($potong === 1 && $dt->format('N') != 7 && !isset($holidaysByDate[$dStr])) {
                                 $ym = $dt->format('Y-m');
                                 $paidLeaveByNipMonth[$empNip][$ym] = ($paidLeaveByNipMonth[$empNip][$ym] ?? 0) + 1;
+                                $paidLeaveByNipMonth[$empNip]['__by_date'][$dStr] = 1;
                             }
                         }
                     }
@@ -756,6 +957,213 @@ if (!function_exists('computeAttendanceLeaveForEmployee')) {
         }
         $map = computeAttendanceLeaveMapForAll($conn, [$emp], $targetYear, $targetMonth);
         return $map[$emp['nip']] ?? [];
+    }
+}
+
+if (!function_exists('computeLegacyExcessLeaveMapForMonth')) {
+    /**
+     * Menghitung pemakaian & kelebihan hari cuti aturan lama (<= Des 2026) untuk satu bulan absensi ($tahunAbsen, $bulanAbsen).
+     */
+    function computeLegacyExcessLeaveMapForMonth(mysqli $conn, array $karyawanList, int $tahunAbsen, int $bulanAbsen): array
+    {
+        $out = [];
+        if (empty($karyawanList)) {
+            return $out;
+        }
+
+        $globalJatah = 0;
+        $stmtQ = $conn->prepare("SELECT jumlah FROM jatah_cuti_tahunan WHERE tahun = ? LIMIT 1");
+        if ($stmtQ) {
+            $tahunStr = (string)$tahunAbsen;
+            $stmtQ->bind_param('s', $tahunStr);
+            $stmtQ->execute();
+            if ($rq = $stmtQ->get_result()->fetch_assoc()) {
+                $globalJatah = (int)$rq['jumlah'];
+            }
+            $stmtQ->close();
+        }
+
+        $yearStart = sprintf('%04d-01-01', $tahunAbsen);
+        $monthStart = sprintf('%04d-%02d-01', $tahunAbsen, $bulanAbsen);
+        $monthEnd = date('Y-m-t', mktime(0, 0, 0, $bulanAbsen, 1, $tahunAbsen));
+        $monthEndDT = new DateTime($monthEnd);
+
+        $holidays = [];
+        $stmtH = $conn->prepare("SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND YEAR(tanggal_merah) = ? AND deleted_at IS NULL");
+        if ($stmtH) {
+            $stmtH->bind_param('i', $tahunAbsen);
+            $stmtH->execute();
+            $resH = $stmtH->get_result();
+            while ($rH = $resH->fetch_assoc()) {
+                if (!empty($rH['tanggal_merah'])) {
+                    $holidays[$rH['tanggal_merah']] = true;
+                }
+            }
+            $stmtH->close();
+        }
+
+        $ytdByNip = [];
+        $monthByNip = [];
+        $stmtC = $conn->prepare(
+            "SELECT nip, tgl_mulai, tgl_selesai
+             FROM cuti
+             WHERE verif = 'Disetujui' AND potong_gaji = 1 AND deleted_at IS NULL
+               AND tgl_selesai >= ? AND tgl_mulai <= ?"
+        );
+        if ($stmtC) {
+            $stmtC->bind_param('ss', $yearStart, $monthEnd);
+            $stmtC->execute();
+            $resC = $stmtC->get_result();
+            $interval = new DateInterval('P1D');
+            while ($rC = $resC->fetch_assoc()) {
+                if (empty($rC['tgl_mulai']) || empty($rC['tgl_selesai']) || $rC['tgl_mulai'] === '0000-00-00') {
+                    continue;
+                }
+                try {
+                    $s = new DateTime(max($rC['tgl_mulai'], $yearStart));
+                    $e = (new DateTime(min($rC['tgl_selesai'], $monthEnd)))->modify('+1 day');
+                    if ($s < $e) {
+                        $empNip = (string)$rC['nip'];
+                        foreach (new DatePeriod($s, $interval, $e) as $dt) {
+                            $dStr = $dt->format('Y-m-d');
+                            if ($dt->format('N') != 7 && !isset($holidays[$dStr])) {
+                                $ytdByNip[$empNip] = ($ytdByNip[$empNip] ?? 0) + 1;
+                                if ($dStr >= $monthStart) {
+                                    $monthByNip[$empNip] = ($monthByNip[$empNip] ?? 0) + 1;
+                                }
+                            }
+                        }
+                    }
+                } catch (Throwable $t) {
+                    continue;
+                }
+            }
+            $stmtC->close();
+        }
+
+        foreach ($karyawanList as $emp) {
+            $nip = (string)($emp['nip'] ?? '');
+            if ($nip === '') {
+                continue;
+            }
+            $jatah = 0;
+            $tglMasuk = trim((string)($emp['tanggal_masuk'] ?? ''));
+            if ($tglMasuk !== '' && $tglMasuk !== '0000-00-00') {
+                try {
+                    if ((new DateTime($tglMasuk))->modify('+6 months') <= $monthEndDT) {
+                        $jatah = $globalJatah;
+                    }
+                } catch (Throwable $t) {
+                    $jatah = 0;
+                }
+            }
+            $ytd = (int)($ytdByNip[$nip] ?? 0);
+            $bln = (int)($monthByNip[$nip] ?? 0);
+            $sisaSebelum = $jatah - ($ytd - $bln);
+            $hariDenda = ($sisaSebelum < $bln) ? ($bln - max(0, $sisaSebelum)) : 0;
+            $out[$nip] = [
+                'jatah' => $jatah,
+                'terpakai_ytd' => $ytd,
+                'terpakai_bulan' => $bln,
+                'hari_denda' => $hariDenda,
+            ];
+        }
+
+        return $out;
+    }
+}
+
+if (!function_exists('computePayrollLeaveDeductionMap')) {
+    /**
+     * Menghitung potongan cuti/pro-rate untuk periode GAJIAN ($tahunGaji, $bulanGaji):
+     * - <= Des 2026: pakai M-1 (aturan lama / 26).
+     * - Jan 2027 (transisi): GABUNG kelebihan cuti Des 2026 (/ 26) + pro-rate berjalan Jan 2027 (Gapok / 25).
+     * - >= Feb 2027: langsung potong bulan berjalan itu juga ($tahunGaji, $bulanGaji) dengan Gapok / 25.
+     */
+    function computePayrollLeaveDeductionMap(mysqli $conn, array $karyawanList, int $tahunGaji, int $bulanGaji): array
+    {
+        $results = [];
+        if (empty($karyawanList)) {
+            return $results;
+        }
+
+        if (!isAttendanceLeaveRuleActive($tahunGaji, $bulanGaji)) {
+            $prevDT = (new DateTime(sprintf('%04d-%02d-01', $tahunGaji, $bulanGaji)))->modify('-1 month');
+            $legMap = computeLegacyExcessLeaveMapForMonth($conn, $karyawanList, (int)$prevDT->format('Y'), (int)$prevDT->format('m'));
+            foreach ($karyawanList as $emp) {
+                $nip = (string)($emp['nip'] ?? '');
+                if ($nip === '') {
+                    continue;
+                }
+                $leg = $legMap[$nip] ?? ['jatah' => 0, 'terpakai_ytd' => 0, 'terpakai_bulan' => 0, 'hari_denda' => 0];
+                $results[$nip] = [
+                    'is_new_rule' => false,
+                    'is_combined_jan2027' => false,
+                    'legacy_hari_denda' => (int)$leg['hari_denda'],
+                    'new_hari_denda' => 0,
+                    'total_hari_denda' => (int)$leg['hari_denda'],
+                    'jatah' => (int)$leg['jatah'],
+                    'terpakai_ytd' => (int)$leg['terpakai_ytd'],
+                    'terpakai_periode' => (int)$leg['terpakai_bulan'],
+                    'potong_absensi_periode' => 0,
+                    'carry_out_menit' => 0,
+                    'free300_aktif' => false,
+                    'free300_sisa' => 0,
+                ];
+            }
+            return $results;
+        }
+
+        $isCombinedJan2027 = ($tahunGaji === ATTENDANCE_LEAVE_CUTOFF_YEAR && $bulanGaji === 1);
+        $legacyDes2026Map = $isCombinedJan2027
+            ? computeLegacyExcessLeaveMapForMonth($conn, $karyawanList, ATTENDANCE_LEAVE_CUTOFF_YEAR - 1, 12)
+            : [];
+        $currentNewMap = computeAttendanceLeaveMapForAll($conn, $karyawanList, $tahunGaji, $bulanGaji);
+
+        foreach ($karyawanList as $emp) {
+            $nip = (string)($emp['nip'] ?? '');
+            if ($nip === '') {
+                continue;
+            }
+            $legacyDays = (int)($legacyDes2026Map[$nip]['hari_denda'] ?? 0);
+            $cur = $currentNewMap[$nip] ?? [];
+            $newDays = (int)($cur['hari_denda_bulan'] ?? 0);
+            $potAbs = (int)($cur['potong_cuti_bulan'] ?? 0);
+            $cutiBln = (int)($cur['cuti_hari_bulan'] ?? 0);
+
+            $results[$nip] = [
+                'is_new_rule' => true,
+                'is_combined_jan2027' => $isCombinedJan2027,
+                'legacy_hari_denda' => $legacyDays,
+                'new_hari_denda' => $newDays,
+                'total_hari_denda' => $legacyDays + $newDays,
+                'jatah' => (int)($cur['jatah_efektif'] ?? 0),
+                'terpakai_ytd' => (int)($cur['ytd_total_terpakai'] ?? 0),
+                'terpakai_periode' => $cutiBln + $potAbs,
+                'potong_absensi_periode' => $potAbs,
+                'carry_out_menit' => (int)($cur['carry_out_menit'] ?? 0),
+                'free300_aktif' => !empty($cur['free300_aktif']),
+                'free300_sisa' => (int)($cur['free300_sisa'] ?? 0),
+            ];
+        }
+
+        return $results;
+    }
+}
+
+if (!function_exists('calculatePayrollLeavePenaltyRupiah')) {
+    function calculatePayrollLeavePenaltyRupiah(array $deductionInfo, float $gajiPokok, float $tunjJabatan, float $tmk): float
+    {
+        $legacyDays = (int)($deductionInfo['legacy_hari_denda'] ?? 0);
+        $newDays = (int)($deductionInfo['new_hari_denda'] ?? 0);
+        $total = 0.0;
+        if ($legacyDays > 0) {
+            $total += (($gajiPokok + $tunjJabatan + $tmk) / 26.0) * $legacyDays;
+        }
+        if ($newDays > 0) {
+            $total += ($gajiPokok / 25.0) * $newDays;
+        }
+        return $total;
     }
 }
 ?>

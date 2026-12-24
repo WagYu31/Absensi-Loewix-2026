@@ -37,52 +37,6 @@ switch ($action) {
 
         if ($stmt->execute()) {
             if ($stmt->affected_rows > 0) {
-                // If jenis is 'hak', deduct from jatah_cuti_tahunan
-                if (strtolower($jenis_cuti) === 'hak') {
-                    // Get the cuti details for duration calculation
-                    $stmt_cuti = $conn->prepare("SELECT nip, tgl_mulai, tgl_selesai FROM cuti WHERE id = ?");
-                    $stmt_cuti->bind_param("i", $cuti_id);
-                    $stmt_cuti->execute();
-                    $result_cuti = $stmt_cuti->get_result();
-                    
-                    if ($row_cuti = $result_cuti->fetch_assoc()) {
-                        $nip_cuti = $row_cuti['nip'];
-                        $tahun = date('Y', strtotime($row_cuti['tgl_mulai']));
-                        
-                        // Calculate duration (excluding Sundays and holidays)
-                        $holidays = [];
-                        $sql_holidays = "SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND deleted_at IS NULL";
-                        $result_holidays = $conn->query($sql_holidays);
-                        if ($result_holidays) {
-                            while ($row_h = $result_holidays->fetch_assoc()) {
-                                if (!empty($row_h['tanggal_merah'])) {
-                                    $holidays[$row_h['tanggal_merah']] = true;
-                                }
-                            }
-                        }
-                        
-                        $start = new DateTime($row_cuti['tgl_mulai']);
-                        $end = new DateTime($row_cuti['tgl_selesai']);
-                        $end->modify('+1 day');
-                        $period = new DatePeriod($start, new DateInterval('P1D'), $end);
-                        $duration = 0;
-                        foreach ($period as $date) {
-                            $dayOfWeek = $date->format('N');
-                            $dateString = $date->format('Y-m-d');
-                            if ($dayOfWeek != 7 && !isset($holidays[$dateString])) {
-                                $duration++;
-                            }
-                        }
-                        
-                        // Deduct from jatah_cuti_tahunan
-                        $stmt_deduct = $conn->prepare("UPDATE jatah_cuti_tahunan SET sisa_cuti = sisa_cuti - ? WHERE nip = ? AND tahun = ? AND sisa_cuti >= ?");
-                        $stmt_deduct->bind_param("isii", $duration, $nip_cuti, $tahun, $duration);
-                        $stmt_deduct->execute();
-                        $stmt_deduct->close();
-                    }
-                    $stmt_cuti->close();
-                }
-                
                 echo json_encode(['status' => 'success', 'message' => 'Pengajuan cuti berhasil disetujui.']);
             } else {
                 echo json_encode(['status' => 'error', 'message' => 'Data cuti tidak ditemukan atau sudah dihapus.']);

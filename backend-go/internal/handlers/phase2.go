@@ -103,6 +103,19 @@ type createLeaveJSON struct {
 	Keterangan string `json:"keterangan"`
 }
 
+func normalizeLeaveJenis(raw string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "cuti", "izin", "sakit", "dipotong":
+		return "dipotong", true
+	case "cuti_khusus", "khusus":
+		return "khusus", true
+	case "hak":
+		return "hak", true
+	default:
+		return "", false
+	}
+}
+
 // POST /api/v1/leaves
 func (h *Phase2Handler) CreateLeave(w http.ResponseWriter, r *http.Request) {
 	claims, ok := auth.ClaimsFromContext(r.Context())
@@ -180,10 +193,12 @@ func (h *Phase2Handler) CreateLeave(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "Tanggal mulai, tanggal selesai, jenis cuti, dan keterangan wajib diisi.")
 		return
 	}
-	if jenis != "khusus" && jenis != "dipotong" {
-		WriteError(w, http.StatusBadRequest, "Jenis cuti harus 'khusus' atau 'dipotong'.")
+	normJenis, okJenis := normalizeLeaveJenis(jenis)
+	if !okJenis {
+		WriteError(w, http.StatusBadRequest, "Jenis cuti tidak valid.")
 		return
 	}
+	jenis = normJenis
 
 	sDT, err1 := time.ParseInLocation("2006-01-02", tglMulai, h.loc)
 	eDT, err2 := time.ParseInLocation("2006-01-02", tglSelesai, h.loc)

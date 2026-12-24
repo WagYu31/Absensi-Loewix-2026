@@ -162,4 +162,20 @@ func TestComputeSequentialLeaveConversion(t *testing.T) {
 	if plus2[2].MonthlyCapCumulative != 5 || plus2[2].OverflowDaysMonth != 1 || plus2[2].QuotaRemaining != 3 {
 		t.Fatalf("expected Mar (4 leave + 2 miss = 6 > 5) => 1 overflow, 3 quota remaining: %+v", plus2[2])
 	}
+
+	// Uji Cut-Off H-3 sebelum Sabtu terakhir setiap bulan mulai 2027:
+	loc := time.FixedZone("WIB", 7*3600)
+	checkWin := func(y, m int, wantStart, wantEnd string) {
+		s, e := PayrollCycleWindow(y, m, loc)
+		if s.Format("2006-01-02") != wantStart || e.Format("2006-01-02") != wantEnd {
+			t.Fatalf("PayrollCycleWindow(%d,%d) = %s..%s, want %s..%s", y, m, s.Format("2006-01-02"), e.Format("2006-01-02"), wantStart, wantEnd)
+		}
+	}
+	checkWin(2026, 12, "2026-12-01", "2026-12-31") // <= 2026 tetap kalender penuh
+	checkWin(2027, 1, "2027-01-01", "2027-01-27")  // Sabtu 30 Jan -> H-3 = Rabu 27 Jan
+	checkWin(2027, 2, "2027-01-28", "2027-02-24")  // Sabtu 27 Feb -> H-3 = Rabu 24 Feb
+	checkWin(2027, 3, "2027-02-25", "2027-03-24")  // Sabtu 27 Mar -> H-3 = Rabu 24 Mar
+	checkWin(2027, 4, "2027-03-25", "2027-04-21")  // Sabtu 24 Apr -> H-3 = Rabu 21 Apr
+	checkWin(2027, 5, "2027-04-22", "2027-05-26")  // Sabtu 29 Mei -> H-3 = Rabu 26 Mei
+	checkWin(2027, 12, "2027-11-25", "2027-12-22") // Sabtu 25 Des -> H-3 = Rabu 22 Des
 }

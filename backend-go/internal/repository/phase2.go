@@ -57,12 +57,75 @@ type PayslipResponse struct {
 	InfoCuti                    PayslipLeaveMeta  `json:"info_cuti"`
 }
 
+func (r *MySQLRepo) computeLegacyMonthLeavePenalty(
+	ctx context.Context,
+	emp *Employee,
+	targetYear, targetMonth int,
+	gajiPokok, tunJabatan, tmk float64,
+	loc *time.Location,
+) (jatah, cutiYTD, cutiMonth, hariDenda int, dendaRp float64) {
+	monthStart := time.Date(targetYear, time.Month(targetMonth), 1, 0, 0, 0, 0, loc)
+	monthEnd := monthStart.AddDate(0, 1, -1)
+	yearStart := time.Date(targetYear, time.January, 1, 0, 0, 0, 0, loc)
+
+	var tglMasukDT time.Time
+	if emp.TanggalMasuk != "" && emp.TanggalMasuk != "0000-00-00" {
+		tglMasukDT, _ = time.ParseInLocation("2006-01-02", emp.TanggalMasuk[:min(10, len(emp.TanggalMasuk))], loc)
+	}
+	_ = r.db.QueryRowContext(ctx, `SELECT COALESCE(jumlah, 0) FROM jatah_cuti_tahunan WHERE tahun = ? LIMIT 1`, targetYear).Scan(&jatah)
+	if tglMasukDT.IsZero() || tglMasukDT.AddDate(0, 6, 0).After(monthEnd) {
+		jatah = 0
+	}
+
+	holidays := r.loadHolidays(ctx, targetYear, targetYear)
+	rowsCuti, err := r.db.QueryContext(
+		ctx,
+		`SELECT DATE_FORMAT(tgl_mulai, '%Y-%m-%d'), DATE_FORMAT(tgl_selesai, '%Y-%m-%d')
+		 FROM cuti
+		 WHERE nip = ? AND verif = 'Disetujui' AND potong_gaji = 1
+		   AND deleted_at IS NULL
+		   AND tgl_selesai >= ? AND tgl_mulai <= ?`,
+		emp.NIP, yearStart.Format("2006-01-02"), monthEnd.Format("2006-01-02"),
+	)
+	if err == nil {
+		defer rowsCuti.Close()
+		for rowsCuti.Next() {
+			var sStr, eStr string
+			if rowsCuti.Scan(&sStr, &eStr) != nil {
+				continue
+			}
+			sDT, err1 := time.ParseInLocation("2006-01-02", sStr, loc)
+			eDT, err2 := time.ParseInLocation("2006-01-02", eStr, loc)
+			if err1 != nil || err2 != nil {
+				continue
+			}
+			sYTD := sDT
+			if sYTD.Before(yearStart) {
+				sYTD = yearStart
+			}
+			eYTD := eDT
+			if eYTD.After(monthEnd) {
+				eYTD = monthEnd
+			}
+			cutiYTD += domain.CountWorkdays(sYTD, eYTD, holidays)
+
+			sBln := sDT
+			if sBln.Before(monthStart) {
+				sBln = monthStart
+			}
+			cutiMonth += domain.CountWorkdays(sBln, eYTD, holidays)
+		}
+	}
+
+	hariDenda, dendaRp = domain.ComputeLeavePenaltyForYear(targetYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiMonth)
+	return jatah, cutiYTD, cutiMonth, hariDenda, dendaRp
+}
+
 func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month int, now time.Time) (*PayslipResponse, error) {
 	loc := now.Location()
 	periodStart := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, loc)
 	prevMonthStart := periodStart.AddDate(0, -1, 0)
-	prevMonthEnd := periodStart.AddDate(0, 0, -1)
-	prevYear, _, _ := prevMonthStart.Date()
+	prevYear, prevMonthEnum, _ := prevMonthStart.Date()
 
 	var totalGanti, totalBonus, totalDenda, totalCashbon float64
 	_ = r.db.QueryRowContext(
@@ -104,68 +167,71 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 	}
 	tmk := domain.TunjanganMasaKerja(tglMasukDT, now)
 
-	holidays := r.loadHolidays(ctx, year, prevYear)
-
-	jatah := 0
-	_ = r.db.QueryRowContext(ctx, `SELECT COALESCE(jumlah, 0) FROM jatah_cuti_tahunan WHERE tahun = ? LIMIT 1`, prevYear).Scan(&jatah)
-	if tglMasukDT.IsZero() || tglMasukDT.AddDate(0, 6, 0).After(prevMonthEnd) {
-		jatah = 0
-	}
-
-	startPrevYear := time.Date(prevYear, time.January, 1, 0, 0, 0, 0, loc)
-	cutiYTD := 0
-	cutiPrevMonth := 0
-
-	rowsCuti, err := r.db.QueryContext(
-		ctx,
-		`SELECT DATE_FORMAT(tgl_mulai, '%Y-%m-%d'), DATE_FORMAT(tgl_selesai, '%Y-%m-%d')
-		 FROM cuti
-		 WHERE nip = ? AND verif = 'Disetujui' AND potong_gaji = 1
-		   AND deleted_at IS NULL
-		   AND tgl_selesai >= ? AND tgl_mulai <= ?`,
-		emp.NIP, startPrevYear.Format("2006-01-02"), prevMonthEnd.Format("2006-01-02"),
+	// <= Des 2026: pakai M-1 (/ 26)
+	// Jan 2027 (transisi): GABUNG kelebihan cuti Des 2026 (/ 26) + pro-rate berjalan Jan 2027 (Gapok / 25)
+	// >= Feb 2027: langsung potong bulan berjalan itu juga (year, month) dengan Gapok / 25
+	isNewPayslipRule := domain.IsAttendanceLeaveRuleActive(year)
+	isCombinedJan2027 := year == domain.AttendanceLeaveCutoffYear && month == 1
+	var (
+		jatah                  int
+		cutiYTD                int
+		cutiPrevMonth          int
+		potongAbsensiBulanLalu int
+		sisaMenitCarrySlip     int
+		free300ActiveSlip      bool
+		free300RemSlip         int
+		hariDendaLegacy        int
+		dendaCutiLegacy        float64
+		hariDendaNew           int
+		dendaCutiNew           float64
+		hariDenda              int
+		dendaCuti              float64
 	)
-	if err == nil {
-		defer rowsCuti.Close()
-		for rowsCuti.Next() {
-			var sStr, eStr string
-			if rowsCuti.Scan(&sStr, &eStr) != nil {
-				continue
-			}
-			sDT, err1 := time.ParseInLocation("2006-01-02", sStr, loc)
-			eDT, err2 := time.ParseInLocation("2006-01-02", eStr, loc)
-			if err1 != nil || err2 != nil {
-				continue
-			}
-			sYTD := sDT
-			if sYTD.Before(startPrevYear) {
-				sYTD = startPrevYear
-			}
-			eYTD := eDT
-			if eYTD.After(prevMonthEnd) {
-				eYTD = prevMonthEnd
-			}
-			cutiYTD += domain.CountWorkdays(sYTD, eYTD, holidays)
 
-			sBln := sDT
-			if sBln.Before(prevMonthStart) {
-				sBln = prevMonthStart
-			}
-			cutiPrevMonth += domain.CountWorkdays(sBln, eYTD, holidays)
+	if !isNewPayslipRule {
+		jatah, cutiYTD, cutiPrevMonth, hariDenda, dendaCuti = r.computeLegacyMonthLeavePenalty(
+			ctx, emp, prevYear, int(prevMonthEnum), gajiPokok, tunJabatan, tmk, loc,
+		)
+	} else {
+		if isCombinedJan2027 {
+			_, _, _, hariDendaLegacy, dendaCutiLegacy = r.computeLegacyMonthLeavePenalty(
+				ctx, emp, domain.AttendanceLeaveCutoffYear-1, 12, gajiPokok, tunJabatan, tmk, loc,
+			)
 		}
-	}
+		cycleStart, cycleEnd := domain.PayrollCycleWindow(year, month, loc)
+		holidaysCurr := r.loadHolidays(ctx, cycleStart.Year(), cycleEnd.Year())
+		rowsCurrCuti, errCurr := r.db.QueryContext(
+			ctx,
+			`SELECT DATE_FORMAT(tgl_mulai, '%Y-%m-%d'), DATE_FORMAT(tgl_selesai, '%Y-%m-%d')
+			 FROM cuti
+			 WHERE nip = ? AND verif = 'Disetujui' AND potong_gaji = 1
+			   AND deleted_at IS NULL
+			   AND tgl_selesai >= ? AND tgl_mulai <= ?`,
+			emp.NIP, cycleStart.Format("2006-01-02"), cycleEnd.Format("2006-01-02"),
+		)
+		if errCurr == nil {
+			defer rowsCurrCuti.Close()
+			for rowsCurrCuti.Next() {
+				var sStr, eStr string
+				if rowsCurrCuti.Scan(&sStr, &eStr) != nil {
+					continue
+				}
+				sDT, err1 := time.ParseInLocation("2006-01-02", sStr, loc)
+				eDT, err2 := time.ParseInLocation("2006-01-02", eStr, loc)
+				if err1 != nil || err2 != nil {
+					continue
+				}
+				if sDT.Before(cycleStart) {
+					sDT = cycleStart
+				}
+				if eDT.After(cycleEnd) {
+					eDT = cycleEnd
+				}
+				cutiPrevMonth += domain.CountWorkdays(sDT, eDT, holidaysCurr)
+			}
+		}
 
-	isNewPayslipRule := domain.IsAttendanceLeaveRuleActive(prevYear)
-	potongAbsensiBulanLalu := 0
-	sisaMenitCarrySlip := 0
-	free300ActiveSlip := false
-	free300RemSlip := 0
-	hariDenda := 0
-	dendaCuti := 0.0
-
-	if isNewPayslipRule {
-		_, prevMonthEnum, _ := prevMonthStart.Date()
-		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, prevYear, int(prevMonthEnum), now); penErr == nil && absPen != nil {
+		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, year, month, now); penErr == nil && absPen != nil {
 			jatah = absPen.JatahEfektif
 			cutiYTD = absPen.YTDTotalTerpakai
 			potongAbsensiBulanLalu = absPen.TotalLeaveDeducted
@@ -173,13 +239,13 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 			sisaMenitCarrySlip = absPen.CarryOutMinutes
 			free300ActiveSlip = absPen.Free300Active
 			free300RemSlip = absPen.Free300Remaining
-			hariDenda = absPen.OverflowDaysMonth
-			if hariDenda > 0 {
-				dendaCuti = gajiPokok / 25.0 * float64(hariDenda)
+			hariDendaNew = absPen.OverflowDaysMonth
+			if hariDendaNew > 0 {
+				dendaCutiNew = gajiPokok / 25.0 * float64(hariDendaNew)
 			}
 		}
-	} else {
-		hariDenda, dendaCuti = domain.ComputeLeavePenaltyForYear(prevYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiPrevMonth)
+		hariDenda = hariDendaLegacy + hariDendaNew
+		dendaCuti = dendaCutiLegacy + dendaCutiNew
 	}
 
 	pendapatan := []PayslipLineItem{
@@ -202,7 +268,16 @@ func (r *MySQLRepo) GetPayslip(ctx context.Context, emp *Employee, year, month i
 	if totalDenda > 0 {
 		potongan = append(potongan, PayslipLineItem{Deskripsi: "Denda", Jumlah: totalDenda, JumlahFormatted: domain.FormatRupiah(totalDenda)})
 	}
-	if dendaCuti > 0 {
+	if isCombinedJan2027 {
+		if dendaCutiLegacy > 0 {
+			descLeg := fmt.Sprintf("Denda Cuti Des 2026 (%d hari lebih)", hariDendaLegacy)
+			potongan = append(potongan, PayslipLineItem{Deskripsi: descLeg, Jumlah: dendaCutiLegacy, JumlahFormatted: domain.FormatRupiah(dendaCutiLegacy)})
+		}
+		if dendaCutiNew > 0 {
+			descNew := fmt.Sprintf("Denda Cuti Jan 2027 (%d hari lebih)", hariDendaNew)
+			potongan = append(potongan, PayslipLineItem{Deskripsi: descNew, Jumlah: dendaCutiNew, JumlahFormatted: domain.FormatRupiah(dendaCutiNew)})
+		}
+	} else if dendaCuti > 0 {
 		desc := fmt.Sprintf("Denda Cuti (%d hari lebih)", hariDenda)
 		potongan = append(potongan, PayslipLineItem{Deskripsi: desc, Jumlah: dendaCuti, JumlahFormatted: domain.FormatRupiah(dendaCuti)})
 	}

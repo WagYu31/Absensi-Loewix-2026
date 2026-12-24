@@ -46,6 +46,7 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
     "staff/validasi-absen.php"
     "staff/detail-absen.php"
     "staff/denda.php"
+    "staff/process_cuti.php"
     "staff/rekap_cuti.php"
     "staff/slip-gaji.php"
     "staff/penggajian.php"
@@ -131,6 +132,57 @@ if [[ -f "${ANDROID_META}" ]] && command -v php >/dev/null 2>&1 && command -v cu
       echo "==> 1b2. APK ${APK_FILE} sudah up-to-date."
     fi
   fi
+fi
+
+# Pastikan data master 2027 (Jatah Cuti 2027 & Hari Libur Nasional 2027) tersedia secara idempoten
+if [[ -f "${CONN_PHP}" ]] && command -v php >/dev/null 2>&1; then
+  echo "==> 1d. Memastikan Jatah Cuti 2027 & Kalender Libur Nasional 2027 tersedia..."
+  php -r '
+    $connPath = $argv[1];
+    include $connPath;
+    if (!isset($conn) || !($conn instanceof mysqli)) { exit(0); }
+
+    $resJ = $conn->query("SELECT id FROM jatah_cuti_tahunan WHERE tahun = '\''2027'\'' LIMIT 1");
+    if ($resJ && $resJ->num_rows === 0) {
+      $conn->query("INSERT INTO jatah_cuti_tahunan (tahun, jumlah) VALUES ('\''2027'\'', 12)");
+      echo "    + jatah_cuti_tahunan 2027 = 12 (efektif 12+3 = 15 hari)\n";
+    }
+
+    $holidays2027 = [
+      ["2027-01-01", "Tahun Baru Masehi 2027"],
+      ["2027-01-05", "Isra Mikraj Nabi Muhammad SAW 1448 H"],
+      ["2027-02-06", "Tahun Baru Imlek 2578 Kongzili"],
+      ["2027-03-08", "Hari Suci Nyepi (Tahun Baru Saka 1949)"],
+      ["2027-03-10", "Hari Raya Idul Fitri 1448 H"],
+      ["2027-03-11", "Hari Raya Idul Fitri 1448 H"],
+      ["2027-03-26", "Wafat Yesus Kristus"],
+      ["2027-03-28", "Kebangkitan Yesus Kristus (Paskah)"],
+      ["2027-05-01", "Hari Buruh Internasional"],
+      ["2027-05-06", "Kenaikan Yesus Kristus"],
+      ["2027-05-17", "Hari Raya Idul Adha 1448 H"],
+      ["2027-05-20", "Hari Raya Waisak 2571 BE"],
+      ["2027-06-01", "Hari Lahir Pancasila"],
+      ["2027-06-06", "Tahun Baru Islam 1449 H"],
+      ["2027-08-15", "Maulid Nabi Muhammad SAW 1449 H"],
+      ["2027-08-17", "Hari Kemerdekaan Republik Indonesia"],
+      ["2027-12-25", "Kelahiran Yesus Kristus (Natal)"],
+    ];
+    $stmtChk = $conn->prepare("SELECT id FROM kalender_kerja WHERE tanggal_merah = ? LIMIT 1");
+    $stmtIns = $conn->prepare("INSERT INTO kalender_kerja (tanggal_merah, libur, keterangan) VALUES (?, '\''yes'\'', ?)");
+    $added = 0;
+    if ($stmtChk && $stmtIns) {
+      foreach ($holidays2027 as $h) {
+        $stmtChk->bind_param("s", $h[0]);
+        $stmtChk->execute();
+        if ($stmtChk->get_result()->num_rows === 0) {
+          $stmtIns->bind_param("ss", $h[0], $h[1]);
+          $stmtIns->execute();
+          $added++;
+        }
+      }
+    }
+    echo "    + kalender_kerja 2027: " . $added . " hari libur nasional baru ditambahkan.\n";
+  ' "${CONN_PHP}" || echo "PERINGATAN: Gagal menyemai data master 2027 (cek secara manual di Kelola Jatah Cuti / Kalender Kerja)."
 fi
 
 # Install / update Face Recognition Service (YuNet + SFace pada 127.0.0.1:8091)

@@ -149,8 +149,11 @@ $stats['batas_bulanan'] = 0;
 $stats['terpakai_bulanan'] = 0;
 $stats['sisa_hak_bulan'] = 0;
 $stats['prorate_ytd'] = 0;
-if (isAttendanceLeaveRuleActive($current_year, (int)date('n')) && !empty($emp_row_cuti)) {
-    $abs_cuti_res = computeAttendanceLeaveForEmployee($conn, $emp_row_cuti, (int)$current_year, (int)date('n'));
+$cutoff_month_cuti = ((int)$current_year === (int)date('Y'))
+    ? (int)date('n')
+    : (((int)$current_year < (int)date('Y')) ? 12 : 1);
+if (isAttendanceLeaveRuleActive($current_year, $cutoff_month_cuti) && !empty($emp_row_cuti)) {
+    $abs_cuti_res = computeAttendanceLeaveForEmployee($conn, $emp_row_cuti, (int)$current_year, $cutoff_month_cuti);
     if (isset($abs_cuti_res['jatah_efektif'])) {
         $stats['jatah'] = (int)$abs_cuti_res['jatah_efektif'];
     }

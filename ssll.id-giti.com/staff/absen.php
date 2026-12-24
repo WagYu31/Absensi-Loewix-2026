@@ -247,7 +247,7 @@ if ($res_kar_drop) {
                             <div class="col-6 col-md-2">
                                 <label for="tahun" class="form-label fw-bold text-secondary small mb-1"><i class="fa-solid fa-calendar-days me-1 text-primary"></i>Tahun</label>
                                 <select id="tahun" name="tahun" class="form-select rounded-3">
-                                    <?php $tahunSekarang = date('Y'); for ($i = $tahunSekarang; $i >= $tahunSekarang - 10; $i--): ?>
+                                    <?php $tahunSekarang = date('Y'); for ($i = $tahunSekarang + 1; $i >= $tahunSekarang - 10; $i--): ?>
                                         <option value="<?php echo $i; ?>" <?php if ($i == $tahun) echo 'selected'; ?>><?php echo $i; ?></option>
                                     <?php endfor; ?>
                                 </select>
@@ -312,10 +312,12 @@ if ($res_kar_drop) {
                         </div>
                     </div>
 
-                    <?php if ($is_new_leave_rule): ?>
+                    <?php if ($is_new_leave_rule):
+                        $cycleInfoAbsen = getPayrollCycleWindow((int)$tahun, (int)$bulan);
+                    ?>
                     <div class="alert alert-info border-0 rounded-0 mb-0 px-3 py-2 small" style="background: rgba(14, 165, 233, 0.08); color: #0369a1; border-bottom: 1px solid rgba(14, 165, 233, 0.18) !important;">
                         <i class="fa-solid fa-circle-info me-1.5"></i>
-                        <strong>Kebijakan Baru (Mulai 1 Jan 2027):</strong> Tidak ada kuota gratis telat bulanan & denda Rupiah absensi. Jatah cuti tahunan <strong>12 + 3 free = 15 hari</strong>. Setiap <strong>480 menit</strong> telat = potong 1 cuti (sisa dibawa ke bln berikut) &amp; <strong>lupa absen masuk = potong 1 cuti</strong> (lupa pulang tidak potong). Setelah 15 cuti habis, aktif <strong>Free 300 menit</strong> sebelum dipotong gaji (/ 25).
+                        <strong>Cut-Off H-3 Gajian (<?php echo htmlspecialchars($cycleInfoAbsen['label']); ?>):</strong> Tidak ada kuota gratis telat bulanan &amp; denda Rupiah absensi. Jatah cuti tahunan <strong>12 + 3 free = 15 hari</strong>. Setiap <strong>480 menit</strong> telat = potong 1 cuti (sisa dibawa ke siklus berikut) &amp; <strong>lupa absen masuk = potong 1 cuti</strong> (lupa pulang tidak potong). Setelah 15 cuti habis, aktif <strong>Free 300 menit</strong> sebelum dipotong gaji (/ 25).
                     </div>
                     <?php endif; ?>
 

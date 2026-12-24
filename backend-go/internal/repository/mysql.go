@@ -420,6 +420,10 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 		pin = emp.NIP
 	}
 
+	cycleStart, cycleEnd := domain.PayrollCycleWindow(year, month, loc)
+	startDT := cycleStart.Format("2006-01-02") + " 00:00:00"
+	endDT := cycleEnd.Format("2006-01-02") + " 23:59:59"
+
 	query := `
 		SELECT
 			LOWER(COALESCE(tipe_absen, '')) AS tipe_absen,
@@ -432,8 +436,7 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 			tgl_absen AS full_datetime
 		FROM absen_manual
 		WHERE (nip = ? OR nip = ? OR nip = ? OR pin = ? OR pin = ?)
-		  AND MONTH(tgl_absen) = ?
-		  AND YEAR(tgl_absen) = ?
+		  AND tgl_absen BETWEEN ? AND ?
 
 		UNION ALL
 
@@ -448,16 +451,15 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 			STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s') AS full_datetime
 		FROM absen
 		WHERE (nip = ? OR nip = ? OR pin = ? OR pin = ?)
-		  AND MONTH(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s')) = ?
-		  AND YEAR(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s')) = ?
+		  AND STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s') BETWEEN ? AND ?
 
 		ORDER BY full_datetime ASC
 	`
 
 	rows, err := r.db.QueryContext(
 		ctx, query,
-		emp.NIP, nik, pin, pin, nik, month, year,
-		nik, emp.NIP, pin, nik, month, year,
+		emp.NIP, nik, pin, pin, nik, startDT, endDT,
+		nik, emp.NIP, pin, nik, startDT, endDT,
 	)
 	if err != nil {
 		return nil, err
@@ -765,65 +767,22 @@ func (r *MySQLRepo) GetDashboardMetrics(ctx context.Context, emp *Employee, now 
 	}
 	tmk := domain.TunjanganMasaKerja(tglMasukDT, now)
 
-	// Denda cuti bulan lalu (sesuai data.php / riwayat-gaji.php / penggajian.php)
-	jatah := 0
-	_ = r.db.QueryRowContext(ctx, `SELECT COALESCE(jumlah, 0) FROM jatah_cuti_tahunan WHERE tahun = ? LIMIT 1`, lmYear).Scan(&jatah)
-	if tglMasukDT.IsZero() || tglMasukDT.AddDate(0, 6, 0).After(lastMonthEnd) {
-		jatah = 0
-	}
-
-	startYearDT := time.Date(lmYear, time.January, 1, 0, 0, 0, 0, loc)
-	cutiYTD := 0
-	cutiBln := 0
-	rowsCutiPen, err := r.db.QueryContext(
-		ctx,
-		`SELECT DATE_FORMAT(tgl_mulai, '%Y-%m-%d'), DATE_FORMAT(tgl_selesai, '%Y-%m-%d')
-		 FROM cuti
-		 WHERE nip = ? AND verif = 'Disetujui' AND potong_gaji = 1
-		   AND deleted_at IS NULL
-		   AND tgl_selesai >= ? AND tgl_mulai <= ?`,
-		emp.NIP, startYearDT.Format("2006-01-02"), lastMonthEnd.Format("2006-01-02"),
-	)
-	if err == nil {
-		defer rowsCutiPen.Close()
-		for rowsCutiPen.Next() {
-			var sStr, eStr string
-			if rowsCutiPen.Scan(&sStr, &eStr) != nil {
-				continue
-			}
-			sDT, err1 := time.ParseInLocation("2006-01-02", sStr, loc)
-			eDT, err2 := time.ParseInLocation("2006-01-02", eStr, loc)
-			if err1 != nil || err2 != nil {
-				continue
-			}
-			sYTD := sDT
-			if sYTD.Before(startYearDT) {
-				sYTD = startYearDT
-			}
-			eYTD := eDT
-			if eYTD.After(lastMonthEnd) {
-				eYTD = lastMonthEnd
-			}
-			cutiYTD += domain.CountWorkdays(sYTD, eYTD, holidaysForLeave)
-
-			sBln := sDT
-			if sBln.Before(lastMonthStart) {
-				sBln = lastMonthStart
-			}
-			cutiBln += domain.CountWorkdays(sBln, eYTD, holidaysForLeave)
-		}
-	}
-
+	// Potongan cuti/pro-rate untuk periode gajian berjalan (sama persis dengan GetPayslip & penggajian.php)
 	var dendaCuti float64
-	if domain.IsAttendanceLeaveRuleActive(lmYear) {
-		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, lmYear, int(lmMonth), now); penErr == nil && absPen != nil {
+	if !domain.IsAttendanceLeaveRuleActive(currYear) {
+		_, _, _, _, dendaCuti = r.computeLegacyMonthLeavePenalty(ctx, emp, lmYear, int(lmMonth), gajiPokok, tunJabatan, tmk, loc)
+	} else {
+		if currYear == domain.AttendanceLeaveCutoffYear && int(currMonth) == 1 {
+			_, _, _, _, dendaLeg := r.computeLegacyMonthLeavePenalty(ctx, emp, domain.AttendanceLeaveCutoffYear-1, 12, gajiPokok, tunJabatan, tmk, loc)
+			dendaCuti += dendaLeg
+		}
+		if absPen, penErr := r.ComputeAttendancePenaltySummary(ctx, emp, currYear, int(currMonth), now); penErr == nil && absPen != nil {
 			if absPen.OverflowDaysMonth > 0 {
-				dendaCuti = gajiPokok / 25.0 * float64(absPen.OverflowDaysMonth)
+				dendaCuti += gajiPokok / 25.0 * float64(absPen.OverflowDaysMonth)
 			}
 		}
-	} else {
-		_, dendaCuti = domain.ComputeLeavePenaltyForYear(lmYear, gajiPokok, tunJabatan, tmk, jatah, cutiYTD, cutiBln)
 	}
+	_ = holidaysForLeave
 	totalTunjLain := totalGanti + totalBonus
 	gajiBersih := gajiPokok + tunJabatan + tmk + totalTunjLain - totalDenda - dendaCuti - totalCashbon - gaji1
 

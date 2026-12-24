@@ -131,9 +131,11 @@ type MonthlyLeaveLedgerInput struct {
 	Month                int
 	EffectiveQuota       int
 	EligibleForPostQuota bool
+	PrevYearTailOverflow int
 	PaidLeaveDays        int
 	RawLateMinutes       int
 	MissingCheckInCount  int
+	IsYearEndTail        bool
 }
 
 // MonthlyLeaveLedgerResult adalah hasil bulanan lengkap setelah memperhitungkan metode +2, 12+3 cuti, 480m, carry-over, dan free 300m.
@@ -179,6 +181,7 @@ func SimulateYearlyLeaveLedger(inputs []MonthlyLeaveLedgerInput) []MonthlyLeaveL
 	for _, in := range inputs {
 		if in.Year != currYear {
 			currYear = in.Year
+			carry = 0
 			quotaRem = in.EffectiveQuota
 			ytdOverflowAfterQuota = 0
 			ytdProrateDays = 0
@@ -193,12 +196,15 @@ func SimulateYearlyLeaveLedger(inputs []MonthlyLeaveLedgerInput) []MonthlyLeaveL
 		missIn := max(0, in.MissingCheckInCount)
 		paidLeave := max(0, in.PaidLeaveDays)
 		totalMenit := carry + rawLate
-		overflow := 0
+		overflow := max(0, in.PrevYearTailOverflow)
 
 		// 1. Batas bulanan (Jan=3, Feb=4, Mar=5, Apr..Des=6 hr/bln) berlaku gabungan untuk:
 		//    pengajuan cuti + lupa absen masuk + konversi telat 480 menit.
 		monthlyCap := MonthlyLeaveRequestCap(in.EffectiveQuota, in.Year, in.Month)
 		monthUsedFromCap := 0
+		if in.IsYearEndTail && len(out) > 0 && out[len(out)-1].Year == in.Year && out[len(out)-1].Month == 12 {
+			monthUsedFromCap = out[len(out)-1].MonthlyCapUsedYTD
+		}
 
 		consumeFromMonthlyAndAnnual := func(days int) (covered int, overCap int, overQuota int) {
 			if days <= 0 {
@@ -389,6 +395,32 @@ func LastSaturdayOfMonth(year int, month time.Month, loc *time.Location) time.Ti
 		d = d.AddDate(0, 0, -1)
 	}
 	return d
+}
+
+// PayrollCycleCutoffDate mengembalikan tanggal tutup buku H-3 sebelum Sabtu terakhir (hari Rabu).
+func PayrollCycleCutoffDate(year int, month time.Month, loc *time.Location) time.Time {
+	return LastSaturdayOfMonth(year, month, loc).AddDate(0, 0, -3)
+}
+
+// PayrollCycleWindow mengembalikan rentang [start, end] inklusif untuk siklus absensi & cuti pada (year, month).
+// Untuk <= 2026: tanggal 1 s/d akhir bulan kalender.
+// Untuk >= 2027:
+//   - Bulan 1 (Januari): 1 Jan YYYY s/d Rabu H-3 sebelum Sabtu gajian Januari.
+//   - Bulan 2..12: Kamis (H-2 bulan lalu) s/d Rabu (H-3 sebelum Sabtu gajian bulan ini).
+func PayrollCycleWindow(year, month int, loc *time.Location) (start, end time.Time) {
+	if !IsAttendanceLeaveRuleActive(year) {
+		s := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, loc)
+		e := s.AddDate(0, 1, -1)
+		return s, e
+	}
+	end = PayrollCycleCutoffDate(year, time.Month(month), loc)
+	if month <= 1 {
+		start = time.Date(year, time.January, 1, 0, 0, 0, 0, loc)
+	} else {
+		prevCut := PayrollCycleCutoffDate(year, time.Month(month-1), loc)
+		start = prevCut.AddDate(0, 0, 1)
+	}
+	return start, end
 }
 
 // FormatRupiah memformat angka ke "Rp 5.200.000".

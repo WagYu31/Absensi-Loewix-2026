@@ -331,70 +331,10 @@ if ($employee_dash) {
     $tunJabatan_dash = ($emp_gaji_dash && !empty($emp_gaji_dash['tunjangan_jabatan'])) ? (float)$emp_gaji_dash['tunjangan_jabatan'] : 0;
 
     // --- Denda Cuti (logika sama persis dengan riwayat-gaji.php / slip-gaji.php) ---
-    $denda_cuti_dash = 0;
-    $prev_dt_dash = (new DateTime("$current_year_dash-$current_month_dash-01"))->modify('-1 month');
-    $bln_prev_dash = $prev_dt_dash->format('m');
-    $thn_prev_dash = $prev_dt_dash->format('Y');
-    $end_prev_dash = $prev_dt_dash->format('Y-m-t');
-    $start_year_dash = "$thn_prev_dash-01-01";
-    $start_prev_dash = "$thn_prev_dash-$bln_prev_dash-01";
-
-    $libur_dash = [];
-    $st_lib = $conn->prepare("SELECT tanggal_merah FROM kalender_kerja WHERE libur = 'yes' AND (YEAR(tanggal_merah) = ? OR YEAR(tanggal_merah) = ?) AND deleted_at IS NULL");
-    $st_lib->bind_param("ss", $current_year_dash, $thn_prev_dash);
-    $st_lib->execute();
-    $rs_lib = $st_lib->get_result();
-    while ($rl = $rs_lib->fetch_assoc()) $libur_dash[$rl['tanggal_merah']] = true;
-    $st_lib->close();
-
-    $hari_kerja_cuti_dash = function ($a, $b) use ($libur_dash) {
-        if (empty($a) || empty($b) || $a > $b) return 0;
-        $n = 0;
-        $e = (new DateTime($b))->modify('+1 day');
-        foreach (new DatePeriod(new DateTime($a), new DateInterval('P1D'), $e) as $d) {
-            if ($d->format('N') != 7 && !isset($libur_dash[$d->format('Y-m-d')])) $n++;
-        }
-        return $n;
-    };
-
-    $jatah_dash = 0;
-    $st_j = $conn->prepare("SELECT jumlah FROM jatah_cuti_tahunan WHERE tahun = ? LIMIT 1");
-    $st_j->bind_param("s", $thn_prev_dash);
-    $st_j->execute();
-    if ($rj = $st_j->get_result()->fetch_assoc()) $jatah_dash = (int)$rj['jumlah'];
-    $st_j->close();
-    $tgl_masuk_dash = $employee_dash['tanggal_masuk'] ?? '';
-    if (empty($tgl_masuk_dash) || $tgl_masuk_dash == '0000-00-00' || (new DateTime($tgl_masuk_dash))->modify('+6 months') > new DateTime($end_prev_dash)) {
-        $jatah_dash = 0;
-    }
-
-    $cuti_ytd_dash = 0;
-    $cuti_bln_dash = 0;
-    $st_c = $conn->prepare("SELECT tgl_mulai, tgl_selesai FROM cuti WHERE nip = ? AND verif = 'Disetujui' AND potong_gaji = 1 AND deleted_at IS NULL AND tgl_selesai >= ? AND tgl_mulai <= ?");
-    $st_c->bind_param("sss", $nip, $start_year_dash, $end_prev_dash);
-    $st_c->execute();
-    $rs_c = $st_c->get_result();
-    while ($rc = $rs_c->fetch_assoc()) {
-        $cuti_ytd_dash += $hari_kerja_cuti_dash(max($rc['tgl_mulai'], $start_year_dash), min($rc['tgl_selesai'], $end_prev_dash));
-        $cuti_bln_dash += $hari_kerja_cuti_dash(max($rc['tgl_mulai'], $start_prev_dash), min($rc['tgl_selesai'], $end_prev_dash));
-    }
-    $st_c->close();
-
     include_once __DIR__ . '/../attendance_penalty_helper.php';
-    if (isAttendanceLeaveRuleActive((int)$thn_prev_dash, (int)$bln_prev_dash)) {
-        $abs_dash = computeAttendanceLeaveForEmployee($conn, $employee_dash, (int)$thn_prev_dash, (int)$bln_prev_dash);
-        $hari_denda_cuti_dash = (int)($abs_dash['hari_denda_bulan'] ?? 0);
-    } else {
-        $sisa_sebelum_dash = $jatah_dash - ($cuti_ytd_dash - $cuti_bln_dash);
-        $hari_denda_cuti_dash = ($sisa_sebelum_dash < $cuti_bln_dash) ? $cuti_bln_dash - max(0, $sisa_sebelum_dash) : 0;
-    }
-    if ($hari_denda_cuti_dash > 0) {
-        $pembagi_hari_dash = getLeavePenaltyWorkdaysDivisor((int)$thn_prev_dash);
-        $dasar_denda_dash = isAttendanceLeaveRuleActive((int)$thn_prev_dash, (int)$bln_prev_dash)
-            ? $gajiIt_dash
-            : ($gajiIt_dash + $tunJabatan_dash + $tunjangan_masa_kerja_dash);
-        $denda_cuti_dash = $dasar_denda_dash / $pembagi_hari_dash * $hari_denda_cuti_dash;
-    }
+    $ded_map_dash = computePayrollLeaveDeductionMap($conn, [$employee_dash], (int)$current_year_dash, (int)$current_month_dash);
+    $ded_dash = $ded_map_dash[$nip] ?? [];
+    $denda_cuti_dash = calculatePayrollLeavePenaltyRupiah($ded_dash, (float)$gajiIt_dash, (float)$tunJabatan_dash, (float)$tunjangan_masa_kerja_dash);
 
     $totalGaji_dash = $gajiIt_dash +
         $tunJabatan_dash +

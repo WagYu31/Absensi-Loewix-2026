@@ -15,9 +15,15 @@ $tahun = $_REQUEST['tahun'] ?? date('Y');
 $selected_karyawan = $_REQUEST['karyawan'] ?? '';
 
 $periode_gaji_denda_dt = new DateTime("$tahun-$bulan-01");
-$periode_absensi_dt = (clone $periode_gaji_denda_dt)->modify('-1 month');
-$absensi_bulan = (int)$periode_absensi_dt->format('m');
-$absensi_tahun = (int)$periode_absensi_dt->format('Y');
+if (isAttendanceLeaveRuleActive((int)$tahun, (int)$bulan)) {
+    // Mulai Jan 2027: konversi potong cuti & pro-rate berjalan pada bulan itu juga
+    $absensi_bulan = (int)$bulan;
+    $absensi_tahun = (int)$tahun;
+} else {
+    $periode_absensi_dt = (clone $periode_gaji_denda_dt)->modify('-1 month');
+    $absensi_bulan = (int)$periode_absensi_dt->format('m');
+    $absensi_tahun = (int)$periode_absensi_dt->format('Y');
+}
 $is_new_leave_rule_denda = isAttendanceLeaveRuleActive($absensi_tahun, $absensi_bulan);
 
 $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April', '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus', '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'];
@@ -276,12 +282,14 @@ if ($result_locked && $result_locked->num_rows > 0) {
                     </div>
                 </div>
 
-                <?php if ($is_new_leave_rule_denda): ?>
+                <?php if ($is_new_leave_rule_denda):
+                    $cycleInfoDenda = getPayrollCycleWindow($absensi_tahun, $absensi_bulan);
+                ?>
                 <div class="alert alert-info border-0 rounded-4 shadow-sm mb-4 px-4 py-3 d-flex align-items-start gap-3" style="background: #eff6ff; color: #1e3a8a; border-left: 4px solid #2563eb !important;">
                     <i class="fa-solid fa-calendar-minus fs-4 text-primary mt-1"></i>
                     <div class="small">
-                        <strong>Kebijakan Baru Mulai 1 Jan 2027 (Periode Absensi <?php echo ($bulanNames[sprintf('%02d', $absensi_bulan)] ?? $absensi_bulan) . ' ' . $absensi_tahun; ?>):</strong><br>
-                        Keterlambatan &amp; lupa absen masuk tidak lagi menghasilkan denda Rupiah otomatis di halaman ini. Setiap <strong>480 menit</strong> telat = potong 1 cuti (sisa menit terbawa ke bulan berikut) &amp; <strong>lupa absen masuk</strong> = potong 1 cuti (lupa absen pulang tidak memotong cuti). Hanya denda manual (bila ada) yang tercatat pada tabel di bawah.
+                        <strong>Kebijakan Baru Mulai 1 Jan 2027 — Cut-Off H-3 Gajian (<?php echo htmlspecialchars($cycleInfoDenda['label']); ?>):</strong><br>
+                        Keterlambatan &amp; lupa absen masuk pada siklus ini langsung memotong jatah cuti / pro-rate di gajian bulan ini juga (480 menit telat = 1 cuti; lupa absen masuk = 1 cuti; lupa pulang tidak memotong cuti). Tabel di bawah tetap menampilkan denda manual (serta sisa Denda Rupiah Desember 2026 khusus pada periode Januari 2027).
                     </div>
                 </div>
                 <?php endif; ?>
@@ -349,7 +357,7 @@ if ($result_locked && $result_locked->num_rows > 0) {
                                 <label for="tahun" class="form-label fw-bold text-secondary small mb-1"><i class="fa-solid fa-calendar-days me-1 text-primary"></i> Tahun</label>
                                 <select id="tahun" name="tahun" class="form-select rounded-3">
                                     <?php $currentYear = date('Y');
-                                    for ($i = $currentYear; $i >= $currentYear - 10; $i--): ?>
+                                    for ($i = $currentYear + 1; $i >= $currentYear - 10; $i--): ?>
                                         <option value="<?php echo $i; ?>" <?php if($i == $tahun) echo 'selected'; ?>><?php echo $i; ?></option>
                                     <?php endfor; ?>
                                 </select>
