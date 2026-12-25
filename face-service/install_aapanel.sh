@@ -61,9 +61,8 @@ systemctl daemon-reload
 systemctl enable loewix-face
 systemctl restart loewix-face
 
-sleep 2
 echo "==> 5. Verifikasi loewix-face health endpoint..."
 systemctl is-active loewix-face
-curl -fsS http://127.0.0.1:8091/health
+curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8091/health
 echo ""
 echo "SELESAI! Face Recognition Service aktif di http://127.0.0.1:8091"

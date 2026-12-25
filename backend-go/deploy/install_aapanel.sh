@@ -682,10 +682,9 @@ systemctl daemon-reload
 systemctl enable absensi-api
 systemctl restart absensi-api
 
-sleep 2
 echo "==> 5. Cek status service & health endpoint lokal..."
 systemctl is-active absensi-api
-curl -fsS http://127.0.0.1:8080/api/v1/health
+curl -fsS --retry 8 --retry-delay 1 --retry-connrefused http://127.0.0.1:8080/api/v1/health
 echo ""
 echo "SELESAI! Go API sudah aktif di http://127.0.0.1:8080"
 echo "Langkah terakhir: pastikan blok location ^~ /api/v1/ dari backend-go/deploy/nginx-api.conf sudah ditambahkan di Nginx Config ssll.id-giti.com di aaPanel."
