@@ -96,11 +96,11 @@ function callAbsensiApi(string $method, string $path, string $token = '', ?array
 $todayYmd = date('Y-m-d');
 $createdPhotos = [];
 $cleanTodayTest001 = function () use ($conn, $baseDir, $todayYmd, &$createdPhotos) {
-    $resF = $conn->query("SELECT foto FROM absen_manual WHERE (nip = 'TEST001' OR pin = 'TEST001') AND DATE(tgl_absen) = '" . $conn->real_escape_string($todayYmd) . "'");
+    $resF = $conn->query("SELECT image FROM absen_manual WHERE (nip = 'TEST001' OR pin = 'TEST001') AND DATE(tgl_absen) = '" . $conn->real_escape_string($todayYmd) . "'");
     if ($resF) {
         while ($rf = $resF->fetch_assoc()) {
-            if (!empty($rf['foto'])) {
-                $createdPhotos[] = basename((string)$rf['foto']);
+            if (!empty($rf['image'])) {
+                $createdPhotos[] = basename((string)$rf['image']);
             }
         }
     }
