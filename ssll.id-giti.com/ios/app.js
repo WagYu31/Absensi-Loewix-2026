@@ -158,6 +158,49 @@ function applyThemePreference(mode) {
   }
 }
 
+function isEffectiveDarkMode() {
+  const pref = getThemePreference();
+  if (pref === 'dark') return true;
+  if (pref === 'light') return false;
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+
+function compactIndonesianDate(raw) {
+  let res = String(raw || '-');
+  const map = [
+    ['Januari', 'Jan'], ['Februari', 'Feb'], ['Maret', 'Mar'],
+    ['April', 'Apr'], ['Agustus', 'Agu'], ['September', 'Sep'],
+    ['Oktober', 'Okt'], ['November', 'Nov'], ['Desember', 'Des'],
+  ];
+  for (const [full, short] of map) res = res.replaceAll(full, short);
+  return res;
+}
+
+function shortTime(jam) {
+  if (!jam) return '--:--';
+  const parts = String(jam).trim().split(':');
+  return parts.length >= 2 ? `${parts[0]}:${parts[1]}` : String(jam);
+}
+
+function shiftDisplayName(code) {
+  const c = String(code || '').trim().toUpperCase();
+  if (c === 'P') return 'Pagi';
+  if (c === 'P8') return 'Pagi (08:00)';
+  if (c === 'M') return 'Tengah';
+  if (c === 'N' || c === 'S') return 'Siang';
+  if (c === 'T') return 'Harco (HC)';
+  if (c === 'TEST') return 'Testing';
+  return c || 'Reguler';
+}
+
+function renderLoewixWordmark(small = false) {
+  const cls = small ? ' wordmark-sm' : '';
+  return `
+    <img src="/ios/assets/loewix-wordmark-light.png" alt="Loewix" class="wordmark-light${cls}">
+    <img src="/ios/assets/loewix-wordmark-dark.png" alt="Loewix" class="wordmark-dark${cls}">
+  `;
+}
+
 window.addEventListener('storage', (e) => {
   if (e.key === STORAGE.THEME) applyThemePreference(getThemePreference());
 });
@@ -304,18 +347,43 @@ function logout(silent = false) {
   render();
 }
 
-/* Icons (crisp inline SVGs matching SF Symbols) */
+/* Icons (crisp inline SVGs matching SF Symbols 1:1 with SwiftUI Simulator) */
 const ICONS = {
   home: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.47 3.84a.75.75 0 0 1 1.06 0l8.69 8.69a.75.75 0 1 0 1.06-1.06l-8.689-8.69a2.25 2.25 0 0 0-3.182 0l-8.69 8.69a.75.75 0 0 0 1.061 1.06l8.69-8.69Z"/><path d="m12 5.432 8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 0-.75.75V21a.75.75 0 0 1-.75.75H5.625a1.875 1.875 0 0 1-1.875-1.875v-6.198a2.29 2.29 0 0 0 .091-.086L12 5.43Z"/></svg>`,
-  camera: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2M16 3h2a2 2 0 0 1 2 2v2M20 17v2a2 2 0 0 1-2 2h-2M8 21H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg>`,
-  grid: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2.2"/><rect x="13" y="3" width="8" height="8" rx="2.2"/><rect x="3" y="13" width="8" height="8" rx="2.2"/><rect x="13" y="13" width="8" height="8" rx="2.2"/></svg>`,
-  history: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 9h18M12 13v3l2 1"/></svg>`,
+  camera: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5V5.5A2 2 0 0 1 6 3.5h2.2M15.8 3.5H18a2 2 0 0 1 2 2v2M20 16.5v2a2 2 0 0 1-2 2h-2.2M8.2 20.5H6a2 2 0 0 1-2-2v-2"/><rect x="7" y="8" width="10" height="8" rx="2"/><circle cx="12" cy="12" r="2.1"/></svg>`,
+  grid: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/></svg>`,
+  history: `<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="15.5" height="15" rx="3" stroke="currentColor" stroke-width="2"/><path d="M7.5 2.5v3.5M14 2.5v3.5M3 9h15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="7.2" cy="12.5" r="1" fill="currentColor"/><circle cx="10.8" cy="12.5" r="1" fill="currentColor"/><circle cx="7.2" cy="15.8" r="1" fill="currentColor"/><circle cx="17.5" cy="17.2" r="4.5" fill="currentColor"/><path d="M17.5 15v2.3l1.5 1" stroke="var(--surface)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   profile: `<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M18.685 19.097A9.723 9.723 0 0 0 21.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 0 0 3.065 7.097A9.716 9.716 0 0 0 12 21.75a9.716 9.716 0 0 0 6.685-2.653Zm-12.54-1.285A7.486 7.486 0 0 1 12 15a7.486 7.486 0 0 1 5.855 2.812A8.224 8.224 0 0 1 12 20.25a8.224 8.224 0 0 1-5.855-2.438ZM15.75 9a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" clip-rule="evenodd"/></svg>`,
-  bell: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
+  bell: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5.85 3.5a.75.75 0 0 0-1.117-1 9.719 9.719 0 0 0-2.348 4.876.75.75 0 0 0 1.479.248A8.219 8.219 0 0 1 5.85 3.5ZM19.267 2.5a.75.75 0 1 0-1.118 1 8.22 8.22 0 0 1 1.987 4.124.75.75 0 0 0 1.48-.248A9.72 9.72 0 0 0 19.266 2.5Z"/><path fill-rule="evenodd" d="M12 2.25A6.75 6.75 0 0 0 5.25 9v.75a8.217 8.217 0 0 1-2.119 5.52.75.75 0 0 0 .298 1.206c1.544.57 3.16.99 4.831 1.243a3.75 3.75 0 1 0 7.48 0 24.583 24.583 0 0 0 4.83-1.244.75.75 0 0 0 .298-1.205 8.217 8.217 0 0 1-2.118-5.52V9A6.75 6.75 0 0 0 12 2.25ZM9.75 18c0-.034 0-.067.002-.1a25.05 25.05 0 0 0 4.496 0l.002.1a2.25 2.25 0 1 1-4.5 0Z" clip-rule="evenodd"/></svg>`,
+  moon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M9.528 1.718a.75.75 0 0 1 .162.819A8.97 8.97 0 0 0 9 6a9 9 0 0 0 9 9 8.97 8.97 0 0 0 3.463-.69.75.75 0 0 1 .981.98 10.503 10.503 0 0 1-9.694 6.46c-5.799 0-10.5-4.7-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 0 1 .818.162Z" clip-rule="evenodd"/></svg>`,
+  sun: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.25a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-1.5 0V3a.75.75 0 0 1 .75-.75ZM7.5 12a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM18.894 6.166a.75.75 0 0 0-1.06-1.06l-1.591 1.59a.75.75 0 1 0 1.06 1.061l1.591-1.59ZM21.75 12a.75.75 0 0 1-.75.75h-2.25a.75.75 0 0 1 0-1.5H21a.75.75 0 0 1 .75.75ZM17.834 18.894a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 1 0-1.061 1.06l1.59 1.591ZM12 18a.75.75 0 0 1 .75.75V21a.75.75 0 0 1-1.5 0v-2.25A.75.75 0 0 1 12 18ZM7.758 17.303a.75.75 0 0 0-1.061-1.06l-1.591 1.59a.75.75 0 0 0 1.06 1.061l1.591-1.59ZM6 12a.75.75 0 0 1-.75.75H3a.75.75 0 0 1 0-1.5h2.25A.75.75 0 0 1 6 12ZM6.697 7.757a.75.75 0 0 0 1.06-1.06l-1.59-1.591a.75.75 0 0 0-1.061 1.06l1.59 1.591Z"/></svg>`,
   eye: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
   eyeOff: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.4 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.6 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`,
   user: `<svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>`,
   lock: `<svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+  docFill: `<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M5.625 1.5c-1.036 0-1.875.84-1.875 1.875v17.25c0 1.035.84 1.875 1.875 1.875h12.75c1.035 0 1.875-.84 1.875-1.875V8.625L14.25 1.5H5.625ZM13.5 3.375V7.5c0 .621.504 1.125 1.125 1.125h4.125L13.5 3.375ZM8.25 12a.75.75 0 0 1 .75-.75h6a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75Zm0 3.75a.75.75 0 0 1 .75-.75h3.75a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd"/></svg>`,
+  calPlus: `<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4.5" width="15.5" height="15" rx="3" stroke="currentColor" stroke-width="2"/><path d="M7.5 2.5v3.5M14 2.5v3.5M3 9h15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="7.3" cy="12.6" r="1" fill="currentColor"/><circle cx="10.8" cy="12.6" r="1" fill="currentColor"/><circle cx="7.3" cy="15.8" r="1" fill="currentColor"/><circle cx="17.5" cy="17.2" r="4.5" fill="currentColor"/><path d="M17.5 15.2v4M15.5 17.2h4" stroke="#F57C00" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  calPlusRow: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 9h18M12 13v5M9.5 15.5h5"/></svg>`,
+  banknoteFill: `<svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="5.5" width="19" height="13" rx="2.6" stroke="currentColor" stroke-width="2"/><rect x="5" y="8" width="14" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4" opacity="0.85"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>`,
+  chartBar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 19.5h16M7.5 16V11M12 16V6.5M16.5 16V9.5"/></svg>`,
+  calGrid: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 9h18"/></svg>`,
+  megaphone: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16.881 4.345A23.112 23.112 0 0 1 8.25 6H7.5a5.25 5.25 0 0 0-.88 10.427 21.593 21.593 0 0 0 1.378 3.94c.464 1.004 1.674 1.32 2.582.796l.657-.379c.88-.508 1.165-1.593.772-2.468a17.116 17.116 0 0 1-.628-1.607c1.918.258 3.76.75 5.5 1.446A21.727 21.727 0 0 0 18 11.25c0-2.414-.393-4.735-1.119-6.905ZM19.5 8.25a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75Z"/></svg>`,
+  inCircle: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25Zm3.53 6.22a.75.75 0 0 1 0 1.06L11.06 14h2.69a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 1 1.5 0v2.69l4.47-4.47a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd"/></svg>`,
+  outCircle: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25ZM9.75 8.5a.75.75 0 0 0 0 1.5h2.69l-4.47 4.47a.75.75 0 1 0 1.06 1.06l4.47-4.47v2.69a.75.75 0 0 0 1.5 0v-4.5a.75.75 0 0 0-.75-.75h-4.5Z" clip-rule="evenodd"/></svg>`,
+  clockSm: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg>`,
+  viewfinderSm: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5V5.5A2 2 0 0 1 6 3.5h2M16 3.5h2a2 2 0 0 1 2 2v2M20 16.5v2a2 2 0 0 1-2 2h-2M8 20.5H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.6"/></svg>`,
+  arrowRightSm: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`,
+  chevRightSm: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>`,
+  chevDownSm: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+  chevUpSm: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>`,
+  arrowUpRightSm: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>`,
+  locTarget: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`,
+  buildingSm: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/></svg>`,
+  emvChip: `<svg class="emv-chip-svg" viewBox="0 0 42 30" fill="none"><defs><linearGradient id="emvG" x1="0" y1="0" x2="42" y2="30" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.38" stop-color="#D8E2EE"/><stop offset="0.7" stop-color="#F3F7FB"/><stop offset="1" stop-color="#BDC9D8"/></linearGradient></defs><rect x="0.5" y="0.5" width="41" height="29" rx="6" fill="url(#emvG)" stroke="rgba(255,255,255,0.85)"/><path d="M0.5 10.2H14.3M0.5 19.8H14.3M27.7 10.2H41.5M27.7 19.8H41.5M21 0.5V6.6M21 23.4V29.5" stroke="rgba(100,116,139,0.52)" stroke-width="0.9"/><rect x="14" y="6.6" width="14" height="16.8" rx="3.5" stroke="rgba(100,116,139,0.52)" stroke-width="0.9"/></svg>`,
+  nfcWaves: `<svg class="nfc-waves-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 8.8a6.5 6.5 0 0 1 0 6.4"/><path d="M10.5 6.2a10.5 10.5 0 0 1 0 11.6"/><path d="M14.5 3.6a14.5 14.5 0 0 1 0 16.8"/></svg>`,
+  opticalRings: `<svg class="optical-rings-svg" viewBox="0 0 180 180" fill="none" stroke="#FFFFFF"><circle cx="115" cy="65" r="34" stroke-width="1"/><circle cx="115" cy="65" r="56" stroke-width="1.3"/><circle cx="115" cy="65" r="80" stroke-width="1"/><path d="M105 65h20M115 55v20" stroke-width="1"/></svg>`,
+  sealCheck: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M8.603 3.799A4.49 4.49 0 0 1 12 2.25c1.357 0 2.573.6 3.397 1.549a4.49 4.49 0 0 1 3.498 1.307 4.491 4.491 0 0 1 1.307 3.497A4.49 4.49 0 0 1 21.75 12a4.49 4.49 0 0 1-1.549 3.397 4.491 4.491 0 0 1-1.307 3.497 4.491 4.491 0 0 1-3.497 1.307A4.49 4.49 0 0 1 12 21.75a4.49 4.49 0 0 1-3.397-1.549 4.49 4.49 0 0 1-3.498-1.306 4.491 4.491 0 0 1-1.307-3.498A4.49 4.49 0 0 1 2.25 12c0-1.357.6-2.573 1.549-3.397a4.49 4.49 0 0 1 1.307-3.497 4.49 4.49 0 0 1 3.497-1.307Zm7.007 6.387a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clip-rule="evenodd"/></svg>`,
+  sparkles: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M9 4.5a.75.75 0 0 1 .721.544l.813 2.846a3.75 3.75 0 0 0 2.576 2.576l2.846.813a.75.75 0 0 1 0 1.442l-2.846.813a3.75 3.75 0 0 0-2.576 2.576l-.813 2.846a.75.75 0 0 1-1.442 0l-.813-2.846a3.75 3.75 0 0 0-2.576-2.576l-2.846-.813a.75.75 0 0 1 0-1.442l2.846-.813A3.75 3.75 0 0 0 7.466 7.89l.813-2.846A.75.75 0 0 1 9 4.5ZM18 1.5a.75.75 0 0 1 .728.568l.258 1.036c.236.94.97 1.674 1.91 1.91l1.036.258a.75.75 0 0 1 0 1.456l-1.036.258c-.94.236-1.674.97-1.91 1.91l-.258 1.036a.75.75 0 0 1-1.456 0l-.258-1.036a2.625 2.625 0 0 0-1.91-1.91l-1.036-.258a.75.75 0 0 1 0-1.456l1.036-.258a2.625 2.625 0 0 0 1.91-1.91l.258-1.036A.75.75 0 0 1 18 1.5Z" clip-rule="evenodd"/></svg>`,
 };
 
 /* Login Screen */
@@ -474,8 +542,9 @@ function employeeInitials(emp) {
   return ((parts[0]?.[0] || '?') + (parts[1]?.[0] || '')).toUpperCase();
 }
 
-function renderAvatar(emp, large = false) {
-  const cls = large ? 'avatar-ring avatar-ring-lg' : 'avatar-ring';
+function renderAvatar(emp, large = false, ringTone = 'blue') {
+  const toneCls = ringTone === 'emerald' ? ' ring-emerald' : ringTone === 'neutral' ? ' ring-neutral' : '';
+  const cls = large ? `avatar-ring avatar-ring-lg${toneCls}` : `avatar-ring${toneCls}`;
   const init = esc(employeeInitials(emp));
   if (emp?.photo_url) {
     return `<div class="${cls}"><div class="avatar-inner"><img src="${esc(emp.photo_url)}" alt="${esc(emp.nama)}" onerror="this.remove()"></div></div>`;
@@ -483,7 +552,130 @@ function renderAvatar(emp, large = false) {
   return `<div class="${cls}"><div class="avatar-inner">${init}</div></div>`;
 }
 
-/* Tab 1: Beranda */
+function parseScheduleEndpoints(scheduleStr) {
+  const norm = String(scheduleStr || '').replaceAll('.', ':');
+  const parts = norm.split('-').map((s) => s.trim());
+  const toMin = (hhmm) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  };
+  if (parts.length >= 2) {
+    const s = toMin(parts[0]);
+    const e = toMin(parts[1]);
+    if (s != null && e != null && e > s) {
+      return { startLabel: parts[0], endLabel: parts[1], startMin: s, endMin: e };
+    }
+  }
+  return { startLabel: '09:00', endLabel: '18:00', startMin: 9 * 60, endMin: 18 * 60 };
+}
+
+function renderShiftTimeline(scheduleStr, today) {
+  const ep = parseScheduleEndpoints(scheduleStr);
+  const hasMasuk = Boolean(today?.masuk);
+  const hasPulang = Boolean(today?.pulang);
+  let pct = 0;
+  if (hasMasuk && hasPulang) {
+    pct = 100;
+  } else if (hasMasuk) {
+    const now = nowJakarta();
+    const curMin = now.hour * 60 + now.minute;
+    const span = Math.max(ep.endMin - ep.startMin, 60);
+    const raw = (curMin - ep.startMin) / span;
+    pct = Math.round(Math.min(Math.max(raw, 0.14), 0.94) * 100);
+  }
+  const leftNodeCls = hasMasuk ? (hasPulang ? 'filled-green' : 'filled-blue') : '';
+  const rightNodeCls = hasPulang ? 'filled-green' : '';
+
+  return `
+    <div class="shift-timeline">
+      <div class="shift-track-wrap">
+        <div class="shift-track">
+          <div class="shift-track-fill ${hasMasuk && hasPulang ? 'done' : ''}" style="width:${pct}%;"></div>
+        </div>
+        <span class="shift-node left ${leftNodeCls}"></span>
+        <span class="shift-node right ${rightNodeCls}"></span>
+      </div>
+      <div class="shift-labels tabular">
+        <span class="${hasMasuk ? 'recorded' : ''}">${hasMasuk ? `Masuk ${esc(shortTime(today.masuk.jam))}` : `Jadwal ${esc(ep.startLabel)}`}</span>
+        <span class="${hasPulang ? 'recorded' : ''}">${hasPulang ? `Pulang ${esc(shortTime(today.pulang.jam))}` : `Target ${esc(ep.endLabel)}`}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderAttendanceSummaryBento(summary) {
+  const hadir = Number(summary.jumlah_hadir) || 0;
+  const kerja = Number(summary.total_hari_kerja) || 0;
+  const izin = Number(summary.jumlah_izin_sakit) || 0;
+  const telat = Number(summary.total_menit_terlambat) || 0;
+  const ratio = kerja > 0 ? Math.min(Math.max(hadir / kerja, 0), 1) : 0;
+  const pct = Math.round(ratio * 100);
+  const r = 41;
+  const circ = 2 * Math.PI * r;
+  const dashOffset = (circ * (1 - ratio)).toFixed(2);
+  const ringStroke = pct >= 85 ? '#12C98E' : pct >= 60 ? '#1882F5' : '#F59E0B';
+  const isLate = telat > 0;
+
+  return `
+    <section>
+      <div class="editorial-head">
+        <h2 class="editorial-title">Ringkasan Kehadiran</h2>
+        <span class="editorial-badge">${esc(summary.periode)}</span>
+      </div>
+      <div class="summary-bento-grid">
+        <div class="ring-hero-tile">
+          <div class="ring-gauge-box">
+            <svg width="96" height="96" viewBox="0 0 96 96">
+              <circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--surface-muted)" stroke-width="11"/>
+              <circle cx="48" cy="48" r="${r}" fill="none" stroke="${ringStroke}" stroke-width="11"
+                stroke-linecap="round" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset}"
+                transform="rotate(-90 48 48)"/>
+            </svg>
+            <div class="ring-gauge-center">
+              <strong style="font-size:21px;font-weight:800;" class="tabular">${pct}%</strong>
+              <span style="font-size:10.5px;font-weight:600;color:var(--ink-2);">Hadir</span>
+            </div>
+          </div>
+          <span style="font-size:11.5px;font-weight:600;color:var(--ink-2);" class="tabular">${hadir} dari ${kerja} hari</span>
+        </div>
+
+        <div class="summary-right-col">
+          <div class="stat-micro-pair">
+            <div class="stat-micro-chip" style="background:var(--cerulean-tint);border-color:rgba(24,130,245,0.18);">
+              <span style="color:var(--cerulean);display:inline-flex;">${ICONS.sealCheck}</span>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--ink-2);">Hadir</div>
+                <div class="tabular"><strong style="font-size:18px;font-weight:800;">${hadir}</strong> <span style="font-size:11px;color:var(--ink-2);">hr</span></div>
+              </div>
+            </div>
+            <div class="stat-micro-chip" style="background:var(--emerald-tint);border-color:rgba(15,184,126,0.18);">
+              <span style="color:var(--emerald);display:inline-flex;">${ICONS.calGrid}</span>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--ink-2);">Cuti/Izin</div>
+                <div class="tabular"><strong style="font-size:18px;font-weight:800;">${izin}</strong> <span style="font-size:11px;color:var(--ink-2);">hr</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="discipline-wide-tile" style="background:${isLate ? 'var(--warning-tint)' : 'var(--emerald-tint)'};border-color:${isLate ? 'rgba(245,158,11,0.22)' : 'rgba(15,184,126,0.22)'};">
+            <div style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:${isLate ? 'rgba(245,158,11,0.16)' : 'rgba(15,184,126,0.16)'};color:${isLate ? 'var(--warning)' : 'var(--emerald)'};flex-shrink:0;">
+              ${isLate ? ICONS.clockSm : ICONS.sparkles}
+            </div>
+            <div>
+              <div style="font-size:11px;font-weight:600;color:var(--ink-2);">${isLate ? 'Terlambat' : 'Kedisiplinan'}</div>
+              <div style="font-size:${isLate ? '17px' : '14px'};font-weight:800;color:${isLate ? 'var(--warning)' : 'var(--emerald)'};" class="tabular">
+                ${isLate ? `${telat} <span style="font-size:11px;font-weight:600;color:var(--ink-2);">menit</span>` : 'Tepat Waktu'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+/* Tab 1: Beranda (1:1 SwiftUI DashboardView.swift) */
 function renderDashboard() {
   const d = state.dashboard;
   const emp = d?.employee || state.employee;
@@ -492,6 +684,7 @@ function renderDashboard() {
   const today = d?.today;
   const summary = d?.attendance_summary;
   const latest = d?.latest_announcement;
+  const isDark = isEffectiveDarkMode();
   const bannerClosed = (() => { try { return localStorage.getItem(STORAGE.PWA_BANNER_DISMISSED) === '1'; } catch { return false; } })();
 
   const showChikaReminder = (() => {
@@ -504,41 +697,44 @@ function renderDashboard() {
     try { return localStorage.getItem(STORAGE.CHIKA_DISMISSED_DATE) !== t.ymd; } catch { return true; }
   })();
 
+  const hasMasuk = Boolean(today?.masuk);
+  const hasPulang = Boolean(today?.pulang);
+  const bothDone = hasMasuk && hasPulang;
+  const liveLabel = bothDone ? 'Selesai Hari Ini' : (hasMasuk ? 'Sedang Bekerja' : 'Siap Presensi');
+  const livePillStyle = bothDone
+    ? 'background:var(--emerald-tint);color:var(--emerald);'
+    : (hasMasuk ? 'background:var(--cerulean-tint);color:var(--cerulean);' : 'background:var(--warning-tint);color:var(--warning);');
+  const shiftMetaLabel = [d?.shift?.name, d?.shift?.schedule].filter(Boolean).join(' · ') || 'Memuat shift...';
+
   return `
     <div class="shell-page skywash-bg">
       <div class="page-pad">
         <header class="brand-topbar">
           <div class="brand-pill">
-            <img src="/img/loewix-logo.png" alt="Loewix" onerror="this.src='/img/loewix-icon-192.png'">
-            <span class="brand-wordmark">Absensi Loewix</span>
+            ${renderLoewixWordmark(false)}
+            <span class="brand-hr-pill">HR</span>
           </div>
-          <button type="button" id="dashBellBtn" class="bell-btn" aria-label="Pengumuman">
-            ${ICONS.bell}
-            ${latest ? '<span class="bell-dot"></span>' : ''}
-          </button>
+          <div class="top-actions">
+            <button type="button" id="dashThemeBtn" class="top-circle-btn" aria-label="Ganti Tema">
+              ${isDark ? ICONS.sun : ICONS.moon}
+            </button>
+            <button type="button" id="dashBellBtn" class="bell-btn" aria-label="Pengumuman">
+              ${ICONS.bell}
+              ${latest ? '<span class="bell-dot"></span>' : ''}
+            </button>
+          </div>
         </header>
 
         <div class="greeting-row">
-          ${renderAvatar(emp)}
-          <div>
+          ${renderAvatar(emp, false, hasMasuk ? 'emerald' : 'blue')}
+          <div style="min-width:0;">
             <h1 class="greet-title">${esc(greetingNow())}, ${esc(firstName)}</h1>
             <p class="greet-meta">
               ${esc(d?.server_date_label || 'Memuat jadwal...')}
-              ${emp?.jabatan ? ` · <span class="greet-role">${esc(emp.jabatan)}</span>` : ''}
+              ${emp?.jabatan ? ` &middot; <span class="greet-role">${esc(emp.jabatan)}</span>` : ''}
             </p>
           </div>
         </div>
-
-        ${!isStandalonePWA() && !bannerClosed ? `
-          <div class="pwa-banner" id="pwaGuideBanner">
-            <img src="/img/loewix-icon-192.png" alt="" width="36" height="36" style="border-radius:9px;">
-            <div>
-              <strong>Simpan ke Layar Utama iPhone</strong>
-              Ketuk tombol <b>Bagikan (Share)</b> di Safari → <b>Tambahkan ke Layar Utama</b> agar buka layar penuh seperti aplikasi.
-            </div>
-            <button type="button" id="closePwaBanner" class="pwa-close" aria-label="Tutup panduan">&times;</button>
-          </div>
-        ` : ''}
 
         ${showChikaReminder ? `
           <div class="chika-card" id="chikaReminderCard">
@@ -556,88 +752,100 @@ function renderDashboard() {
 
         ${state.dashboardError ? `<div class="inline-notice error">${esc(state.dashboardError)}</div>` : ''}
 
-        ${payroll ? renderPayrollCard(payroll, emp) : renderLoadingCard(180)}
+        ${payroll ? renderPayrollCard(payroll, emp) : renderLoadingCard(196)}
 
         <div class="shortcuts-dock">
           <button type="button" class="shortcut-btn" data-subpage="payslip">
-            <span class="shortcut-icon" style="background:var(--emerald-tint);color:var(--emerald);">💸</span>
+            <span class="shortcut-orb orb-emerald">${ICONS.docFill}</span>
             <span class="shortcut-label">Slip Gaji</span>
           </button>
           <button type="button" class="shortcut-btn" data-subpage="leaves">
-            <span class="shortcut-icon" style="background:var(--warning-tint);color:var(--warning);">📅</span>
+            <span class="shortcut-orb orb-amber">${ICONS.calPlus}</span>
             <span class="shortcut-label">Cuti</span>
           </button>
           <button type="button" class="shortcut-btn" data-subpage="cashbon">
-            <span class="shortcut-icon" style="background:var(--cerulean-tint);color:var(--cerulean);">💳</span>
+            <span class="shortcut-orb orb-azure">${ICONS.banknoteFill}</span>
             <span class="shortcut-label">Cashbon</span>
           </button>
           <button type="button" class="shortcut-btn" data-subpage="performance">
-            <span class="shortcut-icon" style="background:var(--indigo-tint);color:var(--indigo);">📊</span>
+            <span class="shortcut-orb orb-indigo">${ICONS.chartBar}</span>
             <span class="shortcut-label">Kinerja</span>
           </button>
         </div>
 
         <section>
-          <div class="section-head">
-            <div class="section-title-wrap">
-              <span class="section-dot" style="background:var(--cerulean);"></span>
-              <h2 class="section-title">Presensi Hari Ini</h2>
-            </div>
-            <span class="section-trail">${esc(d?.shift?.name || '')}</span>
-          </div>
-          <div class="bento-2">
-            <div class="bento-tile">
-              <span class="bento-k">Absen Masuk</span>
-              <span class="bento-v tabular">${esc(today?.masuk?.jam || '--:--')}</span>
-              ${today?.masuk
-                ? `<span class="pill ${today.masuk.verif === 'Yes' ? 'pill-green' : 'pill-warn'}">${today.masuk.verif === 'Yes' ? 'Terverifikasi' : 'Menunggu Verif'}</span>`
-                : `<span class="pill pill-muted">Belum absen</span>`}
-            </div>
-            <div class="bento-tile">
-              <span class="bento-k">Absen Pulang</span>
-              <span class="bento-v tabular">${esc(today?.pulang?.jam || '--:--')}</span>
-              ${today?.pulang
-                ? `<span class="pill ${today.pulang.verif === 'Yes' ? 'pill-green' : 'pill-warn'}">${today.pulang.verif === 'Yes' ? 'Terverifikasi' : 'Menunggu Verif'}</span>`
-                : `<span class="pill pill-muted">Belum absen</span>`}
-            </div>
-          </div>
-          ${(!today?.masuk || !today?.pulang) ? `
-            <button type="button" id="dashGoAttendanceBtn" class="ios-btn ios-btn-cerulean" style="margin-top:10px;">
-              ${!today?.masuk ? 'Absen Masuk Sekarang' : 'Absen Pulang Sekarang'}
+          <div class="editorial-head">
+            <h2 class="editorial-title">Presensi Hari Ini</h2>
+            <button type="button" id="dashOpenMapBtn" class="editorial-action">
+              <span>Buka Peta</span>
+              ${ICONS.chevRightSm}
             </button>
-          ` : ''}
+          </div>
+
+          <div class="presence-hub-card">
+            <div class="presence-top-row">
+              <span class="status-glow-pill" style="${livePillStyle}">
+                <span class="status-glow-dot"></span>
+                <span>${liveLabel}</span>
+              </span>
+              <span class="shift-inline-meta tabular">
+                ${ICONS.clockSm}
+                <span>${esc(shiftMetaLabel)}</span>
+              </span>
+            </div>
+
+            <div class="bento-2">
+              <div class="punch-subtile ${hasMasuk ? 'recorded-in' : ''}">
+                <div class="punch-tile-head">
+                  <span style="color:${hasMasuk ? 'var(--cerulean)' : 'var(--ink-3)'};display:inline-flex;">${ICONS.inCircle}</span>
+                  <span>Absen Masuk</span>
+                </div>
+                ${hasMasuk ? `
+                  <div class="punch-tile-time tabular">${esc(shortTime(today.masuk.jam))}<span class="punch-tile-wib">WIB</span></div>
+                  <span class="pill ${today.masuk.verif === 'Yes' ? 'pill-green' : 'pill-warn'}">${today.masuk.verif === 'Yes' ? 'Terverifikasi' : 'Menunggu Verif'}</span>
+                ` : `
+                  <div class="punch-tile-time empty tabular">--:--</div>
+                  <div class="punch-tile-sub">Belum absen</div>
+                `}
+              </div>
+
+              <div class="punch-subtile ${hasPulang ? 'recorded-out' : ''}">
+                <div class="punch-tile-head">
+                  <span style="color:${hasPulang ? 'var(--emerald)' : 'var(--ink-3)'};display:inline-flex;">${ICONS.outCircle}</span>
+                  <span>Absen Pulang</span>
+                </div>
+                ${hasPulang ? `
+                  <div class="punch-tile-time tabular">${esc(shortTime(today.pulang.jam))}<span class="punch-tile-wib">WIB</span></div>
+                  <span class="pill ${today.pulang.verif === 'Yes' ? 'pill-green' : 'pill-warn'}">${today.pulang.verif === 'Yes' ? 'Terverifikasi' : 'Menunggu Verif'}</span>
+                ` : `
+                  <div class="punch-tile-time empty tabular">--:--</div>
+                  <div class="punch-tile-sub">Belum absen</div>
+                `}
+              </div>
+            </div>
+
+            ${renderShiftTimeline(d?.shift?.schedule, today)}
+
+            ${!bothDone ? `
+              <button type="button" id="dashGoAttendanceBtn" class="pill-cta-btn ${!hasMasuk ? 'cta-blue' : 'cta-emerald'}">
+                ${ICONS.viewfinderSm}
+                <span>${!hasMasuk ? 'Absen Masuk Sekarang' : 'Absen Pulang Sekarang'}</span>
+                <span class="pill-cta-arrow">${ICONS.arrowRightSm}</span>
+              </button>
+            ` : ''}
+          </div>
         </section>
 
-        ${summary ? `
-          <section>
-            <div class="section-head">
-              <div class="section-title-wrap">
-                <span class="section-dot" style="background:var(--emerald);"></span>
-                <h2 class="section-title">Ringkasan Bulan Ini</h2>
-              </div>
-              <span class="section-trail">${esc(summary.periode)}</span>
-            </div>
-            <div class="bento-2">
-              <div class="bento-tile">
-                <span class="bento-k">Kehadiran</span>
-                <span class="bento-v tabular">${esc(summary.jumlah_hadir)} / ${esc(summary.total_hari_kerja)} hari</span>
-              </div>
-              <div class="bento-tile">
-                <span class="bento-k">Terlambat · Izin</span>
-                <span class="bento-v tabular">${esc(summary.total_menit_terlambat)}m · ${esc(summary.jumlah_izin_sakit)}h</span>
-              </div>
-            </div>
-          </section>
-        ` : ''}
+        ${summary ? renderAttendanceSummaryBento(summary) : ''}
 
         ${latest ? `
           <section>
-            <div class="section-head">
-              <div class="section-title-wrap">
-                <span class="section-dot" style="background:var(--danger);"></span>
-                <h2 class="section-title">Pengumuman Terbaru</h2>
-              </div>
-              <button type="button" class="link-btn" data-subpage="announcements">Semua →</button>
+            <div class="editorial-head">
+              <h2 class="editorial-title">Pengumuman Terbaru</h2>
+              <button type="button" class="editorial-action" data-subpage="announcements">
+                <span>Semua</span>
+                ${ICONS.chevRightSm}
+              </button>
             </div>
             <article class="loewix-card" id="latestAnnCard" style="cursor:pointer;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
@@ -648,6 +856,17 @@ function renderDashboard() {
               <p style="margin:0;font-size:13px;color:var(--ink-2);line-height:1.45;">${esc(latest.snippet)}</p>
             </article>
           </section>
+        ` : ''}
+
+        ${!isStandalonePWA() && !bannerClosed ? `
+          <div class="pwa-banner" id="pwaGuideBanner">
+            <img src="/img/loewix-icon-192.png" alt="" width="36" height="36" style="border-radius:9px;">
+            <div>
+              <strong>Simpan ke Layar Utama iPhone</strong>
+              Ketuk tombol <b>Bagikan (Share)</b> &rarr; <b>Tambahkan ke Layar Utama</b> agar tampil layar penuh seperti aplikasi.
+            </div>
+            <button type="button" id="closePwaBanner" class="pwa-close" aria-label="Tutup panduan">&times;</button>
+          </div>
         ` : ''}
       </div>
     </div>
@@ -662,6 +881,7 @@ function renderPayrollCard(payroll, emp) {
   return `
     <div class="payroll-card">
       <div class="payroll-row1">
+        <span class="fintech-glyph" aria-hidden="true">L</span>
         <span class="payroll-eyebrow">GAJI BERSIH</span>
         <span class="payroll-period">${esc(payroll.periode)}</span>
         <button type="button" id="toggleSalaryBtn" class="payroll-eye-btn" aria-label="Tampilkan atau sembunyikan gaji">
@@ -670,12 +890,17 @@ function renderPayrollCard(payroll, emp) {
       </div>
 
       <div class="payroll-row2">
-        <div class="emv-chip" aria-hidden="true"></div>
+        ${ICONS.emvChip}
+        ${ICONS.nfcWaves}
         <div class="payroll-chip-actions">
           <button type="button" id="toggleSalaryDetailsBtn" class="cap-glass">
-            ${state.showSalaryDetails ? 'Tutup ▴' : 'Rincian ▾'}
+            <span>${state.showSalaryDetails ? 'Tutup' : 'Rincian'}</span>
+            ${state.showSalaryDetails ? ICONS.chevUpSm : ICONS.chevDownSm}
           </button>
-          <button type="button" class="cap-white" data-subpage="payslip">Slip →</button>
+          <button type="button" class="cap-white" data-subpage="payslip">
+            <span>Slip</span>
+            ${ICONS.arrowRightSm}
+          </button>
         </div>
       </div>
 
@@ -686,19 +911,29 @@ function renderPayrollCard(payroll, emp) {
 
       ${state.showSalaryDetails ? `
         <div class="payroll-drawer tabular">
-          <div class="payroll-drawer-row"><span>Gaji Pokok</span><span>${show ? esc(rupiah(payroll.gaji_pokok)) : masked}</span></div>
-          ${payroll.tunjangan_jabatan > 0 ? `<div class="payroll-drawer-row"><span>Tunj. Jabatan</span><span>${show ? '+' + esc(rupiah(payroll.tunjangan_jabatan)) : '••••••••'}</span></div>` : ''}
-          ${payroll.tunjangan_masa_kerja > 0 ? `<div class="payroll-drawer-row"><span>Tunj. Masa Kerja</span><span>${show ? '+' + esc(rupiah(payroll.tunjangan_masa_kerja)) : '••••••••'}</span></div>` : ''}
-          ${payroll.tunjangan_lainnya > 0 ? `<div class="payroll-drawer-row"><span>Tunj. Lainnya</span><span>${show ? '+' + esc(rupiah(payroll.tunjangan_lainnya)) : '••••••••'}</span></div>` : ''}
-          ${payroll.total_denda > 0 ? `<div class="payroll-drawer-row"><span>Denda Absensi</span><span>${show ? '-' + esc(rupiah(payroll.total_denda)) : '••••••••'}</span></div>` : ''}
-          ${payroll.denda_cuti > 0 ? `<div class="payroll-drawer-row"><span>Potongan Kelebihan Cuti</span><span>${show ? '-' + esc(rupiah(payroll.denda_cuti)) : '••••••••'}</span></div>` : ''}
-          ${payroll.total_cashbon > 0 ? `<div class="payroll-drawer-row"><span>Potongan Cashbon</span><span>${show ? '-' + esc(rupiah(payroll.total_cashbon)) : '••••••••'}</span></div>` : ''}
+          <div class="payroll-drawer-row"><span>Gaji Pokok</span><strong>${show ? esc(rupiah(payroll.gaji_pokok)) : masked}</strong></div>
+          ${payroll.tunjangan_jabatan > 0 ? `<div class="payroll-drawer-row"><span>Tunjangan Jabatan</span><strong>${show ? '+' + esc(rupiah(payroll.tunjangan_jabatan)) : '••••••••'}</strong></div>` : ''}
+          ${payroll.tunjangan_masa_kerja > 0 ? `<div class="payroll-drawer-row"><span>Tunjangan Masa Kerja</span><strong>${show ? '+' + esc(rupiah(payroll.tunjangan_masa_kerja)) : '••••••••'}</strong></div>` : ''}
+          ${payroll.tunjangan_lainnya > 0 ? `<div class="payroll-drawer-row"><span>Tunjangan Lainnya</span><strong>${show ? '+' + esc(rupiah(payroll.tunjangan_lainnya)) : '••••••••'}</strong></div>` : ''}
+          ${payroll.total_denda > 0 ? `<div class="payroll-drawer-row"><span>Denda Keterlambatan</span><strong>${show ? '-' + esc(rupiah(payroll.total_denda)) : '••••••••'}</strong></div>` : ''}
+          ${payroll.denda_cuti > 0 ? `<div class="payroll-drawer-row"><span>Potongan Cuti</span><strong>${show ? '-' + esc(rupiah(payroll.denda_cuti)) : '••••••••'}</strong></div>` : ''}
+          ${payroll.total_cashbon > 0 ? `<div class="payroll-drawer-row"><span>Cicilan Cashbon</span><strong>${show ? '-' + esc(rupiah(payroll.total_cashbon)) : '••••••••'}</strong></div>` : ''}
         </div>
       ` : ''}
 
       <div class="payroll-footer">
-        <span>${esc(holder)}</span>
-        <span>TGL GAJIAN: ${esc(payroll.tanggal_bayar || '-')}</span>
+        <div class="payroll-holder-pill">
+          <span class="payroll-meta-k">KARYAWAN</span>
+          <span class="payroll-meta-v">${esc(holder)}</span>
+        </div>
+        <div class="payroll-paydate">
+          <span class="payroll-meta-k">TGL GAJIAN</span>
+          <span class="payroll-meta-v tabular">${esc(compactIndonesianDate(payroll.tanggal_bayar))}</span>
+        </div>
+        <button type="button" class="dual-circle-btn" data-subpage="payslip" aria-label="Buka Slip Gaji">
+          <span class="dual-c1"></span>
+          <span class="dual-c2"></span>
+        </button>
       </div>
     </div>
   `;
@@ -709,6 +944,12 @@ function renderLoadingCard(height = 120) {
 }
 
 function bindDashboardEvents() {
+  document.getElementById('dashThemeBtn')?.addEventListener('click', () => {
+    const next = isEffectiveDarkMode() ? 'light' : 'dark';
+    applyThemePreference(next);
+    render();
+  });
+  document.getElementById('dashOpenMapBtn')?.addEventListener('click', () => switchTab('attendance'));
   document.getElementById('dashBellBtn')?.addEventListener('click', () => openSubpage('announcements'));
   document.getElementById('latestAnnCard')?.addEventListener('click', () => openSubpage('announcements'));
   document.getElementById('closePwaBanner')?.addEventListener('click', () => {
@@ -823,9 +1064,11 @@ function renderAttendance() {
     actionBlock = `
       ${lockMsg ? `<div class="inline-notice warning">${lockMsg}</div>` : ''}
       <button type="button" id="punchMainBtn" data-type="${wantMasuk ? 'masuk' : 'pulang'}"
-        class="ios-btn ${wantMasuk ? 'ios-btn-cerulean' : 'ios-btn-emerald'}"
-        ${lockMsg || blockedStrictFace ? 'disabled' : ''}>
-        ${wantMasuk ? '📸 Ambil Selfie & Absen Masuk' : '📸 Ambil Selfie & Absen Pulang'}
+        class="pill-cta-btn ${wantMasuk ? 'cta-blue' : 'cta-emerald'}"
+        ${lockMsg || blockedStrictFace ? 'disabled style="opacity:0.55;"' : ''}>
+        ${ICONS.viewfinderSm}
+        <span>${wantMasuk ? 'Ambil Selfie & Absen Masuk' : 'Ambil Selfie & Absen Pulang'}</span>
+        <span class="pill-cta-arrow">${ICONS.arrowRightSm}</span>
       </button>
     `;
   }
@@ -834,15 +1077,15 @@ function renderAttendance() {
     <div class="shell-page">
       <div class="large-title-head">
         <h1 class="large-title">Presensi</h1>
-        <button type="button" id="refreshAttBtn" class="cap-white" style="border:1px solid var(--border);">Refresh</button>
+        <button type="button" id="refreshAttBtn" class="editorial-action">Refresh</button>
       </div>
       <div class="page-pad" style="padding-top:12px;">
         <div class="map-hero">
           <div class="map-overlay-top">
             ${badgeHtml}
             <div class="map-focus-btns">
-              <button type="button" id="focusUserBtn" class="map-mini-btn" title="Posisi Saya">📍</button>
-              <button type="button" id="focusOfficeBtn" class="map-mini-btn" title="Lokasi Kantor">🏢</button>
+              <button type="button" id="focusUserBtn" class="map-mini-btn" title="Posisi Saya">${ICONS.locTarget}</button>
+              <button type="button" id="focusOfficeBtn" class="map-mini-btn" title="Lokasi Kantor">${ICONS.buildingSm}</button>
             </div>
           </div>
           <div id="geofenceMap" class="map-canvas"></div>
@@ -1261,7 +1504,7 @@ async function startFaceEnrollmentFlow() {
   }
 }
 
-/* Tab 3: Layanan Hub */
+/* Tab 3: Layanan Hub (1:1 SwiftUI ServicesHubView.swift) */
 function renderServicesHub() {
   return `
     <div class="shell-page">
@@ -1271,16 +1514,28 @@ function renderServicesHub() {
       <div class="page-pad" style="padding-top:12px;">
         <div class="featured-pair">
           <button type="button" class="featured-card featured-emerald" data-subpage="payslip">
-            <span class="featured-eyebrow">KEUANGAN</span>
-            <span style="font-size:24px;">🧾</span>
-            <span class="featured-title">Slip Gaji</span>
-            <span class="featured-sub">Rincian gaji bulanan</span>
+            ${ICONS.opticalRings}
+            <div class="featured-top-row">
+              <span class="featured-icon-circle"><span style="width:18px;height:18px;display:inline-flex;">${ICONS.docFill}</span></span>
+              <span style="opacity:0.88;display:inline-flex;">${ICONS.arrowUpRightSm}</span>
+            </div>
+            <div style="position:relative;z-index:1;">
+              <div class="featured-eyebrow">KEUANGAN</div>
+              <div class="featured-title" style="margin-top:3px;">Slip Gaji</div>
+              <div class="featured-sub" style="margin-top:2px;">Rincian & potongan</div>
+            </div>
           </button>
-          <button type="button" class="featured-card featured-indigo" data-subpage="performance">
-            <span class="featured-eyebrow">PERFORMA</span>
-            <span style="font-size:24px;">🏆</span>
-            <span class="featured-title">Kinerja Saya</span>
-            <span class="featured-sub">Skor & peringkat tim</span>
+          <button type="button" class="featured-card featured-cerulean" data-subpage="performance">
+            ${ICONS.opticalRings}
+            <div class="featured-top-row">
+              <span class="featured-icon-circle"><span style="width:18px;height:18px;display:inline-flex;">${ICONS.chartBar}</span></span>
+              <span style="opacity:0.88;display:inline-flex;">${ICONS.arrowUpRightSm}</span>
+            </div>
+            <div style="position:relative;z-index:1;">
+              <div class="featured-eyebrow">EVALUASI</div>
+              <div class="featured-title" style="margin-top:3px;">Kinerja Saya</div>
+              <div class="featured-sub" style="margin-top:2px;">Skor & peringkat tim</div>
+            </div>
           </button>
         </div>
 
@@ -1293,7 +1548,7 @@ function renderServicesHub() {
           </div>
           <div class="loewix-card list-group-card">
             <button type="button" class="list-row" data-subpage="leaves">
-              <span class="row-icon-box" style="background:var(--warning-tint);color:var(--warning);">📅</span>
+              <span class="row-icon-box" style="background:var(--warning-tint);color:var(--warning);">${ICONS.calPlusRow}</span>
               <div class="row-text">
                 <p class="row-title">Cuti & Izin</p>
                 <p class="row-sub">Pantau kuota tahunan dan ajukan izin</p>
@@ -1301,7 +1556,7 @@ function renderServicesHub() {
               <span class="row-chev">›</span>
             </button>
             <button type="button" class="list-row" data-subpage="cashbon">
-              <span class="row-icon-box" style="background:var(--emerald-tint);color:var(--emerald);">💵</span>
+              <span class="row-icon-box" style="background:var(--emerald-tint);color:var(--emerald);"><span style="width:20px;height:20px;display:inline-flex;">${ICONS.banknoteFill}</span></span>
               <div class="row-text">
                 <p class="row-title">Cashbon</p>
                 <p class="row-sub">Pengajuan pinjaman karyawan & cicilan</p>
@@ -1320,7 +1575,7 @@ function renderServicesHub() {
           </div>
           <div class="loewix-card list-group-card">
             <button type="button" class="list-row" data-subpage="calendar">
-              <span class="row-icon-box" style="background:var(--cerulean-tint);color:var(--cerulean);">🗓️</span>
+              <span class="row-icon-box" style="background:var(--cerulean-tint);color:var(--cerulean);">${ICONS.calGrid}</span>
               <div class="row-text">
                 <p class="row-title">Kalender Kerja</p>
                 <p class="row-sub">Hari libur nasional, acara kantor & ulang tahun</p>
@@ -1328,7 +1583,7 @@ function renderServicesHub() {
               <span class="row-chev">›</span>
             </button>
             <button type="button" class="list-row" data-subpage="announcements">
-              <span class="row-icon-box" style="background:var(--danger-tint);color:var(--danger);">📣</span>
+              <span class="row-icon-box" style="background:var(--danger-tint);color:var(--danger);">${ICONS.megaphone}</span>
               <div class="row-text">
                 <p class="row-title">Pengumuman</p>
                 <p class="row-sub">Info penting dan pembaruan internal perusahaan</p>
@@ -1471,12 +1726,13 @@ async function loadHistory() {
   }
 }
 
-/* Tab 5: Profil */
+/* Tab 5: Profil (1:1 SwiftUI ProfileView.swift) */
 function renderProfile() {
   const emp = state.employee;
   const theme = getThemePreference();
   const fv = state.faceStatus;
   const isPwa = isStandalonePWA();
+  const isActive = !emp?.status_karyawan || String(emp.status_karyawan).toLowerCase() === 'aktif';
 
   return `
     <div class="shell-page">
@@ -1487,30 +1743,43 @@ function renderProfile() {
         ${state.profileNotice ? `<div class="inline-notice ${esc(state.profileNotice.tone)}">${esc(state.profileNotice.text)}</div>` : ''}
 
         ${emp ? `
-          <div class="loewix-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-              <strong style="font-size:13px;color:var(--cerulean);">ID KARYAWAN LOEWIX</strong>
-              <span class="pill ${String(emp.status_karyawan).toLowerCase() === 'aktif' ? 'pill-green' : 'pill-muted'}">${esc(emp.status_karyawan || 'Aktif')}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
-              ${renderAvatar(emp, true)}
-              <div>
-                <h2 style="margin:0;font-size:18px;font-weight:800;">${esc(emp.nama)}</h2>
-                <p style="margin:2px 0;font-size:13px;color:var(--ink-2);">${esc(emp.jabatan || '-')}</p>
-                <span class="pill pill-blue">Shift ${esc(emp.shifting || '-')}</span>
+          <div class="loewix-card id-card-shell">
+            <div class="id-card-top">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div class="brand-pill">${renderLoewixWordmark(true)}</div>
+                <span class="pill ${isActive ? 'pill-green' : 'pill-muted'}">● ${esc(emp.status_karyawan ? emp.status_karyawan.charAt(0).toUpperCase() + emp.status_karyawan.slice(1) : 'Aktif')}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:14px;">
+                ${renderAvatar(emp, true, 'neutral')}
+                <div style="min-width:0;">
+                  <h2 style="margin:0;font-size:19.5px;font-weight:800;letter-spacing:-0.3px;">${esc(emp.nama)}</h2>
+                  <p style="margin:3px 0 0;font-size:13.5px;color:var(--ink-2);font-weight:500;">${esc(emp.jabatan || 'Karyawan')}</p>
+                  ${emp.tanggal_masuk ? `<p style="margin:2px 0 0;font-size:12px;color:var(--ink-3);">Bergabung ${esc(emp.tanggal_masuk)}</p>` : ''}
+                </div>
               </div>
             </div>
-            <div class="kv-row"><span class="kv-k">NIP</span><span class="kv-v tabular">${esc(emp.nip)}</span></div>
-            <div class="kv-row"><span class="kv-k">NIK / PIN Absen</span><span class="kv-v tabular">${esc(emp.nik)} · ${esc(emp.pin_absen)}</span></div>
-            <div class="kv-row"><span class="kv-k">Tanggal Masuk</span><span class="kv-v">${esc(emp.tanggal_masuk || '-')}</span></div>
+            <div class="id-card-meta-bar">
+              <div class="id-meta-col">
+                <span class="id-meta-k">NIK</span>
+                <span class="id-meta-v tabular">${esc(emp.nik || '-')}</span>
+              </div>
+              <div class="id-meta-col">
+                <span class="id-meta-k">NIP</span>
+                <span class="id-meta-v tabular">${esc(emp.nip || '-')}</span>
+              </div>
+              <div class="id-meta-col">
+                <span class="id-meta-k">SHIFT</span>
+                <span class="id-meta-v">${esc(shiftDisplayName(emp.shifting))}</span>
+              </div>
+            </div>
           </div>
 
           <div class="loewix-card">
             <h2 class="section-title" style="margin-bottom:10px;">Tampilan</h2>
             <div class="segmented" role="group" aria-label="Tema tampilan">
-              <button type="button" class="seg-btn theme-opt ${theme === 'light' ? 'active' : ''}" data-theme="light">☀️ Terang</button>
-              <button type="button" class="seg-btn theme-opt ${theme === 'dark' ? 'active' : ''}" data-theme="dark">🌙 Gelap</button>
-              <button type="button" class="seg-btn theme-opt ${theme === 'system' ? 'active' : ''}" data-theme="system">◐ Otomatis</button>
+              <button type="button" class="seg-btn theme-opt ${theme === 'light' ? 'active' : ''}" data-theme="light">Terang</button>
+              <button type="button" class="seg-btn theme-opt ${theme === 'dark' ? 'active' : ''}" data-theme="dark">Gelap</button>
+              <button type="button" class="seg-btn theme-opt ${theme === 'system' ? 'active' : ''}" data-theme="system">Otomatis</button>
             </div>
           </div>
 
@@ -1526,11 +1795,11 @@ function renderProfile() {
           </div>
 
           <div class="loewix-card">
-            <h2 class="section-title" style="margin-bottom:6px;">Mode Aplikasi Safari iPhone</h2>
+            <h2 class="section-title" style="margin-bottom:6px;">Mode Aplikasi iPhone</h2>
             <p style="margin:0;font-size:12.5px;color:var(--ink-2);line-height:1.45;">
               ${isPwa
                 ? 'Sedang berjalan dalam mode <b>Layar Utama (Standalone)</b>.'
-                : 'Untuk pengalaman layar penuh tanpa bar Safari: tekan ikon <b>Bagikan (Share)</b> di bawah → pilih <b>Tambahkan ke Layar Utama</b>.'}
+                : 'Untuk pengalaman layar penuh tanpa bar browser: tekan ikon <b>Bagikan (Share)</b> &rarr; pilih <b>Tambahkan ke Layar Utama</b>.'}
             </p>
           </div>
 
@@ -1547,9 +1816,10 @@ function renderProfile() {
 
           <button type="button" id="logoutBtn" class="ios-btn ios-btn-danger">Keluar dari Akun</button>
 
-          <div style="text-align:center;padding:8px 0 4px;">
-            <a href="/index.php?classic=1" class="classic-link">Buka Web Klasik →</a>
-            <div style="font-size:11.5px;color:var(--ink-3);margin-top:4px;">Absensi Loewix Safari Edition · Gravitti Technology</div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0 4px;">
+            <div class="brand-pill">${renderLoewixWordmark(true)}</div>
+            <div style="font-size:11.5px;color:var(--ink-3);">Absensi Loewix &middot; Gravitti Technology</div>
+            <a href="/index.php?classic=1" class="classic-link">Buka Web Klasik &rarr;</a>
           </div>
         ` : ''}
       </div>
@@ -1681,13 +1951,25 @@ function renderPayslipPage() {
     ${p.loading && !d ? renderLoadingCard(180) : d ? `
       <div class="payroll-card">
         <div class="payroll-row1">
+          <span class="fintech-glyph" aria-hidden="true">L</span>
           <span class="payroll-eyebrow">SLIP GAJI RESMI</span>
           <span class="payroll-period">${esc(d.periode_label)}</span>
         </div>
+        <div class="payroll-row2">
+          ${ICONS.emvChip}
+          ${ICONS.nfcWaves}
+        </div>
         <div class="payroll-amount tabular">${esc(d.gaji_bersih_formatted)}</div>
         <div class="payroll-footer">
-          <span>${esc(d.nama)} (${esc(d.nik)})</span>
-          <span>${esc(d.nama_bank)} · ${esc(d.nomor_rekening)}</span>
+          <div class="payroll-holder-pill">
+            <span class="payroll-meta-k">KARYAWAN</span>
+            <span class="payroll-meta-v">${esc(d.nama)} (${esc(d.nik)})</span>
+          </div>
+          <div class="payroll-paydate">
+            <span class="payroll-meta-k">REKENING</span>
+            <span class="payroll-meta-v tabular">${esc(d.nama_bank)} &middot; ${esc(d.nomor_rekening)}</span>
+          </div>
+          <span class="dual-circle-btn" aria-hidden="true"><span class="dual-c1"></span><span class="dual-c2"></span></span>
         </div>
       </div>
 
@@ -2273,3 +2555,4 @@ function render() {
     }).catch(() => {});
   }
 })();
+

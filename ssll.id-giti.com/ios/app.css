@@ -71,6 +71,16 @@
   --indigo: var(--indigo-light);
   --indigo-tint: var(--indigo-tint-light);
   --tabbar-bg: var(--tabbar-light);
+  --tabbar-border: rgba(255, 255, 255, 0.78);
+  --tabbar-active-bg: rgba(24, 130, 245, 0.11);
+  --tabbar-inactive: #1E293B;
+  --wordmark-light-display: block;
+  --wordmark-dark-display: none;
+  --hr-pill-bg: rgba(255, 255, 255, 0.85);
+  --top-btn-bg: rgba(255, 255, 255, 0.92);
+  --top-btn-border: rgba(255, 255, 255, 0.92);
+  --punch-in-bg: #F0F7FF;
+  --punch-out-bg: #EDFCF5;
   --skywash: var(--skywash-light);
   --shadow-card: 0 6px 22px rgba(11, 27, 51, 0.05), 0 1px 3px rgba(11, 27, 51, 0.04);
 
@@ -105,6 +115,16 @@
     --indigo: var(--indigo-dark);
     --indigo-tint: var(--indigo-tint-dark);
     --tabbar-bg: var(--tabbar-dark);
+    --tabbar-border: rgba(255, 255, 255, 0.10);
+    --tabbar-active-bg: rgba(78, 167, 255, 0.16);
+    --tabbar-inactive: #9FB0C8;
+    --wordmark-light-display: none;
+    --wordmark-dark-display: block;
+    --hr-pill-bg: var(--cerulean-tint-dark);
+    --top-btn-bg: var(--surface-dark);
+    --top-btn-border: rgba(255, 255, 255, 0.12);
+    --punch-in-bg: #15243A;
+    --punch-out-bg: #122A23;
     --skywash: var(--skywash-dark);
     --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.25);
   }
@@ -131,6 +151,16 @@
   --indigo: var(--indigo-dark);
   --indigo-tint: var(--indigo-tint-dark);
   --tabbar-bg: var(--tabbar-dark);
+  --tabbar-border: rgba(255, 255, 255, 0.10);
+  --tabbar-active-bg: rgba(78, 167, 255, 0.16);
+  --tabbar-inactive: #9FB0C8;
+  --wordmark-light-display: none;
+  --wordmark-dark-display: block;
+  --hr-pill-bg: var(--cerulean-tint-dark);
+  --top-btn-bg: var(--surface-dark);
+  --top-btn-border: rgba(255, 255, 255, 0.12);
+  --punch-in-bg: #15243A;
+  --punch-out-bg: #122A23;
   --skywash: var(--skywash-dark);
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
@@ -434,21 +464,21 @@ button {
 
 /* Main App Shell */
 .shell-page {
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 20px);
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 34px);
   min-height: 100dvh;
 }
 
 .skywash-bg {
   background: var(--skywash);
   background-repeat: no-repeat;
-  background-size: 100% 300px;
+  background-size: 100% 315px;
 }
 
 .page-pad {
   padding: calc(10px + var(--safe-top)) var(--page-pad) 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .large-title-head {
@@ -502,7 +532,7 @@ button {
   color: var(--ink);
 }
 
-/* Top bar & greeting */
+/* Top bar & greeting (1:1 DashboardView.swift brandTopBar & greetingRow) */
 .brand-topbar {
   display: flex;
   align-items: center;
@@ -512,59 +542,99 @@ button {
 .brand-pill {
   display: inline-flex;
   align-items: center;
+  gap: 7px;
+}
+
+.wordmark-light {
+  display: var(--wordmark-light-display);
+  height: 22px;
+  width: auto;
+}
+
+.wordmark-dark {
+  display: var(--wordmark-dark-display);
+  height: 22px;
+  width: auto;
+}
+
+.wordmark-sm {
+  height: 17px !important;
+}
+
+.brand-hr-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7.5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+  color: var(--cerulean);
+  background: var(--hr-pill-bg);
+  border: 0.8px solid rgba(24, 130, 245, 0.20);
+}
+
+.top-actions {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
 }
 
-.brand-pill img {
-  height: 22px;
-  width: auto;
-  border-radius: 6px;
-}
-
-.brand-wordmark {
-  font-size: 14.5px;
-  font-weight: 800;
-  color: var(--ink);
-  letter-spacing: -0.2px;
-}
-
+.top-circle-btn,
 .bell-btn {
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
+  border: 1px solid var(--top-btn-border);
+  background: var(--top-btn-bg);
+  color: var(--cerulean);
   display: grid;
   place-items: center;
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 4px 12px rgba(24, 100, 200, 0.08);
+  transition: transform 0.12s ease;
+}
+
+.top-circle-btn:active,
+.bell-btn:active {
+  transform: scale(0.94);
 }
 
 .bell-dot {
   position: absolute;
-  top: 7px;
-  right: 8px;
-  width: 8px;
-  height: 8px;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--danger);
-  border: 1.5px solid var(--surface);
+  border: 1.6px solid var(--surface);
 }
 
 .greeting-row {
   display: flex;
   align-items: center;
   gap: 13px;
+  margin-top: -4px;
 }
 
 .avatar-ring {
-  width: 50px;
-  height: 50px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  padding: 2px;
-  background: linear-gradient(135deg, var(--cerulean), var(--emerald));
+  padding: 2.2px;
+  background: var(--cerulean);
   flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(24, 130, 245, 0.16);
+}
+
+.avatar-ring.ring-emerald {
+  background: var(--emerald);
+}
+
+.avatar-ring.ring-neutral {
+  background: var(--border);
+  box-shadow: 0 3px 10px rgba(11, 27, 51, 0.06);
 }
 
 .avatar-ring-lg {
@@ -577,11 +647,12 @@ button {
   height: 100%;
   border-radius: 50%;
   overflow: hidden;
-  background: var(--surface);
+  border: 2px solid var(--surface);
+  background: var(--cerulean-tint);
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 17px;
+  font-size: 16px;
   color: var(--cerulean);
 }
 
@@ -593,14 +664,14 @@ button {
 
 .greet-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 20.5px;
   font-weight: 800;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.35px;
   color: var(--ink);
 }
 
 .greet-meta {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   font-size: 12px;
   color: var(--ink-2);
   font-weight: 500;
@@ -611,20 +682,58 @@ button {
   font-weight: 600;
 }
 
-/* Cards */
+/* Cards & Editorial Section Headers */
 .loewix-card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 0.9px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 15px;
+  padding: 16px;
   box-shadow: var(--shadow-card);
+}
+
+.editorial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.editorial-title {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+}
+
+.editorial-action {
+  border: 0;
+  background: var(--cerulean-tint);
+  color: var(--cerulean);
+  padding: 5.5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.editorial-badge {
+  background: var(--surface-muted);
+  color: var(--ink-2);
+  padding: 4.5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 9px;
 }
 
 .section-title-wrap {
@@ -634,14 +743,14 @@ button {
 }
 
 .section-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 4px;
+  height: 14px;
+  border-radius: 999px;
 }
 
 .section-title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -652,30 +761,37 @@ button {
   color: var(--ink-2);
 }
 
-/* Emerald Fintech Payroll Card */
+/* Bright Luminous Fintech Virtual Payroll Card (1:1 BrightFintechCardSurface) */
 .payroll-card {
-  background: linear-gradient(145deg, #26E2A3 0%, #0FB87E 48%, #078C65 100%);
-  border-radius: var(--radius-xl);
-  padding: 18px;
+  background:
+    radial-gradient(210px circle at 94% 12%, rgba(168, 255, 230, 0.64) 0%, rgba(94, 243, 200, 0.24) 48%, transparent 100%),
+    radial-gradient(200px circle at 88% 95%, rgba(53, 216, 250, 0.44) 0%, rgba(38, 201, 235, 0.12) 50%, transparent 100%),
+    radial-gradient(150px circle at 10% 6%, rgba(255, 255, 255, 0.20) 0%, transparent 100%),
+    linear-gradient(45deg, #08B281 0%, #16D296 52%, #2CE6AE 100%);
+  border-radius: 24px;
+  padding: 19px;
   color: #FFFFFF;
-  box-shadow: 0 14px 28px rgba(15, 184, 126, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 14px 28px rgba(16, 201, 144, 0.28);
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 15px;
   position: relative;
   overflow: hidden;
 }
 
-.payroll-card::after {
-  content: "";
-  position: absolute;
-  width: 180px;
-  height: 180px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 70%);
-  top: -60px;
-  right: -40px;
-  pointer-events: none;
+.fintech-glyph {
+  width: 28px;
+  height: 24px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.96) 0%, rgba(212,251,240,0.90) 55%, rgba(184,240,255,0.94) 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 900;
+  color: #089672;
+  flex-shrink: 0;
 }
 
 .payroll-row1 {
@@ -688,22 +804,22 @@ button {
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 1.2px;
-  opacity: 0.94;
+  opacity: 0.95;
 }
 
 .payroll-period {
   margin-left: auto;
   font-size: 12px;
   font-weight: 600;
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 .payroll-eye-btn {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 1px solid rgba(255,255,255,0.32);
-  background: rgba(255,255,255,0.20);
+  border: 0.8px solid rgba(255,255,255,0.34);
+  background: rgba(255,255,255,0.22);
   color: #FFFFFF;
   display: grid;
   place-items: center;
@@ -715,37 +831,38 @@ button {
   gap: 10px;
 }
 
-.emv-chip {
-  width: 34px;
-  height: 24px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, #f8fafc, #cbd5e1);
-  border: 1px solid rgba(255,255,255,0.5);
-  position: relative;
+.emv-chip-svg {
+  width: 42px;
+  height: 30px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.14));
 }
 
-.emv-chip::after {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  border: 1px solid rgba(100,116,139,0.45);
-  border-radius: 2px;
+.nfc-waves-svg {
+  width: 18px;
+  height: 18px;
+  color: rgba(255, 255, 255, 0.90);
+  flex-shrink: 0;
 }
 
 .payroll-chip-actions {
   margin-left: auto;
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
 
 .cap-glass {
-  border: 1px solid rgba(255,255,255,0.32);
+  border: 0.8px solid rgba(255,255,255,0.32);
   background: rgba(255,255,255,0.20);
   color: #FFFFFF;
   border-radius: 999px;
-  padding: 5px 11px;
+  padding: 6px 11px;
   font-size: 11.5px;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .cap-white {
@@ -753,33 +870,39 @@ button {
   background: #FFFFFF;
   color: #047857;
   border-radius: 999px;
-  padding: 5px 11px;
+  padding: 6px 11px;
   font-size: 11.5px;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 .payroll-amount {
-  font-size: 30px;
+  font-size: 31px;
   font-weight: 800;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.6px;
   line-height: 1.15;
+  text-shadow: 0 1px 3px rgba(4, 91, 64, 0.22);
 }
 
 .payroll-sub {
   font-size: 11.5px;
-  opacity: 0.9;
-  margin-top: 2px;
+  font-weight: 500;
+  opacity: 0.90;
+  margin-top: 3px;
 }
 
 .payroll-drawer {
-  background: rgba(0, 0, 0, 0.14);
-  border: 1px solid rgba(255,255,255,0.18);
-  border-radius: 14px;
-  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 0.8px solid rgba(255, 255, 255, 0.25);
+  border-radius: 13px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
+  gap: 7px;
+  font-size: 12.5px;
 }
 
 .payroll-drawer-row {
@@ -790,47 +913,411 @@ button {
 
 .payroll-footer {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  opacity: 0.9;
-  border-top: 1px solid rgba(255,255,255,0.20);
-  padding-top: 10px;
+  gap: 12px;
+  padding-top: 2px;
 }
 
-/* Shortcuts Dock */
+.payroll-holder-pill {
+  background: rgba(255, 255, 255, 0.17);
+  border: 0.8px solid rgba(255, 255, 255, 0.28);
+  border-radius: 11px;
+  padding: 7.5px 12px;
+  max-width: 175px;
+  min-width: 0;
+  flex: 1;
+}
+
+.payroll-meta-k {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  opacity: 0.80;
+  text-transform: uppercase;
+}
+
+.payroll-meta-v {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.35px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.payroll-paydate {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dual-circle-btn {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.dual-c1 {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FF3B30;
+  display: inline-block;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
+}
+
+.dual-c2 {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 172, 0, 0.92);
+  display: inline-block;
+  margin-left: -9px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+}
+
+/* Sculpted 3D Circular Quick Action Orbs (1:1 sculptedShortcutsDock) */
 .shortcuts-dock {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  gap: 12px;
+  padding: 2px 0;
 }
 
 .shortcut-btn {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  border-radius: 16px;
-  padding: 12px 6px;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
-  box-shadow: var(--shadow-card);
+  gap: 8px;
   color: var(--ink);
 }
 
-.shortcut-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+.shortcut-btn:active .shortcut-orb {
+  transform: scale(0.93);
+}
+
+.shortcut-orb {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #FFFFFF;
+  border: 1.2px solid rgba(255, 255, 255, 0.48);
+  transition: transform 0.14s ease;
+}
+
+.shortcut-orb svg {
+  width: 22px;
+  height: 22px;
+}
+
+.orb-emerald {
+  background: linear-gradient(135deg, #2CE6AE 0%, #09B382 100%);
+  box-shadow: 0 8px 18px rgba(15, 184, 126, 0.30);
+}
+
+.orb-amber {
+  background: linear-gradient(135deg, #FFB830 0%, #F57C00 100%);
+  box-shadow: 0 8px 18px rgba(245, 158, 11, 0.30);
+}
+
+.orb-azure {
+  background: linear-gradient(135deg, #3CB4FF 0%, #1277EB 100%);
+  box-shadow: 0 8px 18px rgba(24, 130, 245, 0.30);
+}
+
+.orb-indigo {
+  background: linear-gradient(135deg, #7C74FF 0%, #4F46E5 100%);
+  box-shadow: 0 8px 18px rgba(91, 84, 240, 0.30);
+}
+
+.shortcut-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Sculpted Bento Today Presence Hub (1:1 bentoTodayPresenceSection) */
+.presence-hub-card {
+  background: var(--surface);
+  border: 0.9px solid var(--border);
+  border-radius: 24px;
+  padding: 16px;
+  box-shadow: 0 8px 24px rgba(14, 58, 120, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.presence-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.status-glow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10.5px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.status-glow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 28%, transparent);
+}
+
+.shift-inline-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.punch-subtile {
+  background: var(--surface-muted);
+  border: 0.9px solid var(--border);
+  border-radius: 17px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.punch-subtile.recorded-in {
+  background: var(--punch-in-bg);
+  border-color: rgba(24, 130, 245, 0.20);
+}
+
+.punch-subtile.recorded-out {
+  background: var(--punch-out-bg);
+  border-color: rgba(15, 184, 126, 0.20);
+}
+
+.punch-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 5.5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.punch-tile-time {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.punch-tile-time.empty {
+  color: var(--ink-3);
+}
+
+.punch-tile-wib {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  margin-left: 3px;
+}
+
+.punch-tile-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+/* Workday Shift Timeline Bar (1:1 ShiftTimelineBar) */
+.shift-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.shift-track-wrap {
+  position: relative;
+  height: 13px;
+  display: flex;
+  align-items: center;
+}
+
+.shift-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.shift-track-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #35A7FF 0%, #1882F5 100%);
+  transition: width 0.35s ease;
+}
+
+.shift-track-fill.done {
+  background: linear-gradient(90deg, #16C17F 0%, #079361 100%);
+}
+
+.shift-node {
+  position: absolute;
+  top: 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2.2px solid var(--border);
+}
+
+.shift-node.left { left: 0; }
+.shift-node.right { right: 0; }
+.shift-node.filled-blue { background: var(--cerulean); border-color: var(--surface); box-shadow: 0 1px 4px rgba(24,130,245,0.35); }
+.shift-node.filled-green { background: var(--emerald); border-color: var(--surface); box-shadow: 0 1px 4px rgba(15,184,126,0.35); }
+
+.shift-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.shift-labels .recorded {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Tactile Pill CTA Button */
+.pill-cta-btn {
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 9px 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #FFFFFF;
+  font-size: 14.5px;
+  font-weight: 700;
+  transition: transform 0.12s ease;
+}
+
+.pill-cta-btn:active {
+  transform: scale(0.985);
+}
+
+.pill-cta-btn.cta-blue {
+  background: linear-gradient(90deg, #2FA8FF 0%, #1275E8 100%);
+  box-shadow: 0 8px 20px rgba(24, 130, 245, 0.28);
+}
+
+.pill-cta-btn.cta-emerald {
+  background: linear-gradient(90deg, #1ED898 0%, #07A674 100%);
+  box-shadow: 0 8px 20px rgba(15, 184, 126, 0.26);
+}
+
+.pill-cta-arrow {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Apple Fitness Ringkasan Kehadiran Bento Grid */
+.summary-bento-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 11px;
+}
+
+.ring-hero-tile {
+  background: var(--surface);
+  border: 0.9px solid var(--border);
+  border-radius: 22px;
+  padding: 15px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  box-shadow: var(--shadow-card);
+}
+
+.ring-gauge-box {
+  position: relative;
+  width: 96px;
+  height: 96px;
   display: grid;
   place-items: center;
 }
 
-.shortcut-label {
-  font-size: 11.5px;
-  font-weight: 700;
+.ring-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.summary-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stat-micro-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  flex: 1;
+}
+
+.stat-micro-chip {
+  border-radius: 18px;
+  padding: 11px 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  border: 0.9px solid var(--border);
+}
+
+.discipline-wide-tile {
+  border-radius: 18px;
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0.9px solid var(--border);
 }
 
 /* Bento Grid */
@@ -1110,18 +1597,97 @@ button {
   color: #FFFFFF;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 124px;
+  gap: 14px;
+  min-height: 132px;
+  position: relative;
+  overflow: hidden;
 }
 
 .featured-emerald {
-  background: linear-gradient(145deg, #26E2A3 0%, #09B382 100%);
-  box-shadow: 0 10px 22px rgba(15, 184, 126, 0.22);
+  background: linear-gradient(145deg, #15BD7B 0%, #07895C 100%);
+  box-shadow: 0 10px 22px rgba(15, 169, 104, 0.22);
 }
 
-.featured-indigo {
-  background: linear-gradient(145deg, #6366F1 0%, #4338CA 100%);
-  box-shadow: 0 10px 22px rgba(79, 107, 255, 0.22);
+.featured-cerulean {
+  background: linear-gradient(145deg, #2FA0FF 0%, #1271E5 100%);
+  box-shadow: 0 10px 22px rgba(24, 130, 245, 0.22);
+}
+
+.featured-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
+}
+
+.featured-icon-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.20);
+  display: grid;
+  place-items: center;
+}
+
+.optical-rings-svg {
+  position: absolute;
+  right: -28px;
+  top: -28px;
+  width: 150px;
+  height: 150px;
+  pointer-events: none;
+  opacity: 0.18;
+}
+
+/* Profile Identity Card (1:1 ProfileView.swift employeeIDCard) */
+.id-card-shell {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 22px;
+}
+
+.id-card-top {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.id-card-meta-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 0.8px solid var(--border);
+  background: var(--surface-muted);
+  padding: 12px 6px;
+}
+
+.id-meta-col {
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink);
+  padding: 0 4px;
+}
+
+.id-meta-col + .id-meta-col {
+  border-left: 0.8px solid var(--border);
+}
+
+.id-meta-k {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: var(--ink-3);
+}
+
+.id-meta-v {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .featured-eyebrow {
@@ -1197,40 +1763,46 @@ button {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
-/* Bottom Tab Bar (iOS frosted glass) */
+/* Floating iOS 26 Liquid-Glass Capsule Tab Bar (1:1 Simulator MainTabView) */
 .tabbar {
   position: fixed;
-  bottom: 0;
+  bottom: calc(10px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  width: 100%;
-  max-width: 480px;
-  height: calc(var(--tabbar-h) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
+  width: calc(100% - 28px);
+  max-width: 452px;
+  height: 64px;
+  padding: 5px 6px;
+  border-radius: 999px;
   background: var(--tabbar-bg);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border-top: 1px solid var(--border);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid var(--tabbar-border);
+  box-shadow: 0 12px 30px rgba(11, 27, 51, 0.13), 0 2px 6px rgba(11, 27, 51, 0.05);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
   z-index: 600;
 }
 
 .tab-item {
   border: 0;
   background: transparent;
-  color: var(--ink-3);
+  color: var(--tabbar-inactive);
+  border-radius: 999px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 6px 2px;
-  font-size: 10.5px;
+  gap: 2.5px;
+  padding: 4px 2px;
+  font-size: 10px;
   font-weight: 600;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .tab-item.active {
+  background: var(--tabbar-active-bg);
   color: var(--cerulean);
   font-weight: 700;
 }
