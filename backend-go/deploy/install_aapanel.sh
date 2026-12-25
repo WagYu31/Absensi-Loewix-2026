@@ -183,6 +183,36 @@ if [[ -f "${CONN_PHP}" ]] && command -v php >/dev/null 2>&1; then
     }
     echo "    + kalender_kerja 2027: " . $added . " hari libur nasional baru ditambahkan.\n";
 
+    // Pastikan akun Karyawan Testing Aplikasi Absensi (Shift TEST 24 Jam, bebas denda) selalu siap
+    $aNip = "TEST001";
+    $aNik = "999001";
+    $aNama = "Karyawan Testing";
+    $aUser = "testkaryawan";
+    $aHash = password_hash("test123456", PASSWORD_DEFAULT);
+    $resKarA = $conn->query("SELECT nip FROM karyawan WHERE nip = '\''TEST001'\'' OR nik = '\''999001'\'' LIMIT 1");
+    if ($resKarA && $resKarA->num_rows > 0) {
+      $conn->query("UPDATE karyawan SET nip = '\''TEST001'\'', nik = '\''999001'\'', nama = '\''Karyawan Testing'\'', status_karyawan = '\''aktif'\'', pin_absen = '\''TEST001'\'', jabatan = '\''Staff Testing'\'', shifting = '\''TEST'\'', deleted_at = NULL WHERE nip = '\''TEST001'\'' OR nik = '\''999001'\'' LIMIT 1");
+    } else {
+      $stKA = $conn->prepare("INSERT INTO karyawan (nip, nik, nama, status_karyawan, pin_absen, jabatan, shifting, tanggal_masuk) VALUES (?, ?, ?, '\''aktif'\'', ?, '\''Staff Testing'\'', '\''TEST'\'', CURDATE())");
+      if ($stKA) {
+        $stKA->bind_param("ssss", $aNip, $aNik, $aNama, $aNip);
+        $stKA->execute();
+        $stKA->close();
+      }
+    }
+    $resUA = $conn->query("SELECT nip FROM users WHERE username = '\''testkaryawan'\'' OR nip = '\''TEST001'\'' LIMIT 1");
+    if ($resUA && $resUA->num_rows === 0) {
+      $stUA = $conn->prepare("INSERT INTO users (nip, username, password, role) VALUES (?, ?, ?, '\''karyawan'\'')");
+      if ($stUA) {
+        $stUA->bind_param("sss", $aNip, $aUser, $aHash);
+        $stUA->execute();
+        $stUA->close();
+      }
+    }
+    $conn->query("DELETE FROM shift_req WHERE nip = '\''TEST001'\''");
+    $conn->query("INSERT INTO shift_req (nip, tgl_mulai, tgl_selesai, shifting) VALUES ('\''TEST001'\'', '\''2026-01-01'\'', '\''2027-12-31'\'', '\''TEST'\'')");
+    echo "    + Akun Absensi Karyawan Testing siap (Username: testkaryawan, NIP: TEST001, Shift: TEST 24 Jam)\n";
+
     // Pastikan akun Teknisi Testing tersedia di database Absensi (Shift M seperti teknisi asli agar kuncian Opsi A teruji nyata, namun tetap dikecualikan dari denda)
     $tNip = "TEST002";
     $tNik = "999002";

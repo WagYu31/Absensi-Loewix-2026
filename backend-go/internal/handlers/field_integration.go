@@ -185,9 +185,13 @@ func (h *FieldIntegrationHandler) SyncFieldAttendance(w http.ResponseWriter, r *
 			return
 		}
 		if shiftInfo.IsPastCheckInLock {
+			actorLabel := "teknisi"
+			if strings.EqualFold(strings.TrimSpace(req.Source), "sales") {
+				actorLabel = "sales"
+			}
 			warnMsg := fmt.Sprintf(
-				"Kunjungan dimulai lewat batas absen pagi (%s WIB). Absen Masuk lapangan terkunci — teknisi wajib sudah Absen Masuk di kantor.",
-				shiftInfo.CheckInLimit,
+				"Kunjungan dimulai lewat batas absen pagi (%s WIB). Absen Masuk lapangan terkunci — %s wajib sudah Absen Masuk di kantor.",
+				shiftInfo.CheckInLimit, actorLabel,
 			)
 			WriteOK(w, warnMsg, map[string]any{
 				"synced":              false,
