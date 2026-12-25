@@ -180,15 +180,16 @@ foreach ($epChecks as $ep) {
 }
 echo "5. Modul Wajah/Cuti/Slip/Kalender 2027  : " . ($ok5 ? "AMAN (6 endpoint mobile HTTP 200 OK)" : "GAGAL di " . $failedEp) . "\n";
 
-// 6. Kuota Cuti 2027 (12 + 3 = 15 hari) & Batas Bulanan (3 -> 4 -> 5 -> 6)
+// 6. Kuota Cuti 2027 (Efektif 15 hari, tidak mendobel bila DB diisi 12 atau 15) & Batas Bulanan (3 -> 4 -> 5 -> 6)
 $resJ27 = $conn->query("SELECT jumlah FROM jatah_cuti_tahunan WHERE tahun = '2027' LIMIT 1");
 $j27 = ($resJ27 && ($rj = $resJ27->fetch_assoc())) ? (int)$rj['jumlah'] : 0;
-$cap1 = getMonthlyLeaveRequestCap(15, 2027, 1);
-$cap2 = getMonthlyLeaveRequestCap(15, 2027, 2);
-$cap3 = getMonthlyLeaveRequestCap(15, 2027, 3);
-$cap4 = getMonthlyLeaveRequestCap(15, 2027, 4);
-$ok6 = ($j27 === 12 && $cap1 === 3 && $cap2 === 4 && $cap3 === 5 && $cap4 === 6);
-echo "6. Kuota Cuti 2027 (15hr & Cap 3-4-5-6) : " . ($ok6 ? "AMAN (DB 12+3=15 hr, Jan=3, Feb=4, Mar=5, Apr+=6)" : "GAGAL: j27=$j27 caps=$cap1/$cap2/$cap3/$cap4") . "\n";
+$eff27 = getEffectiveAnnualLeaveQuota($j27, 2027, true);
+$cap1 = getMonthlyLeaveRequestCap($eff27, 2027, 1);
+$cap2 = getMonthlyLeaveRequestCap($eff27, 2027, 2);
+$cap3 = getMonthlyLeaveRequestCap($eff27, 2027, 3);
+$cap4 = getMonthlyLeaveRequestCap($eff27, 2027, 4);
+$ok6 = ($eff27 === 15 && $cap1 === 3 && $cap2 === 4 && $cap3 === 5 && $cap4 === 6);
+echo "6. Kuota Cuti 2027 (15hr & Cap 3-4-5-6) : " . ($ok6 ? "AMAN (DB=$j27 -> Efektif=$eff27 hr, Jan=3, Feb=4, Mar=5, Apr+=6)" : "GAGAL: j27=$j27 eff=$eff27 caps=$cap1/$cap2/$cap3/$cap4") . "\n";
 
 // 7. Cut-Off Siklus Gajian H-3 Sebelum Sabtu Terakhir (Tidak Ada Tanggal Terlewat)
 $wJan = getPayrollCycleWindow(2027, 1);
