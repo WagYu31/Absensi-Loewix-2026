@@ -464,7 +464,7 @@ button {
 
 /* Main App Shell */
 .shell-page {
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 34px);
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 54px);
   min-height: 100dvh;
 }
 
@@ -1435,97 +1435,475 @@ button {
   flex-shrink: 0;
 }
 
-/* Attendance Map Hero */
+/* Attendance Map Hero (1:1 SwiftUI AttendanceView.swift geofenceMapHeroCard) */
 .map-hero {
-  border-radius: var(--radius-xl);
+  border-radius: 24px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 0.9px solid var(--border);
   background: var(--surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 8px 22px rgba(11, 43, 92, 0.08);
   position: relative;
+  height: 262px;
 }
 
 .map-canvas {
   width: 100%;
-  height: 225px;
+  height: 262px;
   z-index: 1;
+}
+
+.map-scrim-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 54px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, transparent 100%);
+  z-index: 400;
+  pointer-events: none;
+}
+
+.map-scrim-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 68px;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.25) 0%, transparent 100%);
+  z-index: 400;
+  pointer-events: none;
 }
 
 .map-overlay-top {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
+  top: 12px;
+  left: 12px;
+  right: 12px;
   z-index: 500;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
 }
 
-.map-overlay-top > * {
+.map-overlay-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 500;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.map-overlay-top > *,
+.map-overlay-bottom > * {
   pointer-events: auto;
 }
 
-.map-badge {
+.map-hud-pill {
   background: var(--tabbar-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  padding: 6px 11px;
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 0.9px solid var(--top-btn-border);
+  padding: 6.5px 11px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
   color: var(--ink);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-address-pill {
+  flex: 1;
+  min-width: 0;
+  background: var(--tabbar-bg);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 0.9px solid var(--top-btn-border);
+  border-radius: 13px;
+  padding: 8px 11px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.map-address-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .map-focus-btns {
   display: flex;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .map-mini-btn {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 1px solid var(--border);
+  border: 0.9px solid var(--top-btn-border);
   background: var(--tabbar-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
   color: var(--ink);
   display: grid;
   place-items: center;
-  font-size: 14px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.10);
+  transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
-.map-footer {
-  padding: 11px 14px;
+.map-mini-btn:active {
+  transform: scale(0.92);
+}
+
+.map-mini-btn.active-blue {
+  background: var(--cerulean);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(24, 130, 245, 0.34);
+}
+
+.map-mini-btn.active-emerald {
+  background: var(--emerald);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(15, 184, 126, 0.34);
+}
+
+/* Precision Clock & Shift Progress Card (1:1 compactClockShiftCard) */
+.precision-clock-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 17px 16px 15px;
+  background: var(--surface);
+  border: 0.85px solid var(--border);
+  box-shadow: 0 6px 18px rgba(24, 100, 200, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.precision-clock-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, #35A7FF 0%, #1882F5 100%);
+}
+
+.precision-clock-bar.done {
+  background: linear-gradient(90deg, #16D296 0%, #08B281 100%);
+}
+
+.precision-clock-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border-top: 1px solid var(--border);
 }
 
-.map-address {
-  font-size: 12.5px;
-  color: var(--ink-2);
-  line-height: 1.35;
-}
-
-.clock-card {
-  display: flex;
+.server-wib-eyebrow {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  color: var(--ink-2);
 }
 
 .live-clock {
-  font-size: 28px;
+  font-size: 36px;
   font-weight: 800;
-  letter-spacing: -0.5px;
+  letter-spacing: -1px;
+  line-height: 1.08;
   color: var(--ink);
+  margin-top: 2px;
+}
+
+/* Tactile Rounded-14 Primary Action Button (1:1 LoewixPrimaryButtonStyle) */
+.tactile-primary-btn {
+  width: 100%;
+  height: 52px;
+  border-radius: 14px;
+  border: 0.9px solid rgba(255, 255, 255, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #FFFFFF;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.tactile-primary-btn:active {
+  transform: scale(0.982);
+}
+
+.tactile-primary-btn:disabled {
+  background: var(--cerulean-tint) !important;
+  color: var(--cerulean) !important;
+  box-shadow: none !important;
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.tactile-primary-btn.tone-blue {
+  background: linear-gradient(135deg, #2FA0FF 0%, #1277EB 100%);
+  box-shadow: 0 8px 18px rgba(24, 130, 245, 0.28);
+}
+
+.tactile-primary-btn.tone-emerald {
+  background: linear-gradient(135deg, #16C17F 0%, #079361 100%);
+  box-shadow: 0 8px 18px rgba(15, 169, 104, 0.26);
+}
+
+/* Vertical Connected Timeline Log (1:1 todayTimelineLogCard) */
+.v-timeline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.v-timeline-rail {
+  width: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.v-timeline-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-top: 18px;
+  background: var(--surface-muted);
+  box-shadow: 0 0 0 3px var(--border);
+}
+
+.v-timeline-dot.in {
+  background: var(--cerulean);
+  box-shadow: 0 0 0 3px rgba(24, 130, 245, 0.26);
+}
+
+.v-timeline-dot.out {
+  background: var(--emerald);
+  box-shadow: 0 0 0 3px rgba(15, 184, 126, 0.26);
+}
+
+.v-timeline-line {
+  width: 1.5px;
+  min-height: 44px;
+  background: var(--border);
+  margin-top: 6px;
+}
+
+.face-thumb-box {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  border: 0.85px solid var(--border);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
+.face-thumb-box.sm {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+}
+
+.face-thumb-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+/* Riwayat Capsule Segment Switcher & Cards (1:1 HistoryView.swift) */
+.hist-segment-track {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cerulean-tint) 75%, var(--surface-muted));
+  border: 0.8px solid var(--border);
+}
+
+.hist-seg-pill {
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hist-seg-pill.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  border: 0.7px solid var(--border);
+  box-shadow: 0 3px 10px rgba(24, 100, 200, 0.11);
+}
+
+.hist-metrics-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+}
+
+.hist-metric-cell {
+  text-align: center;
+  padding: 2px 4px;
+}
+
+.hist-metric-cell + .hist-metric-cell {
+  border-left: 0.8px solid var(--border);
+}
+
+.hist-jump-strip {
+  width: 100%;
+  border-radius: 13px;
+  padding: 9.5px 11px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border: 0.85px solid transparent;
+}
+
+.date-badge-44 {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.08;
+  flex-shrink: 0;
+}
+
+.empty-state-card {
+  background: var(--surface);
+  border: 0.9px solid var(--border);
+  border-radius: 20px;
+  padding: 28px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  box-shadow: var(--shadow-card);
+}
+
+.denda-hero-card {
+  border-radius: 22px;
+  padding: 18px;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  position: relative;
+  overflow: hidden;
+}
+
+.denda-hero-emerald {
+  background:
+    radial-gradient(190px circle at 92% 14%, rgba(168, 255, 230, 0.58), transparent 100%),
+    linear-gradient(45deg, #08B281 0%, #16D296 52%, #2CE6AE 100%);
+  box-shadow: 0 12px 26px rgba(15, 184, 126, 0.24);
+}
+
+.denda-hero-amber {
+  background:
+    radial-gradient(190px circle at 92% 14%, rgba(254, 240, 138, 0.50), transparent 100%),
+    linear-gradient(45deg, #D97706 0%, #F59E0B 52%, #FBBF24 100%);
+  box-shadow: 0 12px 26px rgba(217, 119, 6, 0.22);
+}
+
+.denda-hero-danger {
+  background:
+    radial-gradient(190px circle at 92% 14%, rgba(253, 164, 175, 0.52), transparent 100%),
+    linear-gradient(45deg, #E11D48 0%, #F43F5E 52%, #FB7185 100%);
+  box-shadow: 0 12px 26px rgba(225, 29, 72, 0.24);
+}
+
+/* Profile Appearance 3 Pill Buttons & Chika Card (1:1 ProfileView.swift) */
+.theme-pills-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.theme-pill-btn {
+  height: 40px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--surface-muted);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-pill-btn.active {
+  background: var(--cerulean);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.chika-preview-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chika-soft-btn {
+  height: 38px;
+  border: 0;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 /* Services list */

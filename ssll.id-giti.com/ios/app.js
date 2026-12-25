@@ -282,10 +282,13 @@ const state = {
   history: {
     month: initialNow.month,
     year: initialNow.year,
+    segment: 'presensi', // 'presensi' | 'denda'
+    showRules: false,
     data: null,
     loading: false,
     error: null,
   },
+  copiedField: null,
   payslip: {
     month: initialNow.month,
     year: initialNow.year,
@@ -377,8 +380,19 @@ const ICONS = {
   chevDownSm: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
   chevUpSm: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>`,
   arrowUpRightSm: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>`,
-  locTarget: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`,
+  locTarget: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M21.426 2.574a.937.937 0 0 0-1.018-.202L2.97 9.654a.938.938 0 0 0 .062 1.758l7.326 2.238 2.238 7.326a.938.938 0 0 0 1.758.062l7.282-17.438a.937.937 0 0 0-.21-1.026Z"/></svg>`,
   buildingSm: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/></svg>`,
+  refreshSm: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>`,
+  pinEllipse: `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="m11.54 22.351.07.04.028.016a.76.76 0 0 0 .723 0l.028-.015.071-.041a16.975 16.975 0 0 0 1.144-.742 19.58 19.58 0 0 0 2.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 0 0-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 0 0 2.682 2.282 16.975 16.975 0 0 0 1.145.742ZM12 13.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clip-rule="evenodd"/></svg>`,
+  circleDashed: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="3.5 3.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/></svg>`,
+  faceId: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3H5a2 2 0 0 0-2 2v2M17 3h2a2 2 0 0 1 2 2v2M7 21H5a2 2 0 0 1-2-2v-2M17 21h2a2 2 0 0 0 2-2v-2"/><path d="M9 9v1.5M15 9v1.5M12 9v4h-1.2M9.2 15.8a4 4 0 0 0 5.6 0"/></svg>`,
+  shieldCheck: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12.516 2.17a.75.75 0 0 0-1.032 0 11.209 11.209 0 0 1-7.877 3.08.75.75 0 0 0-.722.515A12.74 12.74 0 0 0 2.25 9.75c0 5.942 4.064 10.933 9.563 12.348a.749.749 0 0 0 .374 0c5.499-1.415 9.563-6.406 9.563-12.348 0-1.39-.223-2.73-.635-3.985a.75.75 0 0 0-.722-.516l-.143.001c-2.996 0-5.717-1.17-7.734-3.08Zm3.094 8.016a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clip-rule="evenodd"/></svg>`,
+  warnTriangle: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M9.401 3.003c1.155-2 4.043-2 5.197 0l7.355 12.748c1.154 2-.29 4.5-2.599 4.5H4.645c-2.309 0-3.752-2.5-2.598-4.5L9.4 3.003ZM12 8.25a.75.75 0 0 1 .75.75v3.75a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75Zm0 8.25a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z" clip-rule="evenodd"/></svg>`,
+  circleHalf: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17V3.5Z" fill="currentColor"/></svg>`,
+  wifiSlash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="m2 2 20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.7M14.5 10.5A10 10 0 0 1 19 13M12 20h.01"/></svg>`,
+  alarmFill: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M5 3 2 6M22 6l-3-3"/></svg>`,
+  exitDoor: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+  personCropSq: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="12" cy="10" r="3"/><path d="M6.8 18.8c1.2-2.4 3-3.6 5.2-3.6s4 1.2 5.2 3.6"/></svg>`,
   emvChip: `<svg class="emv-chip-svg" viewBox="0 0 42 30" fill="none"><defs><linearGradient id="emvG" x1="0" y1="0" x2="42" y2="30" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.38" stop-color="#D8E2EE"/><stop offset="0.7" stop-color="#F3F7FB"/><stop offset="1" stop-color="#BDC9D8"/></linearGradient></defs><rect x="0.5" y="0.5" width="41" height="29" rx="6" fill="url(#emvG)" stroke="rgba(255,255,255,0.85)"/><path d="M0.5 10.2H14.3M0.5 19.8H14.3M27.7 10.2H41.5M27.7 19.8H41.5M21 0.5V6.6M21 23.4V29.5" stroke="rgba(100,116,139,0.52)" stroke-width="0.9"/><rect x="14" y="6.6" width="14" height="16.8" rx="3.5" stroke="rgba(100,116,139,0.52)" stroke-width="0.9"/></svg>`,
   nfcWaves: `<svg class="nfc-waves-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 8.8a6.5 6.5 0 0 1 0 6.4"/><path d="M10.5 6.2a10.5 10.5 0 0 1 0 11.6"/><path d="M14.5 3.6a14.5 14.5 0 0 1 0 16.8"/></svg>`,
   opticalRings: `<svg class="optical-rings-svg" viewBox="0 0 180 180" fill="none" stroke="#FFFFFF"><circle cx="115" cy="65" r="34" stroke-width="1"/><circle cx="115" cy="65" r="56" stroke-width="1.3"/><circle cx="115" cy="65" r="80" stroke-width="1"/><path d="M105 65h20M115 55v20" stroke-width="1"/></svg>`,
@@ -1011,37 +1025,109 @@ function currentDistanceMeters() {
   return haversineMeters(state.geo.lat, state.geo.lon, off.lat, off.lon);
 }
 
+function formatIndonesianFullDate() {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
+}
+
+function renderFaceThumb(photoUrl, title, hasPunch, small = false) {
+  const cls = small ? 'face-thumb-box sm' : 'face-thumb-box';
+  if (photoUrl) {
+    return `
+      <button type="button" class="${cls} view-photo-btn" data-url="${esc(photoUrl)}" data-title="${esc(title)}" style="padding:0;cursor:pointer;">
+        <img src="${esc(photoUrl)}" alt="${esc(title)}">
+      </button>
+    `;
+  }
+  return `<div class="${cls}">${hasPunch ? ICONS.personCropSq : ICONS.clockSm}</div>`;
+}
+
+function renderAttendanceTimelineRow(title, punch, tone, showBottomLine) {
+  const isRec = Boolean(punch);
+  const dotCls = isRec ? (tone === 'emerald' ? 'out' : 'in') : '';
+  const colorVar = tone === 'emerald' ? 'var(--emerald)' : 'var(--cerulean)';
+  return `
+    <div class="v-timeline-row">
+      <div class="v-timeline-rail">
+        <span class="v-timeline-dot ${dotCls}"></span>
+        ${showBottomLine ? '<span class="v-timeline-line"></span>' : ''}
+      </div>
+      ${renderFaceThumb(punch?.photo_url, `${title} Hari Ini`, isRec, false)}
+      <div style="flex:1;min-width:0;padding-bottom:${showBottomLine ? '16px' : '2px'};">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="font-size:14.5px;font-weight:700;">${esc(title)}</strong>
+          ${isRec ? `<span class="pill ${punch.verif === 'Yes' ? 'pill-green' : 'pill-warn'}">${punch.verif === 'Yes' ? 'Terverifikasi' : 'Menunggu Verif'}</span>` : ''}
+        </div>
+        ${isRec ? `
+          <div style="font-size:15px;font-weight:800;color:${colorVar};margin-top:3px;" class="tabular">${esc(punch.jam)} WIB</div>
+          <div style="font-size:12px;color:var(--ink-2);margin-top:2px;">${esc(punch.lokasi_absen || 'Lokasi tidak tercatat')}</div>
+        ` : `
+          <div style="font-size:13px;color:var(--ink-3);margin-top:4px;">Belum melakukan presensi</div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
 function renderAttendance() {
   const att = state.attendance;
   const shift = att?.shift;
   const today = att?.today;
   const fv = att?.face_verification;
   const dist = currentDistanceMeters();
-  const radius = officeCoords().radius;
+  const radius = Math.round(officeCoords().radius || 150);
   const inRadius = dist != null ? dist <= radius : null;
   const distLabel = formatDistanceLabel(dist);
   const t = nowJakarta();
 
-  let badgeHtml = `<span class="map-badge">Mencari GPS...</span>`;
+  let statusColor = 'var(--cerulean)';
+  let statusText = 'Mencari GPS...';
   if (state.geo.error) {
-    badgeHtml = `<span class="map-badge" style="color:var(--danger);">GPS Terkunci</span>`;
+    statusColor = 'var(--danger)';
+    statusText = 'GPS Nonaktif';
   } else if (distLabel) {
-    badgeHtml = inRadius
-      ? `<span class="map-badge" style="color:var(--emerald);">● Dalam Radius (${esc(distLabel)})</span>`
-      : `<span class="map-badge" style="color:var(--warning);">● Di Luar Radius (${esc(distLabel)})</span>`;
+    statusColor = inRadius ? 'var(--emerald)' : 'var(--warning)';
+    statusText = inRadius ? 'Dalam Radius' : 'Di Luar Radius';
   }
+
+  const topStatusPillHtml = `
+    <span class="map-hud-pill" id="mapStatusPill">
+      <span class="status-glow-dot" style="color:${statusColor};"></span>
+      <span>${esc(statusText)}</span>
+      ${distLabel && !state.geo.error ? `<span style="color:var(--ink-3);">&middot;</span><span class="tabular" style="color:${statusColor};">${esc(distLabel)}</span>` : ''}
+    </span>
+  `;
 
   let faceHtml = '';
   if (fv && (fv.mode === 'trial' || fv.mode === 'strict')) {
-    const tone = fv.is_approved || fv.profile_state === 'approved' ? 'success' : fv.profile_state === 'pending' ? 'warning' : 'error';
+    const isStrict = fv.mode === 'strict';
+    const isApproved = fv.is_approved || fv.profile_state === 'approved';
+    const isPending = fv.profile_state === 'pending';
+    const isRejected = fv.profile_state === 'rejected';
+    const toneColor = isApproved ? 'var(--emerald)' : isPending ? 'var(--warning)' : isRejected ? 'var(--danger)' : 'var(--cerulean)';
+    const toneBg = isApproved ? 'var(--emerald-tint)' : isPending ? 'var(--warning-tint)' : isRejected ? 'var(--danger-tint)' : 'var(--cerulean-tint)';
+    const titleTxt = isApproved ? 'Wajah Terverifikasi' : isPending ? 'Menunggu Persetujuan HR' : isRejected ? 'Pendaftaran Wajah Ditolak' : 'Daftarkan Wajah Anda';
+
     faceHtml = `
-      <div class="loewix-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <strong style="font-size:13.5px;">Verifikasi Wajah (${esc(fv.mode.toUpperCase())})</strong>
-          <span class="pill ${tone === 'success' ? 'pill-green' : tone === 'warning' ? 'pill-warn' : 'pill-red'}">${esc(fv.profile_state)}</span>
+      <div class="loewix-card" style="padding:14px;">
+        <div style="display:flex;align-items:flex-start;gap:10px;">
+          <div style="width:40px;height:40px;border-radius:12px;background:${toneBg};color:${toneColor};display:grid;place-items:center;flex-shrink:0;">
+            ${isApproved ? ICONS.shieldCheck : ICONS.faceId}
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:14px;">${titleTxt}</strong>
+              <span class="pill ${isStrict ? 'pill-blue' : 'pill-warn'}" style="font-size:9.5px;padding:2px 7px;">${isStrict ? 'WAJIB' : 'UJI COBA'}</span>
+            </div>
+            ${fv.notice ? `<p style="margin:3px 0 0;font-size:11.5px;color:var(--ink-2);line-height:1.4;">${esc(fv.notice)}</p>` : ''}
+          </div>
         </div>
-        ${fv.notice ? `<p style="margin:0;font-size:12.5px;color:var(--ink-2);">${esc(fv.notice)}</p>` : ''}
-        ${fv.must_enroll ? `<button type="button" id="attEnrollFaceBtn" class="ios-btn ios-btn-soft" style="margin-top:10px;min-height:42px;">Daftarkan Wajah Sekarang</button>` : ''}
+        ${fv.must_enroll ? `<button type="button" id="attEnrollFaceBtn" class="tactile-primary-btn tone-blue" style="margin-top:11px;height:42px;font-size:13.5px;">${ICONS.faceId}<span>${isRejected ? 'Daftar Ulang Wajah (3 Pose)' : 'Daftarkan Wajah Sekarang'}</span></button>` : ''}
       </div>
     `;
   }
@@ -1049,27 +1135,46 @@ function renderAttendance() {
   const hasMasuk = Boolean(today?.masuk);
   const hasPulang = Boolean(today?.pulang);
   const blockedStrictFace = Boolean(fv && fv.mode === 'strict' && !fv.can_punch_now);
+  const useFaceScanner = Boolean(fv && (fv.mode === 'trial' || fv.mode === 'strict') && (fv.is_approved || fv.profile_state === 'approved'));
 
   let actionBlock = '';
   if (hasMasuk && hasPulang) {
-    actionBlock = `<div class="inline-notice success">Presensi masuk dan pulang hari ini sudah lengkap.</div>`;
+    actionBlock = `
+      <div class="loewix-card" style="background:var(--emerald-tint);border-color:rgba(15,184,126,0.28);display:flex;align-items:center;gap:12px;padding:14px;">
+        <div style="width:34px;height:34px;border-radius:50%;background:var(--emerald);color:#FFF;display:grid;place-items:center;flex-shrink:0;">✓</div>
+        <div>
+          <strong style="font-size:15px;display:block;">Presensi Hari Ini Lengkap</strong>
+          <span style="font-size:12.5px;color:var(--ink-2);">Absen masuk dan pulang sudah tercatat di sistem.</span>
+        </div>
+      </div>
+    `;
   } else {
     const wantMasuk = !hasMasuk;
-    const lockMsg = wantMasuk && shift?.is_past_check_in_lock
-      ? `Presensi masuk terkunci (maksimal 1 jam setelah jam masuk: ${esc(shift.check_in_limit)} WIB).`
-      : (!wantMasuk && shift?.is_before_check_out
-        ? `Absen pulang baru dapat dilakukan mulai pukul ${esc(shift.min_check_out_time)} WIB.`
-        : null);
+    const shiftLocked = wantMasuk ? Boolean(shift?.is_past_check_in_lock) : Boolean(shift?.is_before_check_out);
+    const locked = shiftLocked || blockedStrictFace;
+    const btnLabel = wantMasuk
+      ? (shiftLocked ? 'Batas Absen Masuk Terlewat' : (blockedStrictFace ? 'Selesaikan Verifikasi Wajah Dulu' : (useFaceScanner ? 'Scan Wajah & Absen Masuk' : 'Absen Masuk (Check-In)')))
+      : (shiftLocked ? 'Belum Jam Absen Pulang' : (blockedStrictFace ? 'Selesaikan Verifikasi Wajah Dulu' : (useFaceScanner ? 'Scan Wajah & Absen Pulang' : 'Absen Pulang (Check-Out)')));
+
+    let subCaption = '';
+    if (wantMasuk && shiftLocked && shift?.check_in_limit) {
+      subCaption = `<div style="font-size:12px;color:var(--warning);text-align:center;margin-top:6px;">Batas absen masuk shift Anda adalah pukul ${esc(shift.check_in_limit)} WIB.</div>`;
+    } else if (!wantMasuk && shiftLocked && shift?.min_check_out_time) {
+      subCaption = `<div style="font-size:12px;color:var(--ink-2);text-align:center;margin-top:6px;">Absen pulang dibuka mulai pukul ${esc(shift.min_check_out_time)} WIB.</div>`;
+    } else if (inRadius === false) {
+      subCaption = `<div style="font-size:11.5px;color:var(--ink-2);text-align:center;margin-top:6px;">Di luar radius ${radius} m &mdash; presensi tetap bisa dikirim dan akan diverifikasi HR.</div>`;
+    }
 
     actionBlock = `
-      ${lockMsg ? `<div class="inline-notice warning">${lockMsg}</div>` : ''}
-      <button type="button" id="punchMainBtn" data-type="${wantMasuk ? 'masuk' : 'pulang'}"
-        class="pill-cta-btn ${wantMasuk ? 'cta-blue' : 'cta-emerald'}"
-        ${lockMsg || blockedStrictFace ? 'disabled style="opacity:0.55;"' : ''}>
-        ${ICONS.viewfinderSm}
-        <span>${wantMasuk ? 'Ambil Selfie & Absen Masuk' : 'Ambil Selfie & Absen Pulang'}</span>
-        <span class="pill-cta-arrow">${ICONS.arrowRightSm}</span>
-      </button>
+      <div>
+        <button type="button" id="punchMainBtn" data-type="${wantMasuk ? 'masuk' : 'pulang'}"
+          class="tactile-primary-btn ${wantMasuk ? 'tone-blue' : 'tone-emerald'}"
+          ${locked ? 'disabled' : ''}>
+          ${useFaceScanner ? ICONS.faceId : ICONS.viewfinderSm}
+          <span>${esc(btnLabel)}</span>
+        </button>
+        ${subCaption}
+      </div>
     `;
   }
 
@@ -1077,47 +1182,66 @@ function renderAttendance() {
     <div class="shell-page">
       <div class="large-title-head">
         <h1 class="large-title">Presensi</h1>
-        <button type="button" id="refreshAttBtn" class="editorial-action">Refresh</button>
       </div>
-      <div class="page-pad" style="padding-top:12px;">
+      <div class="page-pad" style="padding-top:10px;gap:15px;">
         <div class="map-hero">
-          <div class="map-overlay-top">
-            ${badgeHtml}
-            <div class="map-focus-btns">
-              <button type="button" id="focusUserBtn" class="map-mini-btn" title="Posisi Saya">${ICONS.locTarget}</button>
-              <button type="button" id="focusOfficeBtn" class="map-mini-btn" title="Lokasi Kantor">${ICONS.buildingSm}</button>
-            </div>
-          </div>
           <div id="geofenceMap" class="map-canvas"></div>
-          <div class="map-footer">
-            <div class="map-address" id="attAddressLabel">${esc(state.geo.error || state.geo.address)}</div>
+          <div class="map-scrim-top"></div>
+          <div class="map-scrim-bottom"></div>
+
+          <div class="map-overlay-top">
+            ${topStatusPillHtml}
+            <span class="map-hud-pill tabular">
+              <span style="color:var(--cerulean);display:inline-flex;">${ICONS.circleDashed}</span>
+              <span>${radius} m</span>
+            </span>
+          </div>
+
+          <div class="map-overlay-bottom">
+            <div class="map-address-pill">
+              <span style="color:${statusColor};display:inline-flex;flex-shrink:0;">${ICONS.pinEllipse}</span>
+              <span class="map-address-text" id="attAddressLabel">${esc(state.geo.error || state.geo.address)}</span>
+            </div>
+            <div class="map-focus-btns">
+              <button type="button" id="focusOfficeBtn" class="map-mini-btn ${!state.map.followUser ? 'active-blue' : ''}" title="Lokasi Kantor" style="color:${!state.map.followUser ? '#FFF' : 'var(--cerulean)'};">${ICONS.buildingSm}</button>
+              <button type="button" id="focusUserBtn" class="map-mini-btn ${state.map.followUser ? 'active-emerald' : ''}" title="Ikuti Posisi Saya" style="color:${state.map.followUser ? '#FFF' : 'var(--emerald)'};">${ICONS.locTarget}</button>
+              <button type="button" id="refreshAttBtn" class="map-mini-btn" title="Perbarui Lokasi">${ICONS.refreshSm}</button>
+            </div>
           </div>
         </div>
 
-        <div class="loewix-card clock-card">
-          <div>
-            <div class="live-clock tabular" id="liveClockWIB">${esc(t.hms)}</div>
-            <div style="font-size:12px;color:var(--ink-2);">Waktu Indonesia Barat (WIB)</div>
+        <div class="precision-clock-card">
+          <div class="precision-clock-bar ${hasMasuk && hasPulang ? 'done' : ''}"></div>
+          <div class="precision-clock-top">
+            <div>
+              <div class="server-wib-eyebrow">
+                <span style="width:6.5px;height:6.5px;border-radius:50%;background:var(--emerald);display:inline-block;"></span>
+                <span>WAKTU SERVER WIB</span>
+              </div>
+              <div class="live-clock tabular" id="liveClockWIB">${esc(t.hms)}</div>
+            </div>
+            <div style="text-align:right;">
+              <span class="pill pill-blue">${esc(shift?.name || 'Shift')}</span>
+              <div style="font-size:11.5px;color:var(--ink-2);font-weight:500;margin-top:5px;">${esc(formatIndonesianFullDate())}</div>
+            </div>
           </div>
-          <div style="text-align:right;">
-            <span class="pill pill-blue">${esc(shift?.name || 'Shift')}</span>
-            <div style="font-size:12px;color:var(--ink-2);margin-top:4px;">${esc(shift?.schedule || '-')}</div>
-          </div>
+          ${shift ? renderShiftTimeline(shift.schedule, today) : ''}
         </div>
 
         ${state.attendanceNotice ? `<div class="inline-notice ${esc(state.attendanceNotice.tone)}">${esc(state.attendanceNotice.text)}</div>` : ''}
         ${faceHtml}
         ${actionBlock}
 
-        <section class="loewix-card">
-          <h2 class="section-title" style="margin-bottom:10px;">Catatan Hari Ini</h2>
-          <div class="kv-row">
-            <span class="kv-k">Absen Masuk</span>
-            <span class="kv-v tabular">${esc(today?.masuk?.jam || 'Belum absen')} ${today?.masuk ? `(${esc(today.masuk.verif)})` : ''}</span>
+        <section>
+          <div class="section-head">
+            <div class="section-title-wrap">
+              <span class="section-dot" style="background:var(--cerulean);"></span>
+              <h2 class="section-title">Catatan Hari Ini</h2>
+            </div>
           </div>
-          <div class="kv-row">
-            <span class="kv-k">Absen Pulang</span>
-            <span class="kv-v tabular">${esc(today?.pulang?.jam || 'Belum absen')} ${today?.pulang ? `(${esc(today.pulang.verif)})` : ''}</span>
+          <div class="loewix-card">
+            ${renderAttendanceTimelineRow('Absen Masuk', today?.masuk, 'cerulean', true)}
+            ${renderAttendanceTimelineRow('Absen Pulang', today?.pulang, 'emerald', false)}
           </div>
         </section>
       </div>
@@ -1214,13 +1338,13 @@ function startGeolocation() {
       reverseGeocodeIfNeeded(pos.coords.latitude, pos.coords.longitude);
       if (state.tab === 'attendance' && !state.subpage) {
         initOrUpdateMap();
-        const badge = document.querySelector('.map-overlay-top .map-badge');
+        const pill = document.getElementById('mapStatusPill');
         const dist = currentDistanceMeters();
         const lbl = formatDistanceLabel(dist);
-        if (badge && lbl) {
+        if (pill && lbl) {
           const ok = dist <= officeCoords().radius;
-          badge.style.color = ok ? 'var(--emerald)' : 'var(--warning)';
-          badge.textContent = ok ? `● Dalam Radius (${lbl})` : `● Di Luar Radius (${lbl})`;
+          const c = ok ? 'var(--emerald)' : 'var(--warning)';
+          pill.innerHTML = `<span class="status-glow-dot" style="color:${c};"></span><span>${ok ? 'Dalam Radius' : 'Di Luar Radius'}</span><span style="color:var(--ink-3);">&middot;</span><span class="tabular" style="color:${c};">${esc(lbl)}</span>`;
         }
       }
     },
@@ -1266,16 +1390,27 @@ function bindAttendanceEvents() {
 
   document.getElementById('refreshAttBtn')?.addEventListener('click', () => {
     state.attendanceNotice = null;
+    stopGeolocation();
+    startGeolocation();
     loadAttendanceToday();
   });
   document.getElementById('focusUserBtn')?.addEventListener('click', () => {
     state.map.followUser = true;
+    render();
     if (state.map.instance && state.geo.lat != null) state.map.instance.setView([state.geo.lat, state.geo.lon], 17);
   });
   document.getElementById('focusOfficeBtn')?.addEventListener('click', () => {
     state.map.followUser = false;
+    render();
     const off = officeCoords();
     if (state.map.instance) state.map.instance.setView([off.lat, off.lon], 17);
+  });
+  document.querySelectorAll('.view-photo-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openSheetDialog(btn.dataset.title || 'Foto Presensi', (body) => {
+        body.innerHTML = `<img src="${esc(btn.dataset.url)}" alt="Foto Presensi" style="width:100%;border-radius:16px;">`;
+      });
+    });
   });
   document.getElementById('attEnrollFaceBtn')?.addEventListener('click', () => startFaceEnrollmentFlow());
   document.getElementById('punchMainBtn')?.addEventListener('click', (e) => {
@@ -1603,89 +1738,460 @@ function bindServicesEvents() {
   });
 }
 
-/* Tab 4: Riwayat */
+/* Tab 4: Riwayat (1:1 SwiftUI HistoryView.swift — Presensi & History Denda) */
+function computeMonthlyFineSummary(data, emp) {
+  if (!data) return null;
+  const nik = String(emp?.nik || '').trim();
+  const nip = String(emp?.nip || '').trim().toUpperCase();
+  const nama = String(emp?.nama || '');
+  const baseShift = String(emp?.shifting || 'N').trim().toUpperCase();
+  const isBypass = nip === 'TEST001' || baseShift === 'TEST';
+  const isWahyu = nik === '577' || nama.toLowerCase().includes('wahyu utomo');
+  const b1 = isWahyu ? 60 : 20;
+  const b2 = b1 + 60;
+  const b3 = b1 + 120;
+  const todayYmd = nowJakarta().ymd;
+
+  const parseSec = (raw) => {
+    if (!raw) return null;
+    const p = String(raw).trim().split(':');
+    if (p.length < 2) return null;
+    return Number(p[0]) * 3600 + Number(p[1]) * 60 + (Number(p[2]) || 0);
+  };
+  const expTime = (code) => {
+    if (code === 'P') return '07:00';
+    if (code === 'P8' || code === 'P8W') return '08:00';
+    if (code === 'M' || code === 'W') return '08:30';
+    if (code === 'T' || code === 'TW') return '09:10';
+    if (code === 'S') return '09:30';
+    return '09:00';
+  };
+
+  let totalLateMin = 0;
+  let lateDays = 0;
+  let missIn = 0;
+  let missOut = 0;
+  const dayRecords = {};
+  const penaltyDays = [];
+
+  for (const item of data.items || []) {
+    const isSat = String(item.hari || '').toLowerCase().includes('sabtu');
+    const effCode = isSat ? (baseShift === 'T' ? 'TW' : baseShift === 'P8' ? 'P8W' : 'W') : (baseShift || 'N');
+    const expected = expTime(effCode);
+    const shiftLabel = isSat ? `Sabtu · ${expected}` : `Shift ${effCode} · ${expected}`;
+
+    if (isBypass) {
+      dayRecords[item.tanggal] = { item, shiftLabel, expected, lateMinutes: 0, isMissingIn: false, isMissingOut: false, hasPenalty: false };
+      continue;
+    }
+
+    const isPast = item.tanggal < todayYmd;
+    const mSec = parseSec(item.masuk?.jam);
+    const pSec = parseSec(item.pulang?.jam);
+    let errIn = false;
+    let errOut = false;
+
+    if (mSec != null && pSec == null) {
+      if (mSec >= 12 * 3600) errIn = true;
+      else if (isPast) errOut = true;
+    } else if (mSec == null && pSec != null) {
+      errIn = true;
+    } else if (mSec != null && pSec != null) {
+      if (mSec > 13 * 3600) errIn = true;
+      if (pSec < 11 * 3600) errOut = true;
+    }
+
+    let lateMin = 0;
+    const expSec = parseSec(expected);
+    if (!errIn && mSec != null && expSec != null && mSec > expSec) {
+      lateMin = Math.floor((mSec - expSec) / 60);
+    }
+    if (lateMin > 0) {
+      totalLateMin += lateMin;
+      lateDays++;
+    }
+    if (errIn) missIn++;
+    if (errOut) missOut++;
+
+    const hasPenalty = lateMin > 0 || errIn || errOut;
+    const rec = { item, shiftLabel, expected, lateMinutes: lateMin, isMissingIn: errIn, isMissingOut: errOut, hasPenalty };
+    dayRecords[item.tanggal] = rec;
+    if (hasPenalty) penaltyDays.push(rec);
+  }
+
+  const sk = data.skema_denda || {};
+  const isNewRule = sk.is_new_rule ?? (Number(data.tahun) >= 2027);
+  const effLateTotal = sk.raw_telat_menit ?? totalLateMin;
+  const carryIn = sk.carry_in_menit ?? 0;
+  const combinedMin = sk.total_menit_terhitung ?? (carryIn + effLateTotal);
+  const leaveFromLate = sk.potong_cuti_telat ?? Math.floor(combinedMin / 480);
+  const carryOut = sk.carry_out_menit ?? (combinedMin % 480);
+  const effMissIn = sk.tidak_absen_masuk ?? missIn;
+  const effMissOut = sk.tidak_absen_pulang ?? missOut;
+  const leaveFromMissing = isNewRule ? (sk.potong_cuti_lupa ?? effMissIn) : 0;
+  const totalLeaveDeducted = sk.potong_cuti_bulan ?? (leaveFromLate + leaveFromMissing);
+
+  let lateFineRupiah = 0;
+  if (!isNewRule) {
+    if (effLateTotal <= b1) lateFineRupiah = 0;
+    else if (effLateTotal <= b2) lateFineRupiah = (effLateTotal - b1) * 300;
+    else if (effLateTotal <= b3) lateFineRupiah = 60 * 300 + (effLateTotal - b2) * 600;
+    else lateFineRupiah = 60 * 300 + 60 * 600 + (effLateTotal - b3) * 2000;
+  }
+  const missingFineRupiah = isNewRule ? 0 : (effMissIn + effMissOut) * 25000;
+  const totalAttendanceFineRupiah = lateFineRupiah + missingFineRupiah;
+
+  let activeTierLabel = effLateTotal === 0
+    ? `Bebas telat · Kuota ${b1} mnt utuh`
+    : `Dalam kuota gratis · Sisa ${Math.max(b1 - effLateTotal, 0)} mnt`;
+  if (effLateTotal > b3) activeTierLabel = 'Tarif aktif · Rp 2.000 / menit';
+  else if (effLateTotal > b2) activeTierLabel = 'Tarif aktif · Rp 600 / menit';
+  else if (effLateTotal > b1) activeTierLabel = 'Tarif aktif · Rp 300 / menit';
+
+  return {
+    isNewRule,
+    carryInMinutes: carryIn,
+    totalMinutesCombined: combinedMin,
+    leaveFromLate,
+    carryOutMinutes: carryOut,
+    leaveFromMissing,
+    totalLeaveDeducted,
+    free300Aktif: Boolean(sk.free_300_aktif),
+    free300Sisa: sk.free_300_sisa ?? 0,
+    isWahyuSpecialQuota: isWahyu,
+    freeQuotaMinutes: b1,
+    tier1MaxMinutes: b2,
+    tier2MaxMinutes: b3,
+    totalLateMinutes: effLateTotal,
+    lateDayCount: lateDays,
+    missingInCount: effMissIn,
+    missingOutCount: effMissOut,
+    totalMissingCount: effMissIn + effMissOut,
+    lateFineRupiah,
+    missingFineRupiah,
+    totalAttendanceFineRupiah,
+    activeTierLabel,
+    dayRecords,
+    penaltyDays,
+  };
+}
+
+function renderHistoryPresensiSegment(data, fines, monthName) {
+  const hadir = Number(data.total_hadir) || 0;
+  const lateCount = fines.lateDayCount;
+  const onTime = Math.max(hadir - lateCount, 0);
+  const onTimePct = hadir > 0 ? Math.round((onTime / hadir) * 100) : 0;
+
+  const hasIssue = fines.isNewRule ? fines.totalLeaveDeducted > 0 : fines.totalAttendanceFineRupiah > 0;
+  const hasNotice = fines.penaltyDays.length > 0 || fines.totalMinutesCombined > 0;
+  const stripColor = hasIssue ? 'var(--danger)' : hasNotice ? 'var(--warning)' : 'var(--emerald)';
+  const stripBg = hasIssue ? 'var(--danger-tint)' : hasNotice ? 'var(--warning-tint)' : 'var(--emerald-tint)';
+  const stripBorder = hasIssue ? 'rgba(244,63,94,0.22)' : hasNotice ? 'rgba(245,158,11,0.22)' : 'rgba(15,184,126,0.22)';
+
+  const stripTitle = fines.isNewRule
+    ? (fines.totalLeaveDeducted > 0
+      ? `Potong Cuti ${fines.totalLeaveDeducted} Hari · Sisa ${fines.carryOutMinutes}/480m`
+      : (hasNotice ? `Telat ${fines.totalMinutesCombined}/480 mnt · Belum Potong Cuti` : 'Disiplin Baik · 0 Potong Cuti'))
+    : (hasIssue
+      ? `Est. Denda ${rupiah(fines.totalAttendanceFineRupiah)}`
+      : (hasNotice ? `Total Telat ${fines.totalLateMinutes} mnt · Bebas Denda` : 'Tidak Ada Denda Bulan Ini'));
+
+  const stripSub = hasNotice
+    ? `${fines.penaltyDays.length} tanggal tercatat · Ketuk untuk lihat rincian`
+    : (fines.isNewRule ? 'Ketuk untuk cek progres 480 menit & aturan cuti' : 'Ketuk untuk cek kuota gratis & skema denda');
+
+  const monthShort = monthName.slice(0, 3).toUpperCase();
+
+  return `
+    <div class="loewix-card" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="hist-metrics-3 tabular">
+        <div class="hist-metric-cell">
+          <div><strong style="font-size:19px;font-weight:800;color:var(--emerald);">${hadir}</strong> <span style="font-size:11px;color:var(--ink-3);">hari</span></div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">Hadir</div>
+        </div>
+        <div class="hist-metric-cell">
+          <div><strong style="font-size:19px;font-weight:800;color:${lateCount > 0 ? 'var(--warning)' : 'var(--ink-3)'};">${lateCount}</strong> <span style="font-size:11px;color:var(--ink-3);">kali</span></div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">Terlambat</div>
+        </div>
+        <div class="hist-metric-cell">
+          <div><strong style="font-size:19px;font-weight:800;color:var(--cerulean);">${esc(data.total_jam_kerja || '0j 0m')}</strong></div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">Jam Kerja</div>
+        </div>
+      </div>
+
+      ${hadir > 0 ? `
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div style="height:6.5px;border-radius:999px;background:var(--warning-tint);overflow:hidden;">
+            <div style="height:100%;width:${onTimePct}%;border-radius:999px;background:linear-gradient(90deg,#26E2A3,var(--emerald));"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;" class="tabular">
+            <span style="color:var(--emerald);font-weight:600;">Tepat waktu: ${onTime} hari</span>
+            <strong style="color:var(--ink-2);">${onTimePct}% disiplin</strong>
+          </div>
+        </div>
+      ` : ''}
+
+      <button type="button" id="histJumpDendaBtn" class="hist-jump-strip" style="background:${stripBg};border-color:${stripBorder};">
+        <span style="width:30px;height:30px;border-radius:50%;background:var(--surface);color:${stripColor};display:grid;place-items:center;flex-shrink:0;">
+          ${hasIssue ? ICONS.warnTriangle : ICONS.shieldCheck}
+        </span>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--ink);">${esc(stripTitle)}</div>
+          <div style="font-size:11px;color:var(--ink-2);margin-top:1px;">${esc(stripSub)}</div>
+        </div>
+        <span style="color:${stripColor};display:inline-flex;">${ICONS.chevRightSm}</span>
+      </button>
+    </div>
+
+    ${!(data.items || []).length ? `
+      <div class="empty-state-card">
+        <div style="width:54px;height:54px;border-radius:50%;background:var(--cerulean-tint);color:var(--cerulean);display:grid;place-items:center;">
+          ${ICONS.calGrid}
+        </div>
+        <strong style="font-size:16px;">Belum Ada Riwayat</strong>
+        <p style="margin:0;font-size:13px;color:var(--ink-2);max-width:260px;">Tidak ada data presensi tercatat pada ${esc(monthName)} ${esc(data.tahun || state.history.year)}.</p>
+      </div>
+    ` : `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        ${data.items.map((item) => {
+          const rec = fines.dayRecords[item.tanggal];
+          const dayNum = String(item.tanggal || '').slice(-2);
+          const hasMiss = rec?.isMissingIn || rec?.isMissingOut;
+          const isLate = (rec?.lateMinutes || 0) > 0;
+          const bFg = hasMiss ? 'var(--danger)' : isLate ? 'var(--warning)' : 'var(--cerulean)';
+          const bBg = hasMiss ? 'var(--danger-tint)' : isLate ? 'var(--warning-tint)' : 'var(--cerulean-tint)';
+          const hasDur = item.durasi_kerja && item.durasi_kerja !== '-';
+          const penText = rec?.isMissingIn && rec?.isMissingOut
+            ? 'Lupa Masuk & Pulang'
+            : rec?.isMissingIn ? 'Lupa Masuk' : rec?.isMissingOut ? 'Lupa Pulang' : `Telat ${rec?.lateMinutes}m`;
+
+          const renderPunch = (lbl, punch, colorVar) => `
+            <div style="display:flex;align-items:center;gap:12px;">
+              ${renderFaceThumb(punch?.photo_url, `Foto ${lbl} · ${item.tanggal_id}`, Boolean(punch), true)}
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12.5px;font-weight:600;color:var(--ink-2);">
+                  ${lbl}
+                  ${punch ? ` &middot; <strong style="font-size:14px;color:${colorVar};" class="tabular">${esc(shortTime(punch.jam))} WIB</strong>` : ''}
+                </div>
+                <div style="font-size:12px;color:${punch ? 'var(--ink-2)' : 'var(--ink-3)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">
+                  ${punch ? esc(punch.lokasi_absen || 'Lokasi tidak tercatat') : 'Belum tercatat'}
+                </div>
+              </div>
+              ${punch ? `<span class="pill ${punch.verif === 'Yes' ? 'pill-green' : 'pill-warn'}">${punch.verif === 'Yes' ? 'Terverifikasi' : 'Menunggu'}</span>` : ''}
+            </div>
+          `;
+
+          return `
+            <article class="loewix-card" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="date-badge-44 tabular" style="background:${bBg};color:${bFg};">
+                  <strong style="font-size:18px;font-weight:800;">${esc(dayNum)}</strong>
+                  <span style="font-size:9.5px;font-weight:800;letter-spacing:0.5px;">${esc(monthShort)}</span>
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <strong style="font-size:15.5px;display:block;">${esc(item.hari)}</strong>
+                  <span style="font-size:12px;color:var(--ink-2);">${esc(item.tanggal_id)}</span>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                  ${hasDur ? `<span class="pill pill-green tabular">${esc(item.durasi_kerja)}</span>` : ''}
+                  ${rec?.hasPenalty ? `<span class="pill ${hasMiss ? 'pill-red' : 'pill-warn'} tabular">${esc(penText)}</span>` : ''}
+                </div>
+              </div>
+              <div style="border-top:0.8px solid var(--border);"></div>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                ${renderPunch('Masuk', item.masuk, 'var(--cerulean)')}
+                ${renderPunch('Pulang', item.pulang, 'var(--emerald)')}
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    `}
+  `;
+}
+
+function renderHistoryDendaSegment(data, fines, periodeLabel, monthName) {
+  const hasFine = fines.isNewRule ? fines.totalLeaveDeducted > 0 : fines.totalAttendanceFineRupiah > 0;
+  const hasLateWithin = fines.isNewRule ? (!hasFine && fines.totalMinutesCombined > 0) : (!hasFine && fines.totalLateMinutes > 0);
+  const heroCls = hasFine ? 'denda-hero-danger' : hasLateWithin ? 'denda-hero-amber' : 'denda-hero-emerald';
+  const statusPill = fines.isNewRule
+    ? (fines.totalLeaveDeducted > 0 ? `Potong ${fines.totalLeaveDeducted} Hari Cuti` : (fines.totalMinutesCombined > 0 ? 'Akumulasi Berjalan' : 'Disiplin Baik'))
+    : (hasFine ? 'Kena Denda' : (hasLateWithin ? 'Dalam Kuota Gratis' : 'Bebas Denda'));
+  const ratioPct = fines.isNewRule
+    ? Math.round(Math.min(Math.max(fines.carryOutMinutes / 480, 0), 1) * 100)
+    : Math.round(Math.min(Math.max(fines.totalLateMinutes / Math.max(fines.freeQuotaMinutes, 1), 0), 1) * 100);
+  const monthShort = monthName.slice(0, 3).toUpperCase();
+  const missSub = fines.totalMissingCount === 0
+    ? 'Absen lengkap'
+    : [fines.missingInCount > 0 ? `${fines.missingInCount} masuk` : '', fines.missingOutCount > 0 ? `${fines.missingOutCount} pulang` : ''].filter(Boolean).join(' · ');
+
+  return `
+    <div class="denda-hero-card ${heroCls}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.22);font-size:10.5px;font-weight:800;letter-spacing:0.9px;">
+          ${hasFine ? ICONS.warnTriangle : ICONS.sealCheck}
+          <span>${fines.isNewRule ? 'POTONGAN CUTI ABSENSI' : 'AKUMULASI DENDA'}</span>
+        </span>
+        <span style="padding:5px 10px;border-radius:999px;background:rgba(0,0,0,0.16);font-size:11px;font-weight:700;">${esc(statusPill)}</span>
+      </div>
+
+      <div>
+        <div style="font-size:33px;font-weight:800;line-height:1.1;" class="tabular">
+          ${fines.isNewRule ? `${fines.totalLeaveDeducted} Hari Cuti` : esc(rupiah(fines.totalAttendanceFineRupiah))}
+        </div>
+        <div style="font-size:12.5px;opacity:0.9;margin-top:4px;">
+          ${fines.isNewRule ? `Konversi telat & lupa absen periode ${esc(periodeLabel)}` : `Estimasi denda presensi periode ${esc(periodeLabel)}`}
+        </div>
+      </div>
+
+      <div style="background:rgba(0,0,0,0.14);border:0.8px solid rgba(255,255,255,0.2);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px;">
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;" class="tabular">
+          <span>${fines.isNewRule ? 'Akumulasi Telat (480m = 1 Cuti)' : `Kuota Gratis${fines.isWahyuSpecialQuota ? ' (KHUSUS 60m)' : ''}`}</span>
+          <strong>${fines.isNewRule ? `${fines.carryOutMinutes} / 480 mnt` : `${fines.totalLateMinutes} / ${fines.freeQuotaMinutes} mnt`}</strong>
+        </div>
+        <div style="height:7px;border-radius:999px;background:rgba(0,0,0,0.22);overflow:hidden;">
+          <div style="height:100%;width:${ratioPct}%;background:#FFF;border-radius:999px;"></div>
+        </div>
+        <div style="font-size:11px;opacity:0.92;">
+          ${fines.isNewRule
+            ? (fines.free300Aktif ? `Bonus Free 300m aktif · Sisa ${fines.free300Sisa}/300 mnt` : 'Tanpa kuota gratis · Sisa menit dibawa ke bln berikut')
+            : esc(fines.activeTierLabel)}
+        </div>
+      </div>
+    </div>
+
+    <div class="bento-2">
+      <div class="loewix-card" style="padding:14px;display:flex;flex-direction:column;gap:9px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="width:32px;height:32px;border-radius:10px;background:var(--warning-tint);color:var(--warning);display:grid;place-items:center;">${ICONS.clockSm}</span>
+          <strong style="font-size:12.5px;color:var(--ink-2);">${fines.isNewRule ? 'Keterlambatan' : 'Denda Telat'}</strong>
+        </div>
+        <div>
+          <div class="tabular"><strong style="font-size:24px;font-weight:800;">${fines.totalLateMinutes}</strong> <span style="font-size:12px;color:var(--ink-3);">menit</span></div>
+          <div style="font-size:11px;color:var(--ink-3);">${fines.lateDayCount > 0 ? `${fines.lateDayCount} hari terlambat` : 'Tidak ada telat'}</div>
+        </div>
+        <div style="border-top:0.8px solid var(--border);padding-top:8px;font-size:14px;font-weight:800;color:${fines.totalLateMinutes > 0 ? 'var(--warning)' : 'var(--ink-2)'};" class="tabular">
+          ${fines.isNewRule ? `${fines.leaveFromLate} Hari Cuti · +${fines.carryOutMinutes}m` : esc(rupiah(fines.lateFineRupiah))}
+        </div>
+      </div>
+
+      <div class="loewix-card" style="padding:14px;display:flex;flex-direction:column;gap:9px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="width:32px;height:32px;border-radius:10px;background:var(--danger-tint);color:var(--danger);display:grid;place-items:center;">${ICONS.warnTriangle}</span>
+          <strong style="font-size:12.5px;color:var(--ink-2);">Tidak Absen</strong>
+        </div>
+        <div>
+          <div class="tabular"><strong style="font-size:24px;font-weight:800;">${fines.totalMissingCount}</strong> <span style="font-size:12px;color:var(--ink-3);">kali</span></div>
+          <div style="font-size:11px;color:var(--ink-3);">${esc(missSub)}</div>
+        </div>
+        <div style="border-top:0.8px solid var(--border);padding-top:8px;font-size:14px;font-weight:800;color:${fines.totalMissingCount > 0 ? 'var(--danger)' : 'var(--ink-2)'};" class="tabular">
+          ${fines.isNewRule ? `${fines.leaveFromMissing} Hari Cuti` : esc(rupiah(fines.missingFineRupiah))}
+        </div>
+      </div>
+    </div>
+
+    <section>
+      <div class="section-head">
+        <div class="section-title-wrap">
+          <span class="section-dot" style="background:${fines.penaltyDays.length ? 'var(--danger)' : 'var(--emerald)'};"></span>
+          <h2 class="section-title">Rincian Tanggal Kena Denda</h2>
+        </div>
+        <span class="section-trail">${fines.penaltyDays.length ? `${fines.penaltyDays.length} hari` : 'Bersih'}</span>
+      </div>
+
+      ${!fines.penaltyDays.length ? `
+        <div class="empty-state-card">
+          <div style="width:56px;height:56px;border-radius:50%;background:var(--emerald-tint);color:var(--emerald);display:grid;place-items:center;">
+            ${ICONS.shieldCheck}
+          </div>
+          <strong style="font-size:16px;">Mantap! Bebas Denda</strong>
+          <p style="margin:0;font-size:13px;color:var(--ink-2);max-width:270px;">Tidak ada keterlambatan maupun lupa absen yang tercatat pada ${esc(periodeLabel)}.</p>
+        </div>
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:11px;">
+          ${fines.penaltyDays.map((rec) => {
+            const it = rec.item;
+            const dayNum = String(it.tanggal || '').slice(-2);
+            const sev = rec.isMissingIn || rec.isMissingOut;
+            const c = sev ? 'var(--danger)' : 'var(--warning)';
+            const bg = sev ? 'var(--danger-tint)' : 'var(--warning-tint)';
+            return `
+              <article class="loewix-card" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <div class="date-badge-44 tabular" style="background:${bg};color:${c};">
+                    <strong style="font-size:18px;font-weight:800;">${esc(dayNum)}</strong>
+                    <span style="font-size:9.5px;font-weight:800;">${esc(monthShort)}</span>
+                  </div>
+                  <div>
+                    <strong style="font-size:14.5px;display:block;">${esc(it.hari)}, ${esc(it.tanggal_id)}</strong>
+                    <span class="pill pill-blue" style="margin-top:3px;">${esc(rec.shiftLabel)}</span>
+                  </div>
+                </div>
+                <div class="bento-2" style="gap:8px;">
+                  <div style="background:var(--surface-muted);padding:8px 10px;border-radius:11px;">
+                    <div style="font-size:10.5px;color:var(--ink-3);">Masuk</div>
+                    <strong style="font-size:13px;color:${rec.isMissingIn ? 'var(--danger)' : rec.lateMinutes > 0 ? 'var(--warning)' : 'var(--ink)'};" class="tabular">${it.masuk ? `${esc(shortTime(it.masuk.jam))} WIB` : 'Tidak absen'}</strong>
+                  </div>
+                  <div style="background:var(--surface-muted);padding:8px 10px;border-radius:11px;">
+                    <div style="font-size:10.5px;color:var(--ink-3);">Pulang</div>
+                    <strong style="font-size:13px;color:${rec.isMissingOut ? 'var(--danger)' : 'var(--ink)'};" class="tabular">${it.pulang ? `${esc(shortTime(it.pulang.jam))} WIB` : 'Tidak absen'}</strong>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    </section>
+  `;
+}
+
 function renderHistory() {
   const h = state.history;
   const data = h.data;
-  const sk = data?.skema_denda;
+  const monthName = MONTH_NAMES_ID[h.month - 1];
+  const periodeLabel = `${monthName} ${h.year}`;
+  const fines = computeMonthlyFineSummary(data, state.employee);
+  const penCount = fines?.penaltyDays?.length || 0;
 
   return `
-    <div class="shell-page">
+    <div class="shell-page skywash-bg">
       <div class="large-title-head">
         <h1 class="large-title">Riwayat</h1>
       </div>
-      <div class="page-pad" style="padding-top:12px;">
-        <div class="stepper">
+      <div class="page-pad" style="padding-top:12px;gap:16px;">
+        <div class="stepper" style="padding:8px 10px;">
           <button type="button" id="histPrevBtn" class="stepper-btn">‹</button>
-          <span class="stepper-label">${MONTH_NAMES_ID[h.month - 1]} ${h.year}</span>
+          <div style="text-align:center;">
+            <div class="stepper-label">${esc(periodeLabel)}</div>
+            <div style="font-size:11.5px;color:var(--ink-3);font-weight:500;margin-top:1px;">
+              ${h.segment === 'presensi' ? 'Rekap Kehadiran Bulanan' : 'Rincian Denda & Keterlambatan'}
+            </div>
+          </div>
           <button type="button" id="histNextBtn" class="stepper-btn">›</button>
+        </div>
+
+        <div class="hist-segment-track" role="tablist">
+          <button type="button" class="hist-seg-pill ${h.segment === 'presensi' ? 'active' : ''}" data-hseg="presensi">
+            <span style="width:15px;height:15px;display:inline-flex;color:${h.segment === 'presensi' ? 'var(--cerulean)' : 'var(--ink-2)'};">${ICONS.history}</span>
+            <span>Presensi</span>
+          </button>
+          <button type="button" class="hist-seg-pill ${h.segment === 'denda' ? 'active' : ''}" data-hseg="denda">
+            <span style="display:inline-flex;color:${h.segment === 'denda' ? (penCount > 0 ? 'var(--danger)' : 'var(--cerulean)') : 'var(--ink-2)'};">${ICONS.warnTriangle}</span>
+            <span>History Denda</span>
+            ${fines ? (penCount > 0
+              ? `<span style="background:${fines.totalAttendanceFineRupiah > 0 || fines.totalLeaveDeducted > 0 ? 'var(--danger)' : 'var(--warning)'};color:#FFF;border-radius:999px;padding:1px 6.5px;font-size:10.5px;font-weight:800;" class="tabular">${penCount}</span>`
+              : `<span style="color:var(--emerald);display:inline-flex;">${ICONS.sealCheck}</span>`) : ''}
+          </button>
         </div>
 
         ${h.error ? `<div class="inline-notice error">${esc(h.error)}</div>` : ''}
 
-        ${h.loading && !data ? renderLoadingCard(140) : data ? `
-          <div class="bento-2">
-            <div class="bento-tile">
-              <span class="bento-k">Total Hadir</span>
-              <span class="bento-v tabular">${esc(data.total_hadir)} hari</span>
-            </div>
-            <div class="bento-tile">
-              <span class="bento-k">Total Terlambat</span>
-              <span class="bento-v tabular">${esc(data.total_terlambat)} mnt</span>
-            </div>
-          </div>
-
-          ${sk ? (sk.is_new_rule ? `
-            <div class="loewix-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:13.5px;">Aturan Konversi Cuti (2027+)</strong>
-                <span class="pill pill-blue">Potong ${esc(sk.potong_cuti_bulan)} hr</span>
-              </div>
-              <div class="kv-row"><span class="kv-k">Telat + Carry Masuk</span><span class="kv-v tabular">${esc(sk.raw_telat_menit)} + ${esc(sk.carry_in_menit)} = ${esc(sk.total_menit_terhitung)} mnt</span></div>
-              <div class="kv-row"><span class="kv-k">Sisa Carry Keluar</span><span class="kv-v tabular">${esc(sk.carry_out_menit)} mnt</span></div>
-              <div class="kv-row"><span class="kv-k">Lupa Absen Masuk</span><span class="kv-v tabular">${esc(sk.tidak_absen_masuk)}x</span></div>
-              ${sk.free_300_aktif ? `<div class="kv-row"><span class="kv-k">Bonus Toleransi 300 mnt</span><span class="kv-v tabular" style="color:var(--emerald);">Sisa ${esc(sk.free_300_sisa)} mnt</span></div>` : ''}
-            </div>
-          ` : `
-            <div class="loewix-card">
-              <strong style="font-size:13.5px;display:block;margin-bottom:6px;">Ringkasan Jam Kerja</strong>
-              <div class="kv-row"><span class="kv-k">Total Jam Kerja</span><span class="kv-v tabular">${esc(data.total_jam_kerja)}</span></div>
-              <div class="kv-row"><span class="kv-k">Tidak Absen Masuk / Pulang</span><span class="kv-v tabular">${esc(sk.tidak_absen_masuk)} / ${esc(sk.tidak_absen_pulang)}</span></div>
-            </div>
-          `) : ''}
-
-          <section>
-            <div class="section-head">
-              <div class="section-title-wrap">
-                <span class="section-dot" style="background:var(--cerulean);"></span>
-                <h2 class="section-title">Log Harian</h2>
-              </div>
-              <span class="section-trail">${esc(data.items?.length || 0)} hari</span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              ${(data.items || []).map((item) => `
-                <article class="loewix-card" style="padding:13px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                    <strong style="font-size:14px;">${esc(item.hari)}, ${esc(item.tanggal_id)}</strong>
-                    <span class="pill pill-muted tabular">${esc(item.durasi_kerja || '-')}</span>
-                  </div>
-                  <div class="bento-2" style="gap:8px;">
-                    <div style="background:var(--surface-muted);padding:8px 10px;border-radius:11px;">
-                      <div style="font-size:11px;color:var(--ink-2);">Masuk</div>
-                      <div style="font-size:15px;font-weight:800;" class="tabular">${esc(item.masuk?.jam || '--:--')}</div>
-                      ${item.masuk?.photo_url ? `<button type="button" class="link-btn view-photo-btn" data-url="${esc(item.masuk.photo_url)}" data-title="Foto Masuk · ${esc(item.tanggal_id)}" style="font-size:11.5px;">Lihat Foto</button>` : ''}
-                    </div>
-                    <div style="background:var(--surface-muted);padding:8px 10px;border-radius:11px;">
-                      <div style="font-size:11px;color:var(--ink-2);">Pulang</div>
-                      <div style="font-size:15px;font-weight:800;" class="tabular">${esc(item.pulang?.jam || '--:--')}</div>
-                      ${item.pulang?.photo_url ? `<button type="button" class="link-btn view-photo-btn" data-url="${esc(item.pulang.photo_url)}" data-title="Foto Pulang · ${esc(item.tanggal_id)}" style="font-size:11.5px;">Lihat Foto</button>` : ''}
-                    </div>
-                  </div>
-                </article>
-              `).join('')}
-            </div>
-          </section>
-        ` : ''}
+        ${h.loading && !data ? renderLoadingCard(160) : (data && fines) ? (
+          h.segment === 'presensi'
+            ? renderHistoryPresensiSegment(data, fines, monthName)
+            : renderHistoryDendaSegment(data, fines, periodeLabel, monthName)
+        ) : ''}
       </div>
     </div>
   `;
@@ -1701,6 +2207,16 @@ function bindHistoryEvents() {
     if (state.history.month === 12) { state.history.month = 1; state.history.year++; }
     else state.history.month++;
     loadHistory();
+  });
+  document.querySelectorAll('[data-hseg]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.history.segment = btn.dataset.hseg;
+      render();
+    });
+  });
+  document.getElementById('histJumpDendaBtn')?.addEventListener('click', () => {
+    state.history.segment = 'denda';
+    render();
   });
   document.querySelectorAll('.view-photo-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1726,20 +2242,34 @@ async function loadHistory() {
   }
 }
 
+function formattedJoinDate(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === '0000-00-00') return '';
+  const m = /^(\d{4})-(\d{2})/.exec(s);
+  if (!m) return s;
+  const shorts = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const idx = Number(m[2]) - 1;
+  return idx >= 0 && idx < 12 ? `${shorts[idx]} ${m[1]}` : s;
+}
+
 /* Tab 5: Profil (1:1 SwiftUI ProfileView.swift) */
 function renderProfile() {
   const emp = state.employee;
   const theme = getThemePreference();
   const fv = state.faceStatus;
-  const isPwa = isStandalonePWA();
   const isActive = !emp?.status_karyawan || String(emp.status_karyawan).toLowerCase() === 'aktif';
+  const joinLbl = formattedJoinDate(emp?.tanggal_masuk);
+  const fvActive = Boolean(fv && (fv.mode === 'trial' || fv.mode === 'strict'));
+  const fvApproved = Boolean(fv?.is_approved || fv?.profile_state === 'approved');
+  const fvPending = fv?.profile_state === 'pending';
+  const fvRejected = fv?.profile_state === 'rejected';
 
   return `
     <div class="shell-page">
       <div class="large-title-head">
         <h1 class="large-title">Profil</h1>
       </div>
-      <div class="page-pad" style="padding-top:12px;">
+      <div class="page-pad" style="padding-top:12px;gap:18px;">
         ${state.profileNotice ? `<div class="inline-notice ${esc(state.profileNotice.tone)}">${esc(state.profileNotice.text)}</div>` : ''}
 
         ${emp ? `
@@ -1750,73 +2280,162 @@ function renderProfile() {
                 <span class="pill ${isActive ? 'pill-green' : 'pill-muted'}">● ${esc(emp.status_karyawan ? emp.status_karyawan.charAt(0).toUpperCase() + emp.status_karyawan.slice(1) : 'Aktif')}</span>
               </div>
               <div style="display:flex;align-items:center;gap:14px;">
-                ${renderAvatar(emp, true, 'neutral')}
+                <div style="position:relative;">
+                  ${renderAvatar(emp, true, 'neutral')}
+                  ${fvApproved ? `<span style="position:absolute;right:-1px;bottom:-1px;width:20px;height:20px;border-radius:50%;background:var(--emerald);color:#FFF;border:2px solid var(--surface);display:grid;place-items:center;font-size:10px;font-weight:800;">✓</span>` : ''}
+                </div>
                 <div style="min-width:0;">
                   <h2 style="margin:0;font-size:19.5px;font-weight:800;letter-spacing:-0.3px;">${esc(emp.nama)}</h2>
                   <p style="margin:3px 0 0;font-size:13.5px;color:var(--ink-2);font-weight:500;">${esc(emp.jabatan || 'Karyawan')}</p>
-                  ${emp.tanggal_masuk ? `<p style="margin:2px 0 0;font-size:12px;color:var(--ink-3);">Bergabung ${esc(emp.tanggal_masuk)}</p>` : ''}
+                  ${joinLbl ? `<p style="margin:2px 0 0;font-size:12px;color:var(--ink-3);">Bergabung ${esc(joinLbl)}</p>` : ''}
                 </div>
               </div>
             </div>
             <div class="id-card-meta-bar">
-              <div class="id-meta-col">
-                <span class="id-meta-k">NIK</span>
-                <span class="id-meta-v tabular">${esc(emp.nik || '-')}</span>
-              </div>
-              <div class="id-meta-col">
-                <span class="id-meta-k">NIP</span>
-                <span class="id-meta-v tabular">${esc(emp.nip || '-')}</span>
-              </div>
+              <button type="button" class="id-meta-col copy-meta-btn" data-copy-key="NIK" data-copy-val="${esc(emp.nik || '')}">
+                <span class="id-meta-k" style="${state.copiedField === 'NIK' ? 'color:var(--emerald);' : ''}">${state.copiedField === 'NIK' ? 'TERSALIN' : 'NIK'}</span>
+                <span class="id-meta-v tabular" style="font-size:15px;">${esc(emp.nik || '-')}</span>
+              </button>
+              <button type="button" class="id-meta-col copy-meta-btn" data-copy-key="NIP" data-copy-val="${esc(emp.nip || '')}">
+                <span class="id-meta-k" style="${state.copiedField === 'NIP' ? 'color:var(--emerald);' : ''}">${state.copiedField === 'NIP' ? 'TERSALIN' : 'NIP'}</span>
+                <span class="id-meta-v tabular" style="font-size:15px;">${esc(emp.nip || '-')}</span>
+              </button>
               <div class="id-meta-col">
                 <span class="id-meta-k">SHIFT</span>
-                <span class="id-meta-v">${esc(shiftDisplayName(emp.shifting))}</span>
+                <span class="id-meta-v" style="font-size:15px;">${esc(shiftDisplayName(emp.shifting))}</span>
               </div>
             </div>
           </div>
 
-          <div class="loewix-card">
-            <h2 class="section-title" style="margin-bottom:10px;">Tampilan</h2>
-            <div class="segmented" role="group" aria-label="Tema tampilan">
-              <button type="button" class="seg-btn theme-opt ${theme === 'light' ? 'active' : ''}" data-theme="light">Terang</button>
-              <button type="button" class="seg-btn theme-opt ${theme === 'dark' ? 'active' : ''}" data-theme="dark">Gelap</button>
-              <button type="button" class="seg-btn theme-opt ${theme === 'system' ? 'active' : ''}" data-theme="system">Otomatis</button>
+          <section>
+            <div class="section-head">
+              <div class="section-title-wrap">
+                <span class="section-dot" style="background:var(--warning);"></span>
+                <h2 class="section-title">Asisten Presensi</h2>
+              </div>
             </div>
-          </div>
-
-          <div class="loewix-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <h2 class="section-title" style="margin:0;">Verifikasi Wajah</h2>
-              ${fv ? `<span class="pill pill-blue">${esc(fv.mode?.toUpperCase())} · ${esc(fv.profile_state)}</span>` : ''}
+            <div class="loewix-card" style="padding:14px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <img src="/ios/assets/chika-reminder.png" alt="Asisten Loewix" width="48" height="48"
+                  style="width:48px;height:48px;border-radius:50%;object-fit:contain;background:var(--warning-tint);border:1px solid rgba(245,158,11,0.35);flex-shrink:0;">
+                <div style="min-width:0;">
+                  <strong style="font-size:14.5px;display:block;">Asisten Loewix</strong>
+                  <span style="font-size:12px;color:var(--ink-2);">Pengingat absen pulang otomatis &amp; deteksi sinyal</span>
+                </div>
+              </div>
+              <div class="chika-preview-btns">
+                <button type="button" id="profPreviewSignalBtn" class="chika-soft-btn" style="background:var(--danger-tint);color:var(--danger);">
+                  ${ICONS.wifiSlash}
+                  <span>Preview Sinyal</span>
+                </button>
+                <button type="button" id="profPreviewCheckoutBtn" class="chika-soft-btn" style="background:var(--cerulean-tint);color:var(--cerulean);">
+                  ${ICONS.alarmFill}
+                  <span>Preview Pulang</span>
+                </button>
+              </div>
             </div>
-            <p style="margin:0 0 10px;font-size:12.5px;color:var(--ink-2);">${esc(fv?.notice || 'Pendaftaran foto wajah untuk keamanan presensi.')}</p>
-            <button type="button" id="profEnrollFaceBtn" class="ios-btn ios-btn-soft" style="min-height:42px;">
-              ${fv?.profile_state === 'approved' ? 'Perbarui Data Wajah' : 'Daftarkan Wajah'}
-            </button>
-          </div>
+          </section>
 
-          <div class="loewix-card">
-            <h2 class="section-title" style="margin-bottom:6px;">Mode Aplikasi iPhone</h2>
-            <p style="margin:0;font-size:12.5px;color:var(--ink-2);line-height:1.45;">
-              ${isPwa
-                ? 'Sedang berjalan dalam mode <b>Layar Utama (Standalone)</b>.'
-                : 'Untuk pengalaman layar penuh tanpa bar browser: tekan ikon <b>Bagikan (Share)</b> &rarr; pilih <b>Tambahkan ke Layar Utama</b>.'}
-            </p>
-          </div>
-
-          <div class="loewix-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <h2 class="section-title" style="margin:0;">Kontak & Rekening</h2>
-              <button type="button" id="editContactBtn" class="link-btn">Ubah</button>
+          <section>
+            <div class="section-head">
+              <div class="section-title-wrap">
+                <span class="section-dot" style="background:var(--cerulean);"></span>
+                <h2 class="section-title">Tampilan Aplikasi</h2>
+              </div>
             </div>
-            <div class="kv-row"><span class="kv-k">Email</span><span class="kv-v">${esc(emp.email || '-')}</span></div>
-            <div class="kv-row"><span class="kv-k">No. Handphone</span><span class="kv-v tabular">${esc(emp.nomor_handphone || '-')}</span></div>
-            <div class="kv-row"><span class="kv-k">Alamat</span><span class="kv-v">${esc(emp.alamat || '-')}</span></div>
-            <div class="kv-row"><span class="kv-k">Bank / Rekening</span><span class="kv-v tabular">${esc(emp.nama_bank || '-')} · ${esc(emp.nomor_rekening || '-')}</span></div>
-          </div>
+            <div class="loewix-card" style="padding:10px;">
+              <div class="theme-pills-3" role="group" aria-label="Tema tampilan">
+                <button type="button" class="theme-pill-btn theme-opt ${theme === 'light' ? 'active' : ''}" data-theme="light">
+                  ${ICONS.sun}
+                  <span>Terang</span>
+                </button>
+                <button type="button" class="theme-pill-btn theme-opt ${theme === 'dark' ? 'active' : ''}" data-theme="dark">
+                  ${ICONS.moon}
+                  <span>Gelap</span>
+                </button>
+                <button type="button" class="theme-pill-btn theme-opt ${theme === 'system' ? 'active' : ''}" data-theme="system">
+                  ${ICONS.circleHalf}
+                  <span>Otomatis</span>
+                </button>
+              </div>
+            </div>
+          </section>
 
-          <button type="button" id="logoutBtn" class="ios-btn ios-btn-danger">Keluar dari Akun</button>
+          <section>
+            <div class="section-head">
+              <div class="section-title-wrap">
+                <span class="section-dot" style="background:var(--emerald);"></span>
+                <h2 class="section-title">Keamanan</h2>
+              </div>
+            </div>
+            <div class="loewix-card" style="padding:14px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:36px;height:36px;border-radius:10px;background:${fvApproved ? 'var(--emerald-tint)' : 'var(--cerulean-tint)'};color:${fvApproved ? 'var(--emerald)' : 'var(--cerulean)'};display:grid;place-items:center;flex-shrink:0;">
+                  ${fvApproved ? ICONS.shieldCheck : ICONS.faceId}
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong style="font-size:14px;">Verifikasi Wajah Absen</strong>
+                    <span class="pill ${fv?.mode === 'strict' ? 'pill-blue' : fvActive ? 'pill-warn' : 'pill-muted'}" style="font-size:9px;padding:2px 6.5px;">
+                      ${fv?.mode === 'strict' ? 'WAJIB' : fvActive ? 'UJI COBA' : 'NONAKTIF'}
+                    </span>
+                  </div>
+                  <div style="font-size:12px;color:var(--ink-2);margin-top:2px;">
+                    ${fvApproved ? 'Terkunci & Aktif (Reset via Admin)'
+                      : fvPending ? 'Menunggu persetujuan HR/Admin'
+                      : fvRejected ? 'Ditolak — ketuk untuk daftar ulang'
+                      : 'Belum mendaftarkan wajah'}
+                  </div>
+                </div>
+                ${!fvApproved ? `
+                  <button type="button" id="profEnrollFaceBtn" style="border:0;background:var(--cerulean);color:#FFF;font-size:12.5px;font-weight:700;padding:6.5px 13px;border-radius:999px;flex-shrink:0;">
+                    Daftar
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </section>
 
-          <div style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0 4px;">
+          <section>
+            <div class="section-head">
+              <div class="section-title-wrap">
+                <span class="section-dot" style="background:var(--cerulean);"></span>
+                <h2 class="section-title">Kontak &amp; Alamat</h2>
+              </div>
+              <button type="button" id="editContactBtn" class="link-btn" style="display:inline-flex;align-items:center;gap:3px;">
+                <span>Ubah</span>
+                ${ICONS.chevRightSm}
+              </button>
+            </div>
+            <div class="loewix-card">
+              <div class="kv-row"><span class="kv-k">Email</span><span class="kv-v">${esc(emp.email || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">No. HP</span><span class="kv-v tabular">${esc(emp.nomor_handphone || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">Telepon</span><span class="kv-v tabular">${esc(emp.nomor_telepon || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">Alamat</span><span class="kv-v">${esc(emp.alamat || '-')}</span></div>
+            </div>
+          </section>
+
+          <section>
+            <div class="section-head">
+              <div class="section-title-wrap">
+                <span class="section-dot" style="background:var(--emerald);"></span>
+                <h2 class="section-title">Rekening Gaji</h2>
+              </div>
+            </div>
+            <div class="loewix-card">
+              <div class="kv-row"><span class="kv-k">Bank</span><span class="kv-v">${esc(emp.nama_bank || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">No. Rekening</span><span class="kv-v tabular">${esc(emp.nomor_rekening || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">Atas Nama</span><span class="kv-v">${esc(emp.nama_pemilik_rekening || emp.nama || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">Tanggal Masuk</span><span class="kv-v tabular">${esc(emp.tanggal_masuk || '-')}</span></div>
+            </div>
+          </section>
+
+          <button type="button" id="logoutBtn" class="ios-btn ios-btn-danger">
+            ${ICONS.exitDoor}
+            <span>Keluar dari Akun</span>
+          </button>
+
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 4px;">
             <div class="brand-pill">${renderLoewixWordmark(true)}</div>
             <div style="font-size:11.5px;color:var(--ink-3);">Absensi Loewix &middot; Gravitti Technology</div>
             <a href="/index.php?classic=1" class="classic-link">Buka Web Klasik &rarr;</a>
@@ -1828,6 +2447,54 @@ function renderProfile() {
 }
 
 function bindProfileEvents() {
+  document.querySelectorAll('.copy-meta-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const val = btn.dataset.copyVal;
+      const key = btn.dataset.copyKey;
+      if (!val) return;
+      try { await navigator.clipboard?.writeText(val); } catch {}
+      state.copiedField = key;
+      render();
+      setTimeout(() => {
+        if (state.copiedField === key) {
+          state.copiedField = null;
+          if (state.tab === 'profile' && !state.subpage) render();
+        }
+      }, 1400);
+    });
+  });
+
+  document.getElementById('profPreviewSignalBtn')?.addEventListener('click', () => {
+    openSheetDialog('Deteksi Sinyal Lemah', (body, close) => {
+      body.innerHTML = `
+        <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0;">
+          <img src="/ios/assets/chika-offline.png" alt="Asisten Loewix" style="width:128px;height:128px;object-fit:contain;">
+          <strong style="font-size:17px;">Koneksi Internet Kurang Stabil</strong>
+          <p style="margin:0;font-size:13px;color:var(--ink-2);line-height:1.45;">Pastikan sinyal seluler atau Wi-Fi kantor stabil sebelum mengirim foto selfie presensi ya!</p>
+          <button type="button" id="closeSigPrevBtn" class="tactile-primary-btn tone-blue" style="margin-top:6px;">Siap, Mengerti</button>
+        </div>
+      `;
+      body.querySelector('#closeSigPrevBtn').addEventListener('click', close);
+    });
+  });
+
+  document.getElementById('profPreviewCheckoutBtn')?.addEventListener('click', () => {
+    openSheetDialog('Pengingat Absen Pulang', (body, close) => {
+      body.innerHTML = `
+        <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0;">
+          <img src="/ios/assets/chika-reminder.png" alt="Pengingat Pulang" style="width:128px;height:128px;object-fit:contain;">
+          <strong style="font-size:17px;">Sebentar Lagi Jam Pulang!</strong>
+          <p style="margin:0;font-size:13px;color:var(--ink-2);line-height:1.45;">Jangan lupa melakukan <b>Absen Pulang</b> sebelum meninggalkan area kantor Loewix.</p>
+          <button type="button" id="goPunchPrevBtn" class="tactile-primary-btn tone-emerald" style="margin-top:6px;">Buka Halaman Presensi</button>
+        </div>
+      `;
+      body.querySelector('#goPunchPrevBtn').addEventListener('click', () => {
+        close();
+        switchTab('attendance');
+      });
+    });
+  });
+
   document.querySelectorAll('.theme-opt').forEach((btn) => {
     btn.addEventListener('click', () => {
       applyThemePreference(btn.dataset.theme);
