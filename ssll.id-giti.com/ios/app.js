@@ -398,7 +398,729 @@ const ICONS = {
   opticalRings: `<svg class="optical-rings-svg" viewBox="0 0 180 180" fill="none" stroke="#FFFFFF"><circle cx="115" cy="65" r="34" stroke-width="1"/><circle cx="115" cy="65" r="56" stroke-width="1.3"/><circle cx="115" cy="65" r="80" stroke-width="1"/><path d="M105 65h20M115 55v20" stroke-width="1"/></svg>`,
   sealCheck: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M8.603 3.799A4.49 4.49 0 0 1 12 2.25c1.357 0 2.573.6 3.397 1.549a4.49 4.49 0 0 1 3.498 1.307 4.491 4.491 0 0 1 1.307 3.497A4.49 4.49 0 0 1 21.75 12a4.49 4.49 0 0 1-1.549 3.397 4.491 4.491 0 0 1-1.307 3.497 4.491 4.491 0 0 1-3.497 1.307A4.49 4.49 0 0 1 12 21.75a4.49 4.49 0 0 1-3.397-1.549 4.49 4.49 0 0 1-3.498-1.306 4.491 4.491 0 0 1-1.307-3.498A4.49 4.49 0 0 1 2.25 12c0-1.357.6-2.573 1.549-3.397a4.49 4.49 0 0 1 1.307-3.497 4.49 4.49 0 0 1 3.497-1.307Zm7.007 6.387a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clip-rule="evenodd"/></svg>`,
   sparkles: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M9 4.5a.75.75 0 0 1 .721.544l.813 2.846a3.75 3.75 0 0 0 2.576 2.576l2.846.813a.75.75 0 0 1 0 1.442l-2.846.813a3.75 3.75 0 0 0-2.576 2.576l-.813 2.846a.75.75 0 0 1-1.442 0l-.813-2.846a3.75 3.75 0 0 0-2.576-2.576l-2.846-.813a.75.75 0 0 1 0-1.442l2.846-.813A3.75 3.75 0 0 0 7.466 7.89l.813-2.846A.75.75 0 0 1 9 4.5ZM18 1.5a.75.75 0 0 1 .728.568l.258 1.036c.236.94.97 1.674 1.91 1.91l1.036.258a.75.75 0 0 1 0 1.456l-1.036.258c-.94.236-1.674.97-1.91 1.91l-.258 1.036a.75.75 0 0 1-1.456 0l-.258-1.036a2.625 2.625 0 0 0-1.91-1.91l-1.036-.258a.75.75 0 0 1 0-1.456l1.036-.258a2.625 2.625 0 0 0 1.91-1.91l.258-1.036A.75.75 0 0 1 18 1.5Z" clip-rule="evenodd"/></svg>`,
+  sparkle4: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.8c.35 0 .66.24.75.58l1.25 4.62a5.5 5.5 0 0 0 3.8 3.8l4.62 1.25a.78.78 0 0 1 0 1.5l-4.62 1.25a5.5 5.5 0 0 0-3.8 3.8l-1.25 4.62a.78.78 0 0 1-1.5 0L9.99 18.6a5.5 5.5 0 0 0-3.8-3.8L1.58 13.55a.78.78 0 0 1 0-1.5L6.2 10.8a5.5 5.5 0 0 0 3.8-3.8l1.25-4.62c.09-.34.4-.58.75-.58Z"/></svg>`,
+  wifiExclamation: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2.5 8.8a15 15 0 0 1 19 0"/><path d="M6 12.6a10 10 0 0 1 8.2-2.7"/><path d="M9.5 16.2a5 5 0 0 1 4.5-.5"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/><path d="M18.5 11.5v4.5"/><circle cx="18.5" cy="19" r="1" fill="currentColor" stroke="none"/></svg>`,
+  xmarkBold: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`,
+  alarmSolid: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="7.8"/><path d="M12 9.2V13l2.4 1.5M5.2 3.2 2.3 6.1M21.7 6.1l-2.9-2.9"/></svg>`,
 };
+
+/* ============================================================================
+ * 120Hz Live2D Articulated Chika Mascot Overlay & MinimalSplashView
+ * 1:1 Mathematical Port of ios-app/AbsensiLoewix/Components/ChikaMascotOverlay.swift
+ * ============================================================================ */
+const CHIKA_RIG_SPECS = {
+  checkoutReminder: {
+    modeClass: 'mode-reminder',
+    roleTag: 'PENGINGAT PRESENSI',
+    headline: 'Hayo, Jangan Kabur Dulu Bestie!',
+    message: 'Udah waktunya pulang nih, tapi kamu belum Absen Pulang lho. Yuk absen dulu sebelum cabut biar kehadiran hari ini lengkap dan dompet tetap aman~',
+    primaryTitle: 'Absen Pulang Sekarang',
+    primaryIconKey: 'viewfinderSm',
+    secondaryTitle: 'Ingatkan Nanti',
+    badgeIconKey: 'alarmSolid',
+    nativeWidth: 270,
+    nativeHeight: 600,
+    frontHipBias: 2.0,
+    backHipBias: -3.0,
+    assets: {
+      backThigh: '/ios/assets/rig/ChikaRBackThigh.png',
+      backCalf: '/ios/assets/rig/ChikaRBackCalf.png',
+      frontThigh: '/ios/assets/rig/ChikaRFrontThigh.png',
+      frontCalf: '/ios/assets/rig/ChikaRFrontCalf.png',
+      leftArm: '/ios/assets/rig/ChikaRLeftArm.png',
+      torso: '/ios/assets/rig/ChikaRTorso.png',
+      head: '/ios/assets/rig/ChikaRHead.png',
+      headBlink: '/ios/assets/rig/ChikaRHeadBlink.png',
+      hijabDrape: '/ios/assets/rig/ChikaRHijabDrape.png',
+      sunglasses: '/ios/assets/rig/ChikaRSunglasses.png',
+      bag: '/ios/assets/rig/ChikaRBag.png',
+    },
+    pivots: {
+      pelvis: [122, 344],
+      waist: [126, 326],
+      head: [136, 152],
+      hijab: [138, 158],
+      sunglasses: [136, 30],
+      leftArm: [74, 206],
+      bag: [200, 248],
+      frontHip: [136, 344],
+      backHip: [104, 346],
+      frontKnee: [128, 444],
+      backKnee: [144, 448],
+    },
+  },
+  offline: {
+    modeClass: 'mode-offline',
+    roleTag: 'PERINGATAN JARINGAN',
+    headline: 'Eits, Sinyalnya Lagi Ngambek Nih!',
+    message: 'Internet kamu lagi putus atau kurang stabil nih. Cek Wi-Fi atau paket data dulu ya biar presensi kamu aman dan nggak gagal kebaca.',
+    primaryTitle: 'Coba Hubungkan Lagi',
+    primaryIconKey: 'wifiExclamation',
+    secondaryTitle: 'Tutup',
+    badgeIconKey: 'wifiSlash',
+    nativeWidth: 273,
+    nativeHeight: 600,
+    frontHipBias: 0.0,
+    backHipBias: 0.0,
+    assets: {
+      backThigh: '/ios/assets/rig/ChikaOBackThigh.png',
+      backCalf: '/ios/assets/rig/ChikaOBackCalf.png',
+      frontThigh: '/ios/assets/rig/ChikaOFrontThigh.png',
+      frontCalf: '/ios/assets/rig/ChikaOFrontCalf.png',
+      leftArm: '/ios/assets/rig/ChikaOLeftArm.png',
+      torso: '/ios/assets/rig/ChikaOTorso.png',
+      head: '/ios/assets/rig/ChikaOHead.png',
+      headBlink: '/ios/assets/rig/ChikaOHeadBlink.png',
+      hijabDrape: '/ios/assets/rig/ChikaOHijabDrape.png',
+      sunglasses: '/ios/assets/rig/ChikaOSunglasses.png',
+      bag: '/ios/assets/rig/ChikaOBag.png',
+    },
+    pivots: {
+      pelvis: [112, 352],
+      waist: [114, 334],
+      head: [126, 154],
+      hijab: [128, 162],
+      sunglasses: [126, 30],
+      leftArm: [58, 202],
+      bag: [208, 268],
+      frontHip: [84, 354],
+      backHip: [138, 356],
+      frontKnee: [92, 460],
+      backKnee: [172, 464],
+    },
+  },
+};
+
+const chikaPreloadCache = new Map();
+
+function preloadChikaRig(mode) {
+  const spec = CHIKA_RIG_SPECS[mode] || CHIKA_RIG_SPECS.checkoutReminder;
+  if (chikaPreloadCache.has(mode)) return chikaPreloadCache.get(mode);
+  const urls = Object.values(spec.assets);
+  const decodeAll = Promise.all(
+    urls.map((src) => new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (typeof img.decode === 'function') img.decode().catch(() => {}).finally(resolve);
+        else resolve();
+      };
+      img.onerror = () => resolve();
+      img.src = src;
+    }))
+  );
+  const guarded = Promise.race([
+    decodeAll,
+    new Promise((resolve) => setTimeout(resolve, 1100)),
+  ]);
+  chikaPreloadCache.set(mode, guarded);
+  return guarded;
+}
+
+const motionEaseInOut = (x) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+
+const motionEaseInOutCubic = (x) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
+};
+
+const motionBlend = (a, b, t) => a + (b - a) * motionEaseInOut(t);
+
+const WALK_KEYFRAMES = [
+  { leadHip: 15.5, leadKnee: -3.0, leadLift: 0.0, trailHip: -15.5, trailKnee: -9.5, trailLift: 0.0, bob: 1.5, hipRot: 4.0, arm: -8.0 },
+  { leadHip: 6.0, leadKnee: -12.0, leadLift: 0.0, trailHip: -10.0, trailKnee: -24.0, trailLift: -6.5, bob: 11.5, hipRot: 2.3, arm: -4.5 },
+  { leadHip: -2.0, leadKnee: -2.5, leadLift: 0.0, trailHip: 3.0, trailKnee: -26.5, trailLift: -12.5, bob: -3.0, hipRot: 0.0, arm: 0.0 },
+  { leadHip: -11.5, leadKnee: -4.5, leadLift: 0.0, trailHip: 13.0, trailKnee: -8.0, trailLift: -5.5, bob: -11.5, hipRot: -2.6, arm: 5.5 },
+  { leadHip: -15.5, leadKnee: -9.5, leadLift: 0.0, trailHip: 15.5, trailKnee: -3.0, trailLift: 0.0, bob: 1.5, hipRot: -4.0, arm: 8.0 },
+];
+
+function evaluateChikaWalkCycle(strideCycle) {
+  const wrapped = strideCycle - Math.floor(strideCycle);
+  const isSecondStep = wrapped >= 0.5;
+  const stepProgress = isSecondStep ? (wrapped - 0.5) * 2 : wrapped * 2;
+
+  const seg = Math.min(3, Math.floor(stepProgress / 0.25));
+  const localT = (stepProgress - seg * 0.25) / 0.25;
+  const k0 = WALK_KEYFRAMES[seg];
+  const k1 = WALK_KEYFRAMES[seg + 1];
+
+  const leadHip = motionBlend(k0.leadHip, k1.leadHip, localT);
+  const leadKnee = motionBlend(k0.leadKnee, k1.leadKnee, localT);
+  const leadLift = motionBlend(k0.leadLift, k1.leadLift, localT);
+  const trailHip = motionBlend(k0.trailHip, k1.trailHip, localT);
+  const trailKnee = motionBlend(k0.trailKnee, k1.trailKnee, localT);
+  const trailLift = motionBlend(k0.trailLift, k1.trailLift, localT);
+  const bodyBobPx = motionBlend(k0.bob, k1.bob, localT);
+  const hipRot = motionBlend(k0.hipRot, k1.hipRot, localT);
+  const arm = motionBlend(k0.arm, k1.arm, localT);
+
+  if (!isSecondStep) {
+    return {
+      frontHipDeg: leadHip,
+      frontKneeDeg: leadKnee,
+      frontLiftPx: leadLift,
+      backHipDeg: trailHip,
+      backKneeDeg: trailKnee,
+      backLiftPx: trailLift,
+      bodyBobPx,
+      hipCounterDeg: hipRot,
+      shoulderCounterDeg: -hipRot,
+      armSwingDeg: arm,
+    };
+  }
+  return {
+    frontHipDeg: trailHip,
+    frontKneeDeg: trailKnee,
+    frontLiftPx: trailLift,
+    backHipDeg: leadHip,
+    backKneeDeg: leadKnee,
+    backLiftPx: leadLift,
+    bodyBobPx,
+    hipCounterDeg: -hipRot,
+    shoulderCounterDeg: hipRot,
+    armSwingDeg: -arm,
+  };
+}
+
+function createDampedSpring1D(stiffness, damping) {
+  return {
+    value: 0,
+    velocity: 0,
+    step(target, impulse, dt) {
+      this.velocity += impulse;
+      const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const accel = stiffness * (target - this.value) - damping * this.velocity;
+        this.velocity += accel * h;
+        this.value += this.velocity * h;
+      }
+    },
+  };
+}
+
+function createChikaSecondaryEngine(initialPosX) {
+  const bagAngle = createDampedSpring1D(115, 8.2);
+  const hijabAngle = createDampedSpring1D(155, 11.0);
+  const hijabOffsetX = createDampedSpring1D(165, 12.0);
+  const glassesOffsetY = createDampedSpring1D(235, 12.8);
+  const glassesAngle = createDampedSpring1D(215, 12.5);
+
+  let lastMs = null;
+  let prevPosX = initialPosX;
+  let prevVelX = 0;
+  let prevBodyY = 0;
+  let prevVelY = 0;
+  let prevFacing = 1;
+  let totalClock = 0;
+  let blinkStartAt = null;
+  let nextBlinkAt = 2.6 + Math.random() * 2.0;
+  const blinkDuration = 0.15;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  return {
+    update(nowMs, posX, facingSign, bodyY, shoulderRotDeg, headRotDeg, walkBlend, breathPhase, allowBlink) {
+      const dt = lastMs == null ? 0 : Math.min(1 / 24, Math.max(0, (nowMs - lastMs) / 1000));
+      lastMs = nowMs;
+
+      if (dt > 0.0001) {
+        totalClock += dt;
+        const velX = (posX - prevPosX) / dt;
+        const accelX = clamp((velX - prevVelX) / dt, -2400, 2400);
+        const velY = (bodyY - prevBodyY) / dt;
+        const accelY = clamp((velY - prevVelY) / dt, -2400, 2400);
+
+        const localDir = facingSign >= 0 ? -1 : 1;
+        const localVel = velX * localDir;
+        const localAccel = accelX * localDir;
+        const facingDelta = facingSign - prevFacing;
+        const pivotWhip = Math.abs(facingDelta) > 0.01 ? facingDelta * -140 : 0;
+
+        prevPosX = posX;
+        prevVelX = velX;
+        prevBodyY = bodyY;
+        prevVelY = velY;
+        prevFacing = facingSign;
+
+        const bagTarget = clamp(
+          -localVel * 0.030 - localAccel * 0.012 + shoulderRotDeg * 1.45 + Math.sin(breathPhase - 0.55) * 1.2 * (1 - walkBlend),
+          -18,
+          18
+        );
+        bagAngle.step(bagTarget, pivotWhip * 0.85, dt);
+
+        const hijabAngleTarget = clamp(
+          -localVel * 0.014 - localAccel * 0.005 - headRotDeg * 0.42 + shoulderRotDeg * 0.6,
+          -7.5,
+          7.5
+        );
+        const hijabShiftTarget = clamp(localVel * 0.018 + localAccel * 0.004, -6.5, 6.5);
+        hijabAngle.step(hijabAngleTarget, pivotWhip * 0.35, dt);
+        hijabOffsetX.step(hijabShiftTarget, 0, dt);
+
+        const glassesBobTarget = clamp(-velY * 0.045 - accelY * 0.0038, -6.5, 6.5);
+        const glassesAngleTarget = clamp(-headRotDeg * 0.45 + localAccel * 0.004, -5.5, 5.5);
+        glassesOffsetY.step(glassesBobTarget, 0, dt);
+        glassesAngle.step(glassesAngleTarget, pivotWhip * 0.25, dt);
+
+        if (allowBlink) {
+          if (blinkStartAt == null && totalClock >= nextBlinkAt) blinkStartAt = totalClock;
+          if (blinkStartAt != null && totalClock - blinkStartAt >= blinkDuration) {
+            blinkStartAt = null;
+            nextBlinkAt = totalClock + 3.0 + Math.random() * 2.0;
+          }
+        } else {
+          blinkStartAt = null;
+          if (nextBlinkAt < totalClock + 0.8) nextBlinkAt = totalClock + 1.4 + Math.random() * 1.8;
+        }
+      }
+
+      let blinkAmount = 0;
+      if (blinkStartAt != null) {
+        const el = totalClock - blinkStartAt;
+        if (el >= 0 && el < blinkDuration) {
+          if (el < 0.055) blinkAmount = motionEaseInOut(el / 0.055);
+          else if (el < 0.090) blinkAmount = 1;
+          else blinkAmount = 1 - motionEaseInOut((el - 0.090) / 0.060);
+        }
+      }
+
+      return {
+        bagAngleDeg: clamp(bagAngle.value, -22, 22),
+        hijabAngleDeg: clamp(hijabAngle.value, -9, 9),
+        hijabShiftPx: clamp(hijabOffsetX.value, -8, 8),
+        glassesBobPx: clamp(glassesOffsetY.value, -7.5, 7.5),
+        glassesAngleDeg: clamp(glassesAngle.value, -7, 7),
+        blinkAmount,
+      };
+    },
+  };
+}
+
+let activeChikaController = null;
+
+async function openChikaMascotOverlay(mode = 'checkoutReminder', {
+  isPreview = false,
+  onPrimary = null,
+  onDismiss = null,
+} = {}) {
+  const root = document.getElementById('chikaOverlayRoot');
+  if (!root) return;
+  if (activeChikaController) activeChikaController.destroyImmediate();
+
+  const spec = CHIKA_RIG_SPECS[mode] || CHIKA_RIG_SPECS.checkoutReminder;
+  await preloadChikaRig(mode);
+
+  const displayHeight = 274;
+  const scale = displayHeight / spec.nativeHeight;
+  const displayWidth = spec.nativeWidth * scale;
+  const walkInDuration = 2.05;
+  const turnDuration = 0.34;
+  const walkOutDuration = 1.65;
+
+  const anchorPct = ([px, py]) => `${((px / spec.nativeWidth) * 100).toFixed(3)}% ${((py / spec.nativeHeight) * 100).toFixed(3)}%`;
+
+  root.innerHTML = `
+    <div class="chika-overlay" id="chikaOverlayBackdrop" role="dialog" aria-modal="true" aria-labelledby="chikaBubbleTitle">
+      <div class="chika-stack">
+        <div class="chika-bubble-wrap" id="chikaBubbleWrap">
+          <div class="chika-speech-card" id="chikaSpeechCard">
+            <div class="chika-card-top">
+              <span class="chika-role-pill ${spec.modeClass}">
+                <span class="chika-role-dot"></span>
+                <span>${esc(spec.roleTag)}</span>
+              </span>
+              <button type="button" class="chika-close-btn" id="chikaCloseBtn" aria-label="Tutup">
+                ${ICONS.xmarkBold}
+              </button>
+            </div>
+            <div>
+              <h2 class="chika-headline" id="chikaBubbleTitle">${esc(spec.headline)}</h2>
+              <p class="chika-message">${esc(spec.message)}</p>
+            </div>
+            <div class="chika-btn-row">
+              <button type="button" class="chika-primary-btn ${spec.modeClass}" id="chikaPrimaryBtn">
+                ${ICONS[spec.primaryIconKey]}
+                <span>${esc(spec.primaryTitle)}</span>
+              </button>
+              <button type="button" class="chika-secondary-btn" id="chikaSecondaryBtn">
+                ${esc(spec.secondaryTitle)}
+              </button>
+            </div>
+          </div>
+          <svg class="chika-speech-tail" viewBox="0 0 22 12" aria-hidden="true">
+            <polygon points="0,0 22,0 11,12" fill="currentColor"/>
+          </svg>
+        </div>
+
+        <div class="chika-stage">
+          <div class="chika-floor-shadow" id="chikaShadow"></div>
+
+          <div id="chikaTrailSparkles">
+            <span class="chika-sparkle" id="chikaSp1" style="color:#FDE68A;">${ICONS.sparkle4}</span>
+            <span class="chika-sparkle" id="chikaSp2" style="color:#FEF3C7;transform:scale(0.75);">${ICONS.sparkle4}</span>
+            <span class="chika-sparkle" id="chikaSp3" style="color:#FBBF24;">${ICONS.sparkles}</span>
+          </div>
+
+          <div class="chika-mood-badge ${spec.modeClass}" id="chikaMoodBadge">
+            ${ICONS[spec.badgeIconKey]}
+          </div>
+          <div class="chika-mood-sparkle" id="chikaMoodSparkle">
+            ${ICONS.sparkle4}
+          </div>
+
+          <div class="chika-puppet" id="chikaPuppet" style="width:${displayWidth.toFixed(2)}px;height:${displayHeight}px;margin-left:${(-displayWidth / 2).toFixed(2)}px;">
+            <div class="chika-rig-node" id="chikaLower" style="transform-origin:${anchorPct(spec.pivots.pelvis)};">
+              <div class="chika-rig-node" id="chikaBackLeg" style="transform-origin:${anchorPct(spec.pivots.backHip)};">
+                <img class="chika-rig-img" src="${spec.assets.backThigh}" alt="">
+                <img class="chika-rig-img" id="chikaBackCalf" src="${spec.assets.backCalf}" alt="" style="transform-origin:${anchorPct(spec.pivots.backKnee)};">
+              </div>
+              <div class="chika-rig-node" id="chikaFrontLeg" style="transform-origin:${anchorPct(spec.pivots.frontHip)};">
+                <img class="chika-rig-img" src="${spec.assets.frontThigh}" alt="">
+                <img class="chika-rig-img" id="chikaFrontCalf" src="${spec.assets.frontCalf}" alt="" style="transform-origin:${anchorPct(spec.pivots.frontKnee)};">
+              </div>
+            </div>
+
+            <div class="chika-rig-node" id="chikaUpper" style="transform-origin:${anchorPct(spec.pivots.waist)};">
+              <img class="chika-rig-img" id="chikaLeftArm" src="${spec.assets.leftArm}" alt="" style="transform-origin:${anchorPct(spec.pivots.leftArm)};">
+              <img class="chika-rig-img" id="chikaTorso" src="${spec.assets.torso}" alt="" style="transform-origin:${anchorPct(spec.pivots.waist)};">
+              <div class="chika-rig-node" id="chikaHeadGroup" style="transform-origin:${anchorPct(spec.pivots.head)};">
+                <img class="chika-rig-img" src="${spec.assets.head}" alt="">
+                <img class="chika-rig-img" id="chikaHeadBlink" src="${spec.assets.headBlink}" alt="" style="opacity:0;">
+                <img class="chika-rig-img" id="chikaHijab" src="${spec.assets.hijabDrape}" alt="" style="transform-origin:${anchorPct(spec.pivots.hijab)};">
+                <img class="chika-rig-img" id="chikaGlasses" src="${spec.assets.sunglasses}" alt="" style="transform-origin:${anchorPct(spec.pivots.sunglasses)};">
+              </div>
+              <img class="chika-rig-img" id="chikaBag" src="${spec.assets.bag}" alt="" style="transform-origin:${anchorPct(spec.pivots.bag)};">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const elBackdrop = document.getElementById('chikaOverlayBackdrop');
+  const elBubble = document.getElementById('chikaBubbleWrap');
+  const elCard = document.getElementById('chikaSpeechCard');
+  const elShadow = document.getElementById('chikaShadow');
+  const elTrail = document.getElementById('chikaTrailSparkles');
+  const elSp1 = document.getElementById('chikaSp1');
+  const elSp2 = document.getElementById('chikaSp2');
+  const elSp3 = document.getElementById('chikaSp3');
+  const elMoodBadge = document.getElementById('chikaMoodBadge');
+  const elMoodSparkle = document.getElementById('chikaMoodSparkle');
+  const elPuppet = document.getElementById('chikaPuppet');
+  const elLower = document.getElementById('chikaLower');
+  const elBackLeg = document.getElementById('chikaBackLeg');
+  const elBackCalf = document.getElementById('chikaBackCalf');
+  const elFrontLeg = document.getElementById('chikaFrontLeg');
+  const elFrontCalf = document.getElementById('chikaFrontCalf');
+  const elUpper = document.getElementById('chikaUpper');
+  const elLeftArm = document.getElementById('chikaLeftArm');
+  const elTorso = document.getElementById('chikaTorso');
+  const elHeadGroup = document.getElementById('chikaHeadGroup');
+  const elHeadBlink = document.getElementById('chikaHeadBlink');
+  const elHijab = document.getElementById('chikaHijab');
+  const elGlasses = document.getElementById('chikaGlasses');
+  const elBag = document.getElementById('chikaBag');
+
+  let stage = 'walkingIn';
+  let stageStartMs = performance.now();
+  let rafId = 0;
+  let destroyed = false;
+  const timers = [];
+  const screenWidth = () => Math.min(window.innerWidth || 390, 520);
+  const engine = createChikaSecondaryEngine(screenWidth() * 0.72);
+
+  const legLengthPt = (576 - 348) * scale;
+  const stepDistancePt = 2 * legLengthPt * Math.sin((15.5 * Math.PI) / 180);
+  const fullStrideDistancePt = 2 * stepDistancePt;
+
+  requestAnimationFrame(() => {
+    if (!destroyed) elBackdrop.classList.add('backdrop-visible');
+  });
+
+  timers.push(setTimeout(() => {
+    if (destroyed || stage !== 'walkingIn') return;
+    stage = 'presenting';
+    stageStartMs = performance.now();
+    elBubble.classList.add('visible');
+    requestAnimationFrame(() => {
+      if (!destroyed) elBubble.classList.add('text-visible');
+    });
+  }, walkInDuration * 1000));
+
+  function destroyImmediate() {
+    if (destroyed) return;
+    destroyed = true;
+    cancelAnimationFrame(rafId);
+    timers.forEach(clearTimeout);
+    window.removeEventListener('keydown', onKeyDown);
+    root.innerHTML = '';
+    if (activeChikaController === ctrl) activeChikaController = null;
+  }
+
+  function startWalkOutAndDismiss(completionCallback) {
+    if (destroyed || stage === 'walkingOut') return;
+    stage = 'walkingOut';
+    stageStartMs = performance.now();
+    elBubble.classList.remove('text-visible', 'visible');
+    elBubble.classList.add('exiting');
+
+    const totalExitMs = (turnDuration + walkOutDuration) * 1000;
+    timers.push(setTimeout(() => {
+      if (!destroyed) {
+        elBackdrop.classList.remove('backdrop-visible');
+        elBackdrop.classList.add('backdrop-exiting');
+      }
+    }, Math.max(0, totalExitMs - 280)));
+
+    timers.push(setTimeout(() => {
+      const cb = completionCallback || onDismiss;
+      destroyImmediate();
+      if (typeof cb === 'function') cb();
+    }, totalExitMs));
+  }
+
+  function onKeyDown(e) {
+    if (e.key === 'Escape') startWalkOutAndDismiss();
+  }
+  window.addEventListener('keydown', onKeyDown);
+
+  elBackdrop.addEventListener('click', (e) => {
+    if (e.target === elBackdrop) startWalkOutAndDismiss();
+  });
+  document.getElementById('chikaCloseBtn')?.addEventListener('click', () => startWalkOutAndDismiss());
+  document.getElementById('chikaSecondaryBtn')?.addEventListener('click', () => startWalkOutAndDismiss());
+  document.getElementById('chikaPrimaryBtn')?.addEventListener('click', () => {
+    if (mode === 'offline' && !isPreview && navigator.onLine === false) {
+      elCard.classList.remove('shake');
+      void elCard.offsetWidth;
+      elCard.classList.add('shake');
+      return;
+    }
+    startWalkOutAndDismiss(() => {
+      if (typeof onPrimary === 'function') onPrimary();
+    });
+  });
+
+  function frame(nowMs) {
+    if (destroyed) return;
+    const t = Math.max(0, (nowMs - stageStartMs) / 1000);
+    const offscreenRightX = screenWidth() * 0.72;
+
+    let posX = 0;
+    let facingScaleX = 1;
+    let walkBlend = 0;
+    let strideCycle = 0;
+    let pivotBounceY = 0;
+    let showSparkles = false;
+    let showMoodBadge = false;
+
+    if (stage === 'walkingIn') {
+      const p = Math.min(1, t / walkInDuration);
+      const ease = motionEaseInOutCubic(p);
+      const traveled = offscreenRightX * ease;
+      posX = offscreenRightX - traveled;
+      facingScaleX = 1;
+      walkBlend = p < 0.80 ? 1 : 1 - motionEaseInOut((p - 0.80) / 0.20);
+      strideCycle = traveled / fullStrideDistancePt;
+      showSparkles = true;
+    } else if (stage === 'presenting') {
+      showMoodBadge = true;
+    } else if (stage === 'walkingOut') {
+      if (t < turnDuration) {
+        const tp = Math.min(1, t / turnDuration);
+        const smooth = motionEaseInOutCubic(tp);
+        const rawScale = 1 - 2 * smooth;
+        facingScaleX = Math.abs(rawScale) < 0.06 ? (rawScale >= 0 ? 0.06 : -0.06) : rawScale;
+        walkBlend = motionEaseInOut(Math.max(0, (tp - 0.55) / 0.45)) * 0.45;
+        strideCycle = 0.05 * motionEaseInOut(tp);
+        pivotBounceY = -Math.sin(motionEaseInOut(tp) * Math.PI) * 6.5;
+        showSparkles = true;
+      } else {
+        const wt = t - turnDuration;
+        const p = Math.min(1, wt / walkOutDuration);
+        const ease = motionEaseInOutCubic(p);
+        const traveled = offscreenRightX * ease;
+        posX = traveled;
+        facingScaleX = -1;
+        walkBlend = 0.45 + 0.55 * motionEaseInOut(Math.min(1, p * 3.5));
+        strideCycle = 0.05 + traveled / fullStrideDistancePt;
+        showSparkles = true;
+      }
+    }
+
+    const walkSample = evaluateChikaWalkCycle(strideCycle);
+    const idleBlend = 1 - walkBlend;
+    const breathRaw = (t % 3.6) / 3.6;
+    const breathWave = breathRaw < 0.5
+      ? motionEaseInOut(breathRaw * 2)
+      : 1 - motionEaseInOut((breathRaw - 0.5) * 2);
+    const breathPhase = t * ((2 * Math.PI) / 3.6);
+
+    const idleHeadSwayDeg = (Math.sin(t * 1.35) * 2.1 + Math.sin(t * 0.78 + 1.1) * 0.9) * idleBlend;
+    const idleHeadShiftPx = Math.sin(t * 1.35 - 0.35) * 1.8 * idleBlend;
+
+    const walkBobPt = walkSample.bodyBobPx * walkBlend * scale;
+    const breathLiftPt = -breathWave * 3.0 * idleBlend * scale;
+    const upperBodyY = walkBobPt + breathLiftPt;
+    const totalBodyY = walkBobPt + (-breathWave * 3.2 * idleBlend * scale) + pivotBounceY;
+
+    const hipCounterDeg = walkSample.hipCounterDeg * walkBlend;
+    const shoulderCounterDeg = walkSample.shoulderCounterDeg * walkBlend;
+    const headRotDeg = -shoulderCounterDeg * 0.55 + idleHeadSwayDeg;
+
+    const sec = engine.update(
+      nowMs,
+      posX,
+      facingScaleX,
+      totalBodyY,
+      shoulderCounterDeg,
+      headRotDeg,
+      walkBlend,
+      breathPhase,
+      stage === 'presenting'
+    );
+
+    const shadowScale = 1 + walkSample.bodyBobPx * walkBlend * 0.008;
+    elShadow.style.transform = `translate3d(${posX.toFixed(2)}px, 0, 0) scale(${shadowScale.toFixed(4)})`;
+
+    elTrail.style.display = showSparkles ? 'block' : 'none';
+    if (showSparkles) {
+      const trailDir = facingScaleX >= 0 ? 1 : -1;
+      const s1 = 0.75 + 0.30 * Math.abs(Math.sin(t * 6.0));
+      const s2 = 0.70 + 0.30 * Math.abs(Math.cos(t * 6.8));
+      elSp1.style.transform = `translate3d(${(posX + trailDir * 66).toFixed(1)}px, ${(-172 + Math.sin(t * 5.2) * 8).toFixed(1)}px, 0) scale(${s1.toFixed(3)})`;
+      elSp2.style.transform = `translate3d(${(posX + trailDir * 88).toFixed(1)}px, ${(-118 + Math.cos(t * 4.8) * 8).toFixed(1)}px, 0) scale(${(s2 * 0.75).toFixed(3)})`;
+      elSp3.style.transform = `translate3d(${(posX + trailDir * 72).toFixed(1)}px, ${(-70 + Math.sin(t * 6.4) * 6).toFixed(1)}px, 0) scale(0.85)`;
+      elSp3.style.opacity = (0.7 + 0.3 * Math.sin(t * 7.5)).toFixed(3);
+    }
+
+    const floatY = Math.sin(t * 2.6) * 4.2;
+    elMoodBadge.style.opacity = showMoodBadge ? '1' : '0';
+    elMoodSparkle.style.opacity = showMoodBadge ? '1' : '0';
+    if (showMoodBadge) {
+      elMoodBadge.style.transform = `translate3d(-78px, ${(-196 + floatY).toFixed(2)}px, 0) rotate(${(Math.sin(t * 2.8) * 6.5).toFixed(2)}deg)`;
+      const ms = 0.85 + 0.25 * Math.sin(t * 3.4);
+      elMoodSparkle.style.transform = `translate3d(78px, ${(-174 - floatY * 0.8).toFixed(2)}px, 0) scale(${ms.toFixed(3)})`;
+    }
+
+    const breathScaleY = 1 + breathWave * 0.016 * idleBlend;
+    const breathScaleX = 1 + breathWave * 0.006 * idleBlend;
+
+    const frontHipDeg = (walkSample.frontHipDeg + spec.frontHipBias) * walkBlend;
+    const frontKneeDeg = walkSample.frontKneeDeg * walkBlend;
+    const frontLiftPt = walkSample.frontLiftPx * walkBlend * scale;
+
+    const backHipDeg = (walkSample.backHipDeg + spec.backHipBias) * walkBlend;
+    const backKneeDeg = walkSample.backKneeDeg * walkBlend;
+    const backLiftPt = walkSample.backLiftPx * walkBlend * scale;
+
+    const armDeg = walkSample.armSwingDeg * walkBlend + (-breathWave * 1.4 * idleBlend);
+
+    elPuppet.style.transform = `translate3d(${posX.toFixed(2)}px, ${(pivotBounceY - 4).toFixed(2)}px, 0) scaleX(${facingScaleX.toFixed(4)})`;
+    elLower.style.transform = `translate3d(0, ${(walkBobPt * 0.45).toFixed(2)}px, 0) perspective(520px) rotateY(${(hipCounterDeg * 1.4).toFixed(2)}deg) rotate(${hipCounterDeg.toFixed(2)}deg)`;
+    elBackLeg.style.transform = `translate3d(0, ${backLiftPt.toFixed(2)}px, 0) rotate(${backHipDeg.toFixed(2)}deg)`;
+    elBackCalf.style.transform = `rotate(${backKneeDeg.toFixed(2)}deg)`;
+    elFrontLeg.style.transform = `translate3d(0, ${frontLiftPt.toFixed(2)}px, 0) rotate(${frontHipDeg.toFixed(2)}deg)`;
+    elFrontCalf.style.transform = `rotate(${frontKneeDeg.toFixed(2)}deg)`;
+
+    elUpper.style.transform = `translate3d(0, ${upperBodyY.toFixed(2)}px, 0) perspective(520px) rotateY(${(shoulderCounterDeg * 1.4).toFixed(2)}deg) rotate(${shoulderCounterDeg.toFixed(2)}deg)`;
+    elLeftArm.style.transform = `rotate(${armDeg.toFixed(2)}deg)`;
+    elTorso.style.transform = `scale(${breathScaleX.toFixed(4)}, ${breathScaleY.toFixed(4)})`;
+    elHeadGroup.style.transform = `translate3d(${(idleHeadShiftPx * scale).toFixed(2)}px, ${(breathLiftPt * 0.4).toFixed(2)}px, 0) rotate(${headRotDeg.toFixed(2)}deg)`;
+    elHeadBlink.style.opacity = sec.blinkAmount > 0.01 ? sec.blinkAmount.toFixed(3) : '0';
+    elHijab.style.transform = `translate3d(${(sec.hijabShiftPx * scale).toFixed(2)}px, 0, 0) rotate(${sec.hijabAngleDeg.toFixed(2)}deg)`;
+    elGlasses.style.transform = `translate3d(0, ${(sec.glassesBobPx * scale).toFixed(2)}px, 0) rotate(${sec.glassesAngleDeg.toFixed(2)}deg)`;
+    elBag.style.transform = `rotate(${sec.bagAngleDeg.toFixed(2)}deg)`;
+
+    rafId = requestAnimationFrame(frame);
+  }
+
+  const ctrl = { mode, isPreview, destroyImmediate, startWalkOutAndDismiss };
+  activeChikaController = ctrl;
+  rafId = requestAnimationFrame(frame);
+}
+
+/* MinimalSplashView replay (1:1 AbsensiLoewixApp.swift MinimalSplashView) */
+function playMinimalIntroSplash() {
+  const root = document.getElementById('splashReplayRoot');
+  if (!root) return;
+  root.innerHTML = `
+    <div class="minimal-splash-overlay" id="minimalSplashOverlay">
+      <img src="/ios/assets/loewix-wordmark-light.png" alt="Loewix" class="minimal-splash-logo">
+    </div>
+  `;
+  const el = document.getElementById('minimalSplashOverlay');
+  requestAnimationFrame(() => el?.classList.add('appeared'));
+  setTimeout(() => el?.classList.add('exiting'), 900);
+  setTimeout(() => { root.innerHTML = ''; }, 1360);
+}
+
+/* Automatic CheckoutReminderManager & NetworkMonitor (1:1 SwiftUI services) */
+function parseShiftEndHourMin(schedule) {
+  const norm = String(schedule || '').replaceAll('.', ':');
+  const parts = norm.split('-').map((s) => s.trim());
+  if (parts.length >= 2) {
+    const hm = parts[1].split(':');
+    const h = Number(hm[0]);
+    const m = Number(hm[1]);
+    if (Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return [h, m];
+    }
+  }
+  return [18, 0];
+}
+
+function evaluateCheckoutReminder(today, shift) {
+  if (!state.token || activeChikaController) return;
+  if (!today?.masuk || today?.pulang) return;
+  const weekday = new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Jakarta', weekday: 'short' });
+  if (weekday === 'Sun') return;
+
+  const t = nowJakarta();
+  const [endH, endM] = parseShiftEndHourMin(shift?.schedule);
+  const nowMin = t.hour * 60 + t.minute;
+  const targetMin = endH * 60 + endM;
+  const todayKey = today.tanggal || t.ymd;
+
+  let dismissed = '';
+  try { dismissed = localStorage.getItem(STORAGE.CHIKA_DISMISSED_DATE) || ''; } catch {}
+  if (nowMin >= targetMin - 15 && dismissed !== todayKey) {
+    openChikaMascotOverlay('checkoutReminder', {
+      onPrimary: () => switchTab('attendance'),
+      onDismiss: () => setSafeStorage(STORAGE.CHIKA_DISMISSED_DATE, todayKey),
+    });
+  }
+}
+
+let offlineDebounceTimer = null;
+let dismissedForCurrentOutage = false;
+
+window.addEventListener('offline', () => {
+  clearTimeout(offlineDebounceTimer);
+  offlineDebounceTimer = setTimeout(() => {
+    if (navigator.onLine === false && !dismissedForCurrentOutage && state.token) {
+      openChikaMascotOverlay('offline', {
+        isPreview: false,
+        onDismiss: () => { dismissedForCurrentOutage = true; },
+      });
+    }
+  }, 1100);
+});
+
+window.addEventListener('online', () => {
+  clearTimeout(offlineDebounceTimer);
+  dismissedForCurrentOutage = false;
+  if (activeChikaController && activeChikaController.mode === 'offline' && !activeChikaController.isPreview) {
+    activeChikaController.startWalkOutAndDismiss(() => {
+      if (state.token) loadDashboard(true);
+    });
+  }
+});
 
 /* Login Screen */
 function renderLogin() {
@@ -701,16 +1423,6 @@ function renderDashboard() {
   const isDark = isEffectiveDarkMode();
   const bannerClosed = (() => { try { return localStorage.getItem(STORAGE.PWA_BANNER_DISMISSED) === '1'; } catch { return false; } })();
 
-  const showChikaReminder = (() => {
-    const t = nowJakarta();
-    const weekday = new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Jakarta', weekday: 'short' });
-    if (weekday === 'Sun') return false;
-    const mins = t.hour * 60 + t.minute;
-    if (mins < 17 * 60 + 45 || mins > 19 * 60) return false;
-    if (!today?.masuk || today?.pulang) return false;
-    try { return localStorage.getItem(STORAGE.CHIKA_DISMISSED_DATE) !== t.ymd; } catch { return true; }
-  })();
-
   const hasMasuk = Boolean(today?.masuk);
   const hasPulang = Boolean(today?.pulang);
   const bothDone = hasMasuk && hasPulang;
@@ -749,20 +1461,6 @@ function renderDashboard() {
             </p>
           </div>
         </div>
-
-        ${showChikaReminder ? `
-          <div class="chika-card" id="chikaReminderCard">
-            <img src="/ios/assets/chika-reminder.png" alt="Pengingat Pulang">
-            <div style="flex:1;">
-              <strong style="display:block;font-size:13.5px;">Sebentar lagi jam pulang!</strong>
-              <span style="font-size:12px;">Jangan lupa tekan <b>Absen Pulang</b> sebelum keluar kantor ya.</span>
-              <div style="margin-top:8px;display:flex;gap:8px;">
-                <button type="button" id="chikaGoAbsen" class="cap-white" style="background:#92400E;color:#FFF;">Absen Pulang</button>
-                <button type="button" id="chikaDismiss" class="cap-glass" style="color:#78350F;border-color:rgba(120,53,15,0.3);">Nanti</button>
-              </div>
-            </div>
-          </div>
-        ` : ''}
 
         ${state.dashboardError ? `<div class="inline-notice error">${esc(state.dashboardError)}</div>` : ''}
 
@@ -970,11 +1668,6 @@ function bindDashboardEvents() {
     setSafeStorage(STORAGE.PWA_BANNER_DISMISSED, '1');
     document.getElementById('pwaGuideBanner')?.remove();
   });
-  document.getElementById('chikaGoAbsen')?.addEventListener('click', () => switchTab('attendance'));
-  document.getElementById('chikaDismiss')?.addEventListener('click', () => {
-    setSafeStorage(STORAGE.CHIKA_DISMISSED_DATE, nowJakarta().ymd);
-    document.getElementById('chikaReminderCard')?.remove();
-  });
   document.getElementById('toggleSalaryBtn')?.addEventListener('click', () => {
     state.showSalary = !state.showSalary;
     if (!state.showSalary) state.showSalaryDetails = false;
@@ -1001,6 +1694,7 @@ async function loadDashboard(force = false) {
       state.employee = res.data.employee;
       setSafeStorage(STORAGE.EMP, res.data.employee);
     }
+    evaluateCheckoutReminder(res.data?.today, res.data?.shift);
   } catch (err) {
     state.dashboardError = err.message;
   } finally {
@@ -2342,6 +3036,10 @@ function renderProfile() {
                 <span class="section-dot" style="background:var(--cerulean);"></span>
                 <h2 class="section-title">Tampilan Aplikasi</h2>
               </div>
+              <button type="button" id="profPreviewIntroBtn" class="link-btn" style="display:inline-flex;align-items:center;gap:3px;">
+                <span>Preview Intro</span>
+                ${ICONS.chevRightSm}
+              </button>
             </div>
             <div class="loewix-card" style="padding:10px;">
               <div class="theme-pills-3" role="group" aria-label="Tema tampilan">
@@ -2465,34 +3163,18 @@ function bindProfileEvents() {
   });
 
   document.getElementById('profPreviewSignalBtn')?.addEventListener('click', () => {
-    openSheetDialog('Deteksi Sinyal Lemah', (body, close) => {
-      body.innerHTML = `
-        <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0;">
-          <img src="/ios/assets/chika-offline.png" alt="Asisten Loewix" style="width:128px;height:128px;object-fit:contain;">
-          <strong style="font-size:17px;">Koneksi Internet Kurang Stabil</strong>
-          <p style="margin:0;font-size:13px;color:var(--ink-2);line-height:1.45;">Pastikan sinyal seluler atau Wi-Fi kantor stabil sebelum mengirim foto selfie presensi ya!</p>
-          <button type="button" id="closeSigPrevBtn" class="tactile-primary-btn tone-blue" style="margin-top:6px;">Siap, Mengerti</button>
-        </div>
-      `;
-      body.querySelector('#closeSigPrevBtn').addEventListener('click', close);
-    });
+    openChikaMascotOverlay('offline', { isPreview: true });
   });
 
   document.getElementById('profPreviewCheckoutBtn')?.addEventListener('click', () => {
-    openSheetDialog('Pengingat Absen Pulang', (body, close) => {
-      body.innerHTML = `
-        <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0;">
-          <img src="/ios/assets/chika-reminder.png" alt="Pengingat Pulang" style="width:128px;height:128px;object-fit:contain;">
-          <strong style="font-size:17px;">Sebentar Lagi Jam Pulang!</strong>
-          <p style="margin:0;font-size:13px;color:var(--ink-2);line-height:1.45;">Jangan lupa melakukan <b>Absen Pulang</b> sebelum meninggalkan area kantor Loewix.</p>
-          <button type="button" id="goPunchPrevBtn" class="tactile-primary-btn tone-emerald" style="margin-top:6px;">Buka Halaman Presensi</button>
-        </div>
-      `;
-      body.querySelector('#goPunchPrevBtn').addEventListener('click', () => {
-        close();
-        switchTab('attendance');
-      });
+    openChikaMascotOverlay('checkoutReminder', {
+      isPreview: true,
+      onPrimary: () => switchTab('attendance'),
     });
+  });
+
+  document.getElementById('profPreviewIntroBtn')?.addEventListener('click', () => {
+    playMinimalIntroSplash();
   });
 
   document.querySelectorAll('.theme-opt').forEach((btn) => {
@@ -3214,6 +3896,10 @@ function render() {
   render();
   if (state.token) {
     loadDashboard(true);
+    setTimeout(() => {
+      preloadChikaRig('checkoutReminder');
+      preloadChikaRig('offline');
+    }, 1200);
     apiRequest('/auth/me').then((res) => {
       if (res.data) {
         state.employee = res.data;

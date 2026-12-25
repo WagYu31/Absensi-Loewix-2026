@@ -217,39 +217,52 @@ button {
   border: 0;
 }
 
-/* Boot splash */
+/* Boot splash & MinimalSplashView (1:1 AbsensiLoewixApp.swift) */
 .boot-splash {
   min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+  background: #FFFFFF;
+  display: grid;
+  place-items: center;
   padding: 24px;
 }
 
-.boot-badge {
-  width: 78px;
-  height: 78px;
-  border-radius: 22px;
-  overflow: hidden;
-  box-shadow: 0 12px 28px rgba(24, 130, 245, 0.22);
+.minimal-splash-logo {
+  height: 48px;
+  width: auto;
+  object-fit: contain;
+  transform: scale(1);
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.minimal-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  background: #FFFFFF;
   display: grid;
   place-items: center;
-  background: var(--surface);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.boot-title {
-  margin: 4px 0 0;
-  font-size: 19px;
-  font-weight: 800;
-  color: var(--ink);
+.minimal-splash-overlay .minimal-splash-logo {
+  transform: scale(0.95);
 }
 
-.boot-sub {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-2);
+.minimal-splash-overlay.appeared .minimal-splash-logo {
+  transform: scale(1);
+  transition: transform 0.46s cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+
+.minimal-splash-overlay.exiting {
+  opacity: 0;
+}
+
+.minimal-splash-overlay.exiting .minimal-splash-logo {
+  transform: scale(1.14);
+  opacity: 0;
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Login Page (1:1 LoginView.swift) */
@@ -2510,4 +2523,344 @@ dialog::backdrop {
   object-fit: cover;
   border-radius: 18px;
   border: 2px solid var(--emerald);
+}
+
+/* 120Hz Live2D Articulated Chika Mascot Overlay (1:1 ChikaMascotOverlay.swift) */
+.chika-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(18px + var(--safe-top)) 0 calc(12px + var(--safe-bottom));
+  background: rgba(10, 21, 51, 0);
+  transition: background-color 0.38s cubic-bezier(0.42, 0, 0.58, 1);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chika-overlay.backdrop-visible {
+  background: rgba(10, 21, 51, 0.48);
+}
+
+.chika-overlay.backdrop-exiting {
+  background: rgba(10, 21, 51, 0);
+  transition-duration: 0.28s;
+}
+
+.chika-stack {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.chika-bubble-wrap {
+  width: 100%;
+  padding: 0 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(18px) scale(0.84);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1.26, 0.36, 1);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.chika-bubble-wrap.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.chika-bubble-wrap.exiting {
+  opacity: 0;
+  transform: translateY(16px) scale(0.86);
+  transition:
+    opacity 0.20s cubic-bezier(0.42, 0, 0.58, 1),
+    transform 0.20s cubic-bezier(0.42, 0, 0.58, 1);
+  pointer-events: none;
+}
+
+.chika-speech-card {
+  width: 100%;
+  background: var(--surface);
+  border: 0.9px solid var(--border);
+  border-radius: 24px;
+  padding: 18px;
+  box-shadow: 0 10px 34px rgba(10, 21, 51, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.chika-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chika-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+}
+
+.chika-role-pill.mode-reminder {
+  color: var(--cerulean);
+  background: var(--cerulean-tint);
+}
+
+.chika-role-pill.mode-offline {
+  color: var(--danger);
+  background: var(--danger-tint);
+}
+
+.chika-role-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.chika-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--surface-muted);
+  color: var(--ink-3);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+.chika-close-btn:active {
+  transform: scale(0.92);
+}
+
+.chika-headline {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.25px;
+  line-height: 1.26;
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(12px);
+  filter: blur(4px);
+  transition:
+    opacity 0.36s cubic-bezier(0.42, 0, 0.58, 1) 0.10s,
+    transform 0.36s cubic-bezier(0.42, 0, 0.58, 1) 0.10s,
+    filter 0.36s cubic-bezier(0.42, 0, 0.58, 1) 0.10s;
+}
+
+.chika-message {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.48;
+  color: var(--ink-2);
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.36s cubic-bezier(0.42, 0, 0.58, 1) 0.12s,
+    transform 0.36s cubic-bezier(0.42, 0, 0.58, 1) 0.12s;
+}
+
+.chika-bubble-wrap.text-visible .chika-headline,
+.chika-bubble-wrap.text-visible .chika-message {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+.chika-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.chika-primary-btn {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: transform 0.14s ease;
+}
+
+.chika-primary-btn:active,
+.chika-secondary-btn:active {
+  transform: scale(0.97);
+}
+
+.chika-primary-btn.mode-reminder {
+  background: linear-gradient(90deg, #2FA0FF 0%, #1277EB 100%);
+  box-shadow: 0 6px 16px rgba(18, 119, 235, 0.26);
+}
+
+.chika-primary-btn.mode-offline {
+  background: linear-gradient(90deg, #F43F5E 0%, #DC2626 100%);
+  box-shadow: 0 6px 16px rgba(244, 63, 94, 0.26);
+}
+
+.chika-secondary-btn {
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: transform 0.14s ease;
+}
+
+.chika-speech-tail {
+  width: 22px;
+  height: 12px;
+  color: var(--surface);
+  transform: translate(14px, -1px);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.08));
+  flex-shrink: 0;
+}
+
+.chika-stage {
+  position: relative;
+  width: 100%;
+  height: 290px;
+  margin-top: 2px;
+  pointer-events: none;
+}
+
+.chika-floor-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 96px;
+  height: 13.5px;
+  margin-left: -48px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.28);
+  filter: blur(3px);
+  will-change: transform;
+}
+
+.chika-sparkle {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  display: grid;
+  place-items: center;
+  will-change: transform, opacity;
+}
+
+.chika-mood-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  border-radius: 50%;
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  will-change: transform, opacity;
+}
+
+.chika-mood-badge.mode-reminder {
+  background: var(--cerulean);
+  box-shadow: 0 3px 14px rgba(24, 130, 245, 0.45);
+}
+
+.chika-mood-badge.mode-offline {
+  background: var(--danger);
+  box-shadow: 0 3px 14px rgba(244, 63, 94, 0.45);
+}
+
+.chika-mood-sparkle {
+  position: absolute;
+  left: 50%;
+  bottom: 11px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  color: #FDE68A;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  will-change: transform, opacity;
+}
+
+.chika-puppet {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 7px 12px rgba(0, 0, 0, 0.24));
+  will-change: transform;
+}
+
+.chika-rig-node,
+.chika-rig-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+@keyframes chikaCardShake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-6px); }
+  46% { transform: translateX(6px); }
+  70% { transform: translateX(-3.5px); }
+}
+
+.chika-speech-card.shake {
+  animation: chikaCardShake 0.34s ease;
 }

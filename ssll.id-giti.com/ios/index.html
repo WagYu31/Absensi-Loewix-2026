@@ -19,25 +19,25 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Absensi Loewix">
-  <link rel="manifest" href="/ios/manifest.webmanifest?v=20261225c">
-  <link rel="apple-touch-icon" href="/img/loewix-icon-512.png?v=20261225c">
-  <link rel="icon" type="image/png" href="/img/loewix-icon-192.png?v=20261225c">
+  <link rel="manifest" href="/ios/manifest.webmanifest?v=20261225d">
+  <link rel="apple-touch-icon" href="/img/loewix-icon-512.png?v=20261225d">
+  <link rel="icon" type="image/png" href="/img/loewix-icon-192.png?v=20261225d">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="/ios/app.css?v=20261225c">
+  <link rel="stylesheet" href="/ios/app.css?v=20261225d">
 </head>
 <body>
   <div id="app" class="app-root">
     <div class="boot-splash">
-      <div class="boot-badge">
-        <img src="/img/loewix-icon-192.png" alt="Absensi Loewix" width="64" height="64">
-      </div>
-      <p class="boot-title">Absensi Loewix</p>
-      <p class="boot-sub">Menyiapkan pengalaman iPhone...</p>
+      <img src="/ios/assets/loewix-wordmark-light.png" alt="Loewix" class="minimal-splash-logo">
     </div>
   </div>
+
+  <!-- Live2D Chika Mascot & Minimal Intro Splash Roots (persistent above #app re-renders) -->
+  <div id="chikaOverlayRoot"></div>
+  <div id="splashReplayRoot"></div>
 
   <!-- Shared Modal Dialogs (Accessible Top-Layer native <dialog>) -->
   <dialog id="sheetDialog" class="ios-dialog" closedby="any" aria-labelledby="sheetDialogTitle">
@@ -94,6 +94,6 @@
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="/ios/app.js?v=20261225c"></script>
+  <script type="module" src="/ios/app.js?v=20261225d"></script>
 </body>
 </html>
