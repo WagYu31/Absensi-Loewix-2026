@@ -58,7 +58,7 @@ func isDirectLoopbackRequest(r *http.Request) bool {
 
 func isFieldSyncTestAccount(nik, nama string) bool {
 	cleanNIK := strings.TrimSpace(nik)
-	return cleanNIK == "999001" || cleanNIK == "999002" ||
+	return cleanNIK == "999001" || cleanNIK == "999002" || cleanNIK == "999003" ||
 		strings.Contains(strings.ToLower(nama), "testing")
 }
 
@@ -310,9 +310,29 @@ func (h *FieldIntegrationHandler) copyAllowedFieldPhoto(nip string, ts time.Time
 	if rawPath == "" || allowedBase == "" {
 		return ""
 	}
-	cleanAllowed := filepath.Clean(allowedBase)
 	cleanTarget := filepath.Clean(rawPath)
-	if !strings.HasPrefix(cleanTarget, cleanAllowed+string(os.PathSeparator)) {
+	if resolvedTarget, err := filepath.EvalSymlinks(cleanTarget); err == nil {
+		cleanTarget = resolvedTarget
+	}
+	allowedDirs := []string{
+		filepath.Clean(allowedBase),
+		"/www/wwwroot/teknisi-api-github.id-giti.com/public/storage/image",
+	}
+	isAllowed := false
+	for _, dir := range allowedDirs {
+		if dir == "" {
+			continue
+		}
+		cleanDir := filepath.Clean(dir)
+		if resolvedDir, err := filepath.EvalSymlinks(cleanDir); err == nil {
+			cleanDir = resolvedDir
+		}
+		if strings.HasPrefix(cleanTarget, cleanDir+string(os.PathSeparator)) {
+			isAllowed = true
+			break
+		}
+	}
+	if !isAllowed {
 		return ""
 	}
 	ext := strings.ToLower(filepath.Ext(cleanTarget))

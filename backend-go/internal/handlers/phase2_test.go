@@ -132,4 +132,7 @@ func TestFieldIntegrationAuthorizeAndPhotoGuard(t *testing.T) {
 	if !isFieldSyncTestAccount("999002", "Teknisi Testing") {
 		t.Fatal("expected NIK 999002 Teknisi Testing to bypass pre-2027 gate")
 	}
+	if !isFieldSyncTestAccount("999003", "Sales Testing") {
+		t.Fatal("expected NIK 999003 Sales Testing to bypass pre-2027 gate")
+	}
 }

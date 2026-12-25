@@ -210,10 +210,36 @@ if [[ -f "${CONN_PHP}" ]] && command -v php >/dev/null 2>&1; then
       }
     }
     $conn->query("DELETE FROM shift_req WHERE nip = '\''TEST002'\''");
-    // Bersihkan record tes pulang Shift TEST sebelumnya pada 2026-12-25 agar tes ulang Shift M terlihat bersih
-    $conn->query("DELETE FROM absen_manual WHERE (nip = '\''TEST002'\'' OR pin = '\''TEST002'\'') AND LOWER(tipe_absen) = '\''pulang'\'' AND DATE(tgl_absen) = '\''2026-12-25'\''");
-    $conn->query("DELETE FROM absen WHERE (pin = '\''TEST002'\'' OR nip = '\''999002'\'') AND tanggal = '\''2026-12-25'\'' AND jam = '\''00:07:19'\''");
     echo "    + Akun Absensi Teknisi Testing siap (NIP: TEST002, NIK: 999002, Shift: M 08:30-17:30)\n";
+
+    // Pastikan akun Sales Testing tersedia di database Absensi (Shift M seperti sales asli, dikecualikan dari denda)
+    $sNip = "TEST003";
+    $sNik = "999003";
+    $sNama = "Sales Testing";
+    $sUser = "salestesting";
+    $sHash = password_hash("test123456", PASSWORD_DEFAULT);
+    $resKarS = $conn->query("SELECT nip FROM karyawan WHERE nip = '\''TEST003'\'' OR nik = '\''999003'\'' LIMIT 1");
+    if ($resKarS && $resKarS->num_rows > 0) {
+      $conn->query("UPDATE karyawan SET nip = '\''TEST003'\'', nik = '\''999003'\'', nama = '\''Sales Testing'\'', status_karyawan = '\''aktif'\'', pin_absen = '\''TEST003'\'', jabatan = '\''Sales Testing'\'', shifting = '\''M'\'', deleted_at = NULL WHERE nip = '\''TEST003'\'' OR nik = '\''999003'\'' LIMIT 1");
+    } else {
+      $stKS = $conn->prepare("INSERT INTO karyawan (nip, nik, nama, status_karyawan, pin_absen, jabatan, shifting, tanggal_masuk) VALUES (?, ?, ?, '\''aktif'\'', ?, '\''Sales Testing'\'', '\''M'\'', CURDATE())");
+      if ($stKS) {
+        $stKS->bind_param("ssss", $sNip, $sNik, $sNama, $sNip);
+        $stKS->execute();
+        $stKS->close();
+      }
+    }
+    $resUS = $conn->query("SELECT nip FROM users WHERE username = '\''salestesting'\'' OR nip = '\''TEST003'\'' LIMIT 1");
+    if ($resUS && $resUS->num_rows === 0) {
+      $stUS = $conn->prepare("INSERT INTO users (nip, username, password, role) VALUES (?, ?, ?, '\''karyawan'\'')");
+      if ($stUS) {
+        $stUS->bind_param("sss", $sNip, $sUser, $sHash);
+        $stUS->execute();
+        $stUS->close();
+      }
+    }
+    $conn->query("DELETE FROM shift_req WHERE nip = '\''TEST003'\''");
+    echo "    + Akun Absensi Sales Testing siap (NIP: TEST003, NIK: 999003, Shift: M 08:30-17:30)\n";
   ' "${CONN_PHP}" || echo "PERINGATAN: Gagal menyemai data master 2027 (cek secara manual di Kelola Jatah Cuti / Kalender Kerja)."
 fi
 
@@ -314,6 +340,40 @@ if [[ -f "${TEKNISI_CTRL_SRC}" && -f "${TEKNISI_CTRL_DST}" ]]; then
   fi
 fi
 
+SALES_HOOK_SRC_DIR="${REPO_DEPLOY_DIR}/sales-hooks"
+SALES_PUB_DST_DIR="${TEKNISI_ROOT}/public"
+if [[ -d "${SALES_HOOK_SRC_DIR}" && -d "${SALES_PUB_DST_DIR}" ]]; then
+  echo "==> 3b2. Memasang hook Auto-Absensi Mobile Sales (aktif otomatis 2027-01-01)..."
+  SALES_HOOK_FILES=(
+    "api_sales_absensi_helper.php"
+    "api_sales_clockin.php"
+    "api_sales_clockout.php"
+    "api_sales_update_report.php"
+  )
+  SALES_HOOK_OK=1
+  if command -v php >/dev/null 2>&1; then
+    for sf in "${SALES_HOOK_FILES[@]}"; do
+      php -l "${SALES_HOOK_SRC_DIR}/${sf}" >/dev/null || SALES_HOOK_OK=0
+    done
+  fi
+  if [[ "${SALES_HOOK_OK}" -eq 1 ]]; then
+    for sf in "${SALES_HOOK_FILES[@]}"; do
+      if [[ -d "${TEKNISI_STORAGE_APP}" && -f "${SALES_PUB_DST_DIR}/${sf}" && ! -f "${TEKNISI_STORAGE_APP}/${sf}.pre2027.bak" ]]; then
+        cp -f "${SALES_PUB_DST_DIR}/${sf}" "${TEKNISI_STORAGE_APP}/${sf}.pre2027.bak"
+      fi
+      cp -f "${SALES_HOOK_SRC_DIR}/${sf}" "${SALES_PUB_DST_DIR}/${sf}.tmp"
+      chmod 644 "${SALES_PUB_DST_DIR}/${sf}.tmp"
+      if id -u www >/dev/null 2>&1; then
+        chown www:www "${SALES_PUB_DST_DIR}/${sf}.tmp"
+      fi
+      mv -f "${SALES_PUB_DST_DIR}/${sf}.tmp" "${SALES_PUB_DST_DIR}/${sf}"
+    done
+    echo "    OK: Hook API Sales (clockin, clockout, update_report) terpasang di ${SALES_PUB_DST_DIR}"
+  else
+    echo "PERINGATAN: Validasi sintaks PHP hook Sales gagal, file tidak diubah."
+  fi
+fi
+
 if [[ -f "${TEKNISI_ROOT}/vendor/autoload.php" && -f "${TEKNISI_ROOT}/bootstrap/app.php" ]] && command -v php >/dev/null 2>&1; then
   echo "==> 3c. Memastikan akun Teknisi Testing tersedia di Aplikasi Teknisi..."
   php -r '
@@ -348,6 +408,82 @@ if [[ -f "${TEKNISI_ROOT}/vendor/autoload.php" && -f "${TEKNISI_ROOT}/bootstrap/
       ]);
     }
     echo "    + Akun App Teknisi siap: Nama=\"Teknisi Testing\", Username=teknisitesting, NIK=999002 (ID=" . $tek->id . ")\n";
+
+    if (Illuminate\Support\Facades\Schema::hasTable("sales") && Illuminate\Support\Facades\Schema::hasTable("user_sales")) {
+      $nowTs = date("Y-m-d H:i:s");
+      $salesData = [
+        "nama" => "Sales Testing",
+      ];
+      if (Illuminate\Support\Facades\Schema::hasColumn("sales", "telp")) {
+        $salesData["telp"] = "081200009903";
+      }
+      if (Illuminate\Support\Facades\Schema::hasColumn("sales", "no_wa")) {
+        $salesData["no_wa"] = "081200009903";
+      }
+      if (Illuminate\Support\Facades\Schema::hasColumn("sales", "jabatan")) {
+        $salesData["jabatan"] = "Sales Testing";
+      }
+      if (Illuminate\Support\Facades\Schema::hasColumn("sales", "ktp")) {
+        $salesData["ktp"] = "9999000099990003";
+      }
+      if (Illuminate\Support\Facades\Schema::hasColumn("sales", "nip")) {
+        $salesData["nip"] = "999003";
+      }
+      if (Illuminate\Support\Facades\Schema::hasColumn("sales", "deleted_at")) {
+        $salesData["deleted_at"] = null;
+      }
+      $existingSales = Illuminate\Support\Facades\DB::table("sales")
+        ->where("nik", "999003")
+        ->orWhere("nama", "Sales Testing")
+        ->first();
+      if ($existingSales) {
+        $salesData["nik"] = "999003";
+        if (Illuminate\Support\Facades\Schema::hasColumn("sales", "updated_at")) {
+          $salesData["updated_at"] = $nowTs;
+        }
+        Illuminate\Support\Facades\DB::table("sales")->where("id", $existingSales->id)->update($salesData);
+        $salesId = (int)$existingSales->id;
+      } else {
+        $salesData["nik"] = "999003";
+        if (Illuminate\Support\Facades\Schema::hasColumn("sales", "created_at")) {
+          $salesData["created_at"] = $nowTs;
+        }
+        if (Illuminate\Support\Facades\Schema::hasColumn("sales", "updated_at")) {
+          $salesData["updated_at"] = $nowTs;
+        }
+        $salesId = (int)Illuminate\Support\Facades\DB::table("sales")->insertGetId($salesData);
+      }
+
+      $usData = [
+        "sales_id" => $salesId,
+        "password" => Illuminate\Support\Facades\Hash::make("test123456"),
+      ];
+      if (Illuminate\Support\Facades\Schema::hasColumn("user_sales", "username")) {
+        $usData["username"] = "salestesting";
+      }
+      if (Illuminate\Support\Facades\Schema::hasColumn("user_sales", "nama")) {
+        $usData["nama"] = "Sales Testing";
+      }
+      if (Illuminate\Support\Facades\Schema::hasColumn("user_sales", "deleted_at")) {
+        $usData["deleted_at"] = null;
+      }
+      $existingUs = Illuminate\Support\Facades\DB::table("user_sales")->where("sales_id", $salesId)->first();
+      if ($existingUs) {
+        if (Illuminate\Support\Facades\Schema::hasColumn("user_sales", "updated_at")) {
+          $usData["updated_at"] = $nowTs;
+        }
+        Illuminate\Support\Facades\DB::table("user_sales")->where("id", $existingUs->id)->update($usData);
+      } else {
+        if (Illuminate\Support\Facades\Schema::hasColumn("user_sales", "created_at")) {
+          $usData["created_at"] = $nowTs;
+        }
+        if (Illuminate\Support\Facades\Schema::hasColumn("user_sales", "updated_at")) {
+          $usData["updated_at"] = $nowTs;
+        }
+        Illuminate\Support\Facades\DB::table("user_sales")->insert($usData);
+      }
+      echo "    + Akun App Sales siap: Nama=\"Sales Testing\", NIK=999003 (ID=" . $salesId . ")\n";
+    }
   ' "${TEKNISI_ROOT}" || echo "PERINGATAN: Gagal membuat akun Teknisi Testing di DB Teknisi."
 fi
 
@@ -418,6 +554,95 @@ EOFPHP
       chown www:www "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.39.apk" "${JADWAL_STAFF}/apk/teknisi.apk" "${JADWAL_STAFF}/api_app_version.php"
     fi
     echo "    OK: OTA Aplikasi Teknisi v4.0.39 aktif di jadwal.id-giti.com!"
+  fi
+
+  echo "==> 3e. Menyiapkan update OTA APK Loewix Sales v1.9.15 di ${JADWAL_STAFF}..."
+  SALES_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/sales-v1.9.15/LoewixSales-v1.9.15.apk"
+  SALES_APK_SHA="f5124c3ce6920945923c98b6fc7287abffbcac4c0829c77fa1a60a7a46c6cdb0"
+  SALES_APK_DST="${JADWAL_STAFF}/download/LoewixSales-v1.9.15.apk"
+  NEED_SALES_DL=1
+  if [[ -f "${SALES_APK_DST}" ]]; then
+    CUR_SALES_SHA=$(sha256sum "${SALES_APK_DST}" | awk '{print tolower($1)}')
+    if [[ "${CUR_SALES_SHA}" == "${SALES_APK_SHA}" ]]; then
+      NEED_SALES_DL=0
+    fi
+  fi
+  SALES_APK_READY=0
+  if [[ "${NEED_SALES_DL}" -eq 0 ]]; then
+    SALES_APK_READY=1
+    echo "    + APK LoewixSales-v1.9.15.apk sudah up-to-date."
+  else
+    echo "    + Mengunduh LoewixSales-v1.9.15.apk dari GitHub Releases..."
+    if curl -fL --retry 3 --connect-timeout 15 -o "${SALES_APK_DST}.tmp" "${SALES_APK_URL}"; then
+      DL_SALES_SHA=$(sha256sum "${SALES_APK_DST}.tmp" | awk '{print tolower($1)}')
+      if [[ "${DL_SALES_SHA}" == "${SALES_APK_SHA}" ]]; then
+        mv -f "${SALES_APK_DST}.tmp" "${SALES_APK_DST}"
+        SALES_APK_READY=1
+      else
+        echo "PERINGATAN: SHA-256 LoewixSales-v1.9.15.apk tidak cocok, unduhan dibatalkan."
+        rm -f "${SALES_APK_DST}.tmp"
+      fi
+    else
+      rm -f "${SALES_APK_DST}.tmp"
+      echo "PERINGATAN: Gagal mengunduh LoewixSales-v1.9.15.apk dari GitHub Releases."
+    fi
+  fi
+
+  if [[ "${SALES_APK_READY}" -eq 1 ]]; then
+    chmod 644 "${SALES_APK_DST}"
+    cat > "${JADWAL_STAFF}/api_sales_version.php.tmp" <<'EOFSALESPHP'
+<?php
+header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+
+$apkUrl = 'https://jadwal.id-giti.com/staff/download/LoewixSales-v1.9.15.apk?v=' . time();
+$msg = 'Pembaruan v1.9.15: Sinkronisasi otomatis absensi kunjungan lapangan & indikator peringatan jam pulang kantor.';
+
+$response = [
+    'status'         => 'success',
+    'latest_version' => '1.9.15',
+    'min_version'    => '1.9.15',
+    'version'        => '1.9.15',
+    'version_code'   => 250,
+    'force_update'   => true,
+    'update_url'     => $apkUrl,
+    'download_url'   => $apkUrl,
+    'update_message' => $msg,
+    'force_message'  => $msg,
+    'changelog'      => $msg,
+    'data' => [
+        'latest_version' => '1.9.15',
+        'min_version'    => '1.9.15',
+        'version'        => '1.9.15',
+        'version_code'   => 250,
+        'force_update'   => true,
+        'update_url'     => $apkUrl,
+        'download_url'   => $apkUrl,
+        'update_message' => $msg,
+        'force_message'  => $msg,
+        'changelog'      => $msg,
+    ],
+];
+
+echo json_encode($response);
+EOFSALESPHP
+    chmod 644 "${JADWAL_STAFF}/api_sales_version.php.tmp"
+    mv -f "${JADWAL_STAFF}/api_sales_version.php.tmp" "${JADWAL_STAFF}/api_sales_version.php"
+    if [[ -d "${TEKNISI_ROOT}/public" ]]; then
+      cp -f "${JADWAL_STAFF}/api_sales_version.php" "${TEKNISI_ROOT}/public/api_sales_version.php.tmp"
+      chmod 644 "${TEKNISI_ROOT}/public/api_sales_version.php.tmp"
+      if id -u www >/dev/null 2>&1; then
+        chown www:www "${TEKNISI_ROOT}/public/api_sales_version.php.tmp"
+      fi
+      mv -f "${TEKNISI_ROOT}/public/api_sales_version.php.tmp" "${TEKNISI_ROOT}/public/api_sales_version.php"
+    fi
+    if id -u www >/dev/null 2>&1; then
+      chown www:www "${SALES_APK_DST}" "${JADWAL_STAFF}/api_sales_version.php"
+    fi
+    echo "    OK: OTA Aplikasi Loewix Sales v1.9.15 aktif di jadwal.id-giti.com!"
   fi
 fi
 

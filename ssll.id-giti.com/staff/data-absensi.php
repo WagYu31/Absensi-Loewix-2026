@@ -667,8 +667,10 @@ $asset_version = time();
                                                     <div class="d-flex gap-3 align-items-center mt-2">
                                                          <?php
                                                          $rawImg = trim((string)($item['image'] ?? ''));
-                                                         $isFieldAppSync = (stripos((string)($item['device_name'] ?? ''), 'App Teknisi') !== false || stripos((string)($item['device_name'] ?? ''), 'App Sales') !== false);
-                                                         $svgBadgeLabel = $isFieldAppSync ? 'App Teknisi' : 'Foto Absen';
+                                                         $isSalesAppSync = stripos((string)($item['device_name'] ?? ''), 'App Sales') !== false;
+                                                         $isTeknisiAppSync = stripos((string)($item['device_name'] ?? ''), 'App Teknisi') !== false;
+                                                         $isFieldAppSync = ($isTeknisiAppSync || $isSalesAppSync);
+                                                         $svgBadgeLabel = $isSalesAppSync ? 'App Sales' : ($isTeknisiAppSync ? 'App Teknisi' : 'Foto Absen');
                                                          $svgBgHex = $isFieldAppSync ? '%23eff6ff' : '%23f1f5f9';
                                                          $svgFgHex = $isFieldAppSync ? '%232563eb' : '%2394a3b8';
                                                          $svg_abs_fallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='150' viewBox='0 0 150 150'><rect width='150' height='150' rx='10' fill='{$svgBgHex}'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='{$svgFgHex}' font-family='sans-serif' font-size='12' font-weight='bold'>{$svgBadgeLabel}</text></svg>";
