@@ -5,6 +5,7 @@ Binds to 127.0.0.1:8091 by default (internal localhost only).
 
 Endpoints:
   GET  /health  -> service & model readiness
+  POST /detect  -> fast 5-keypoint YuNet bounding box & 3D head pose (~3 ms)
   POST /embed   -> extract 128-D L2-normalized face embedding from image
   POST /verify  -> compare image against 1..N reference embeddings
 """
@@ -62,6 +63,7 @@ class FaceEngine:
             raise FileNotFoundError(f"Model SFace tidak ditemukan: {sface_path}")
 
         self.lock = threading.Lock()
+        self.pose_lock = threading.Lock()
         self.detector = cv2.FaceDetectorYN.create(
             model=yunet_path,
             config="",
@@ -69,6 +71,14 @@ class FaceEngine:
             score_threshold=0.68,
             nms_threshold=0.3,
             top_k=10,
+        )
+        self.pose_detector = cv2.FaceDetectorYN.create(
+            model=yunet_path,
+            config="",
+            input_size=(320, 320),
+            score_threshold=0.48,
+            nms_threshold=0.3,
+            top_k=5,
         )
         self.recognizer = cv2.FaceRecognizerSF.create(model=sface_path, config="")
 
@@ -85,6 +95,67 @@ class FaceEngine:
                 img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA
             )
         return img
+
+    def detect_frame(self, raw_bytes: bytes) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+        img = self._decode_image(raw_bytes)
+        if img is None:
+            return None, "invalid_image", "Format gambar tidak dapat dibaca."
+
+        h, w = img.shape[:2]
+        with self.pose_lock:
+            self.pose_detector.setInputSize((w, h))
+            _, faces = self.pose_detector.detect(img)
+
+        if faces is None or len(faces) == 0:
+            return (
+                {
+                    "has_face": False,
+                    "face_count": 0,
+                    "img_w": w,
+                    "img_h": h,
+                },
+                None,
+                None,
+            )
+
+        sorted_faces = sorted(
+            faces, key=lambda f: float(f[2]) * float(f[3]), reverse=True
+        )
+        primary = sorted_faces[0]
+        bx, by = float(primary[0]), float(primary[1])
+        bw, bh = float(primary[2]), float(primary[3])
+        x_re, y_re = float(primary[4]), float(primary[5])
+        x_le, y_le = float(primary[6]), float(primary[7])
+        x_nt, y_nt = float(primary[8]), float(primary[9])
+        det_score = float(primary[14])
+
+        eye_mid_x = 0.5 * (x_re + x_le)
+        eye_span = max(math.hypot(x_le - x_re, y_le - y_re), bw * 0.22, 1.0)
+        eye_ratio = (x_nt - eye_mid_x) / eye_span
+        raw_yaw_deg = math.degrees(math.atan2(eye_ratio, 0.57))
+        pitch_ratio = (y_nt - by) / max(bh, 1.0)
+        roll_deg = math.degrees(math.atan2(y_le - y_re, max(1.0, x_le - x_re)))
+
+        return (
+            {
+                "has_face": True,
+                "face_count": len(sorted_faces),
+                "det_score": round(det_score, 4),
+                "img_w": w,
+                "img_h": h,
+                "box": {
+                    "x": round(bx, 2),
+                    "y": round(by, 2),
+                    "w": round(bw, 2),
+                    "h": round(bh, 2),
+                },
+                "raw_yaw_deg": round(raw_yaw_deg, 2),
+                "pitch_ratio": round(pitch_ratio, 4),
+                "roll_deg": round(roll_deg, 2),
+            },
+            None,
+            None,
+        )
 
     def extract(self, raw_bytes: bytes) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
         img = self._decode_image(raw_bytes)
@@ -245,6 +316,23 @@ class FaceRequestHandler(BaseHTTPRequestHandler):
                 400,
                 {"ok": False, "code": "invalid_json", "message": "Payload JSON tidak valid."},
             )
+            return
+
+        if route == "/detect":
+            raw_img = decode_image_payload(payload)
+            if not raw_img:
+                self._send_json(
+                    400,
+                    {"ok": False, "code": "missing_image", "message": "image_base64 wajib diisi."},
+                )
+                return
+            info, err_code, err_msg = ENGINE.detect_frame(raw_img)
+            if err_code:
+                self._send_json(
+                    422, {"ok": False, "code": err_code, "message": err_msg}
+                )
+                return
+            self._send_json(200, {"ok": True, **info})
             return
 
         if route == "/embed":

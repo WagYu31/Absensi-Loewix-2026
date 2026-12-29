@@ -2232,7 +2232,7 @@ function warmBiometricLandmarker() {
   return biometricLandmarkerPromise;
 }
 
-function resolveBiometricPrompt({ mode, isSuccess, framing, enrollIdx, verifyIdx }) {
+function resolveBiometricPrompt({ mode, isSuccess, framing, enrollIdx, verifyIdx, usingServerPose = false }) {
   if (isSuccess) {
     if (mode === 'enroll') {
       return {
@@ -2296,6 +2296,14 @@ function resolveBiometricPrompt({ mode, isSuccess, framing, enrollIdx, verifyIdx
     return { title: st.title, subtitle: st.subtitle, color: BIOMETRIC_COLORS.emerald };
   }
 
+  if (verifyIdx === 1 && usingServerPose) {
+    return {
+      title: 'Validasi Keaslian Biometrik',
+      subtitle: 'Tahap 2 dari 2 · Geser sedikit arah wajah ke kiri atau kanan (±10°)',
+      color: BIOMETRIC_COLORS.emerald,
+    };
+  }
+
   const vst = VERIFY_STEPS_META[verifyIdx] || VERIFY_STEPS_META[0];
   return {
     title: vst.title,
@@ -2344,7 +2352,8 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
 
   const vidW = video.videoWidth || 720;
   const vidH = video.videoHeight || 960;
-  const rawBoxW = (maxX - minX) * vidW;
+  const rawWidthFrac = maxX - minX;
+  const rawBoxW = rawWidthFrac * vidW;
   const rawCxNorm = useFrontCamera ? (1 - (minX + maxX) * 0.5) : ((minX + maxX) * 0.5);
   const rawCyNorm = (minY + maxY) * 0.5;
 
@@ -2357,7 +2366,7 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
   const cyNorm = vh > 1 ? (topOff + rawCyNorm * vidH * scale) / vh : rawCyNorm;
 
   const ovalCyNorm = vh > 1 ? (ovalTop + ovalH * 0.5) / vh : 0.40;
-  const inOvalZone = cxNorm >= 0.14 && cxNorm <= 0.86 && Math.abs(cyNorm - ovalCyNorm) <= 0.32;
+  const inOvalZone = cxNorm >= 0.12 && cxNorm <= 0.88 && Math.abs(cyNorm - ovalCyNorm) <= 0.34;
 
   // 3D geometric yaw, pitch & roll from canonical landmarks
   const nose = landmarks[1];
@@ -2375,9 +2384,9 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
 
   const faceSpanY = Math.max(1e-4, Math.hypot(chin.x - forehead.x, chin.y - forehead.y));
   const noseRatioY = (nose.y - forehead.y) / faceSpanY;
-  const pitchOk = noseRatioY >= 0.28 && noseRatioY <= 0.82;
+  const pitchOk = noseRatioY >= 0.24 && noseRatioY <= 0.84;
   const rollDeg = (Math.atan2(eyeOuterR.y - eyeOuterL.y, Math.max(1e-4, Math.abs(eyeOuterR.x - eyeOuterL.x))) * 180) / Math.PI;
-  const postureOk = pitchOk && Math.abs(rollDeg) < 32;
+  const postureOk = pitchOk && Math.abs(rollDeg) < 34;
 
   // Eye blink metrics (blendshapes + geometric EAR)
   let blinkL = 0;
@@ -2399,12 +2408,66 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
   const blinkAvg = (blinkL + blinkR) * 0.5;
 
   let framing = 'ALIGNED';
-  if (widthFrac < 0.12) framing = 'TOO_FAR';
-  else if (widthFrac > 0.90) framing = 'TOO_CLOSE';
+  if (widthFrac < 0.13) framing = 'TOO_FAR';
+  else if (rawWidthFrac > 0.88) framing = 'TOO_CLOSE';
   else if (!inOvalZone) framing = 'OFF_CENTER';
   else if (!postureOk) framing = 'TILTED';
 
-  return { framing, yawDeg, earAvg, blinkAvg };
+  return {
+    framing,
+    yawDeg,
+    pitchRatio: noseRatioY,
+    earAvg,
+    blinkAvg,
+    hasEyeLandmarks: true,
+  };
+}
+
+function extractServerFaceMetrics(srv, video, vw, vh, ovalTop, ovalH, useFrontCamera) {
+  if (!srv || !srv.has_face || !srv.box || !(srv.img_w > 0) || !(srv.img_h > 0)) return null;
+
+  const minX = srv.box.x / srv.img_w;
+  const maxX = (srv.box.x + srv.box.w) / srv.img_w;
+  const minY = srv.box.y / srv.img_h;
+  const maxY = (srv.box.y + srv.box.h) / srv.img_h;
+
+  const vidW = video.videoWidth || srv.img_w;
+  const vidH = video.videoHeight || srv.img_h;
+  const rawWidthFrac = srv.box.w / srv.img_w;
+  const rawBoxW = rawWidthFrac * vidW;
+  const rawCxNorm = useFrontCamera ? (1 - (minX + maxX) * 0.5) : ((minX + maxX) * 0.5);
+  const rawCyNorm = (minY + maxY) * 0.5;
+
+  const scale = (vw > 1 && vh > 1) ? Math.max(vw / vidW, vh / vidH) : 1;
+  const leftOff = (vw - vidW * scale) * 0.5;
+  const topOff = (vh - vidH * scale) * 0.5;
+  const widthFrac = vw > 1 ? (rawBoxW * scale) / vw : (srv.box.w / srv.img_w);
+  const cxNorm = vw > 1 ? (leftOff + rawCxNorm * vidW * scale) / vw : rawCxNorm;
+  const cyNorm = vh > 1 ? (topOff + rawCyNorm * vidH * scale) / vh : rawCyNorm;
+
+  const ovalCyNorm = vh > 1 ? (ovalTop + ovalH * 0.5) / vh : 0.40;
+  const inOvalZone = cxNorm >= 0.12 && cxNorm <= 0.88 && Math.abs(cyNorm - ovalCyNorm) <= 0.34;
+
+  const rawYaw = Number(srv.raw_yaw_deg || 0);
+  const yawDeg = useFrontCamera ? -rawYaw : rawYaw;
+  const pitchRatio = Number(srv.pitch_ratio ?? 0.54);
+  const rollDeg = Number(srv.roll_deg || 0);
+  const postureOk = pitchRatio >= 0.20 && pitchRatio <= 0.86 && Math.abs(rollDeg) < 35;
+
+  let framing = 'ALIGNED';
+  if (widthFrac < 0.13) framing = 'TOO_FAR';
+  else if (rawWidthFrac > 0.88) framing = 'TOO_CLOSE';
+  else if (!inOvalZone) framing = 'OFF_CENTER';
+  else if (!postureOk) framing = 'TILTED';
+
+  return {
+    framing,
+    yawDeg,
+    pitchRatio,
+    earAvg: 0,
+    blinkAvg: 0,
+    hasEyeLandmarks: false,
+  };
 }
 
 async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer = null }) {
@@ -2452,10 +2515,20 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
   let fallbackTimer = 0;
   let landmarker = biometricLandmarkerInstance;
   let landmarkerUnavailable = false;
+  let usingServerPose = false;
+  let serverProbeInFlight = false;
+  let serverDetectErrorStreak = 0;
+  let localZeroFaceStreak = 0;
+  let lastLocalFaceMs = 0;
+  let lastServerFaceMs = 0;
+  let lastServerProbeStartMs = 0;
+  let lastServerApplyMs = 0;
 
-  // Offscreen 2D canvas converts iOS Safari hardware CVPixelBuffer into clean upright RGBA ImageData
+  // Offscreen 2D canvases for local MediaPipe & compact Server YuNet frame probes
   const detCanvas = document.createElement('canvas');
   const detCtx = detCanvas.getContext('2d', { willReadFrequently: true });
+  const srvCanvas = document.createElement('canvas');
+  const srvCtx = srvCanvas.getContext('2d');
 
   // Biometric state machine (1:1 Android FaceScannerDialog.kt)
   let enrollIdx = 0;
@@ -2465,6 +2538,7 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
   let holdMs = 0;
   let firstYawSign = 0;
   let baselineYaw = 0;
+  let baselinePitch = 0.54;
   let baselineEar = 0.24;
   let baselineBlink = 0.08;
   let sawEyeClose = false;
@@ -2517,10 +2591,6 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
       pTitle = 'Memproses Otentikasi Biometrik...';
       pSub = 'Memvalidasi kecocokan profil wajah terenkripsi pada server';
       activeColor = BIOMETRIC_COLORS.blue;
-    } else if (mode !== 'selfie' && !landmarker && !landmarkerUnavailable) {
-      pTitle = 'Menyiapkan Sensor Biometrik...';
-      pSub = 'Mengaktifkan pemindai wajah 3D otomatis pada perangkat Anda';
-      activeColor = BIOMETRIC_COLORS.blue;
     } else {
       const pr = resolveBiometricPrompt({
         mode,
@@ -2528,6 +2598,7 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         framing: framingState,
         enrollIdx,
         verifyIdx,
+        usingServerPose,
       });
       pTitle = pr.title;
       pSub = pr.subtitle;
@@ -2565,8 +2636,9 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
 
     telemetryRight.textContent = tRight;
 
+    const autoDetectUnavailable = landmarkerUnavailable && serverDetectErrorStreak >= 4;
     const hasLm = Boolean(landmarker);
-    const uiKey = `${tLabel}|${pTitle}|${pSub}|${glyphKey}|${activeColor.hex}|${enrollIdx}|${verifyIdx}|${isSuccess}|${isRejected}|${isCheckingIdentity}|${cameraBlocked}|${cameraReady}|${hasLm}|${landmarkerUnavailable}`;
+    const uiKey = `${tLabel}|${pTitle}|${pSub}|${glyphKey}|${activeColor.hex}|${enrollIdx}|${verifyIdx}|${isSuccess}|${isRejected}|${isCheckingIdentity}|${cameraBlocked}|${cameraReady}|${hasLm}|${autoDetectUnavailable}|${usingServerPose}`;
     if (uiKey === lastUiKey) return activeColor;
     lastUiKey = uiKey;
 
@@ -2606,7 +2678,7 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         `;
       }).join('');
 
-      manualStepBtn.hidden = !(landmarkerUnavailable && cameraReady && !isCheckingIdentity && !isSuccess && !isRejected);
+      manualStepBtn.hidden = !(autoDetectUnavailable && cameraReady && !isCheckingIdentity && !isSuccess && !isRejected);
       if (!manualStepBtn.hidden) {
         manualStepBtn.textContent = mode === 'enroll'
           ? `Ambil Tahap ${enrollIdx + 1}/3`
@@ -2845,19 +2917,141 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         centerBadge.style.top = `${Math.round(cy)}px`;
       }
 
-      // Real-time 3D face pose & eye-blink analysis (~16 FPS via upright 2D RGBA ImageData)
-      if (
+      const applyBiometricObservation = (metrics, obsDt) => {
+        if (settled || capturedLock || isCheckingIdentity || isSuccess || rejectMessage) return;
+
+        if (!metrics) {
+          framingState = 'NO_FACE';
+          isAligned = false;
+          holdMs = Math.max(0, holdMs - obsDt);
+          if (mode === 'verify' && verifyIdx === 0) {
+            ringProgress = Math.max(0, Math.min(0.48, (holdMs / 560) * 0.48));
+          } else if (mode === 'enroll' && enrollIdx === 0) {
+            ringProgress = Math.max(0, Math.min(0.33, (holdMs / 560) * 0.33));
+          }
+          return;
+        }
+
+        framingState = metrics.framing;
+        const insideOval = metrics.framing === 'ALIGNED';
+        const yaw = metrics.yawDeg;
+        const pitchRatio = metrics.pitchRatio ?? 0.54;
+
+        if (mode === 'verify') {
+          if (verifyIdx === 0) {
+            const straight = insideOval && Math.abs(yaw) < 18;
+            isAligned = straight;
+            if (straight) {
+              if (metrics.hasEyeLandmarks) {
+                baselineEar = holdMs === 0 ? metrics.earAvg : (baselineEar * 0.75 + metrics.earAvg * 0.25);
+                baselineBlink = holdMs === 0 ? metrics.blinkAvg : (baselineBlink * 0.75 + metrics.blinkAvg * 0.25);
+              }
+              baselineYaw = holdMs === 0 ? yaw : (baselineYaw * 0.75 + yaw * 0.25);
+              baselinePitch = holdMs === 0 ? pitchRatio : (baselinePitch * 0.75 + pitchRatio * 0.25);
+              holdMs += obsDt;
+            } else {
+              holdMs = Math.max(0, holdMs - obsDt);
+            }
+            ringProgress = Math.max(0, Math.min(0.48, (holdMs / 560) * 0.48));
+            if (holdMs >= 560) {
+              verifyIdx = 1;
+              holdMs = 0;
+              sawEyeClose = false;
+            }
+          } else {
+            isAligned = insideOval;
+            if (insideOval) {
+              let blinkedAndOpened = false;
+              if (metrics.hasEyeLandmarks) {
+                const earClosed = baselineEar > 0.08 && metrics.earAvg < baselineEar * 0.78;
+                const blinkClosed = metrics.blinkAvg > Math.max(0.28, baselineBlink + 0.14);
+                if (earClosed || blinkClosed) sawEyeClose = true;
+
+                const earReopened = metrics.earAvg >= baselineEar * 0.84;
+                const blinkReopened = metrics.blinkAvg < Math.max(0.26, baselineBlink + 0.07);
+                blinkedAndOpened = sawEyeClose && (earReopened || blinkReopened);
+              }
+              const turned = Math.abs(yaw - baselineYaw) >= (metrics.hasEyeLandmarks ? 8.5 : 7.0);
+              const nodded = !metrics.hasEyeLandmarks && Math.abs(pitchRatio - baselinePitch) >= 0.075;
+
+              if (blinkedAndOpened || turned || nodded) {
+                capturedLock = true;
+                ringProgress = 0.94;
+                captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((blob) => {
+                  if (blob && !settled) triggerVerifyCheck(blob);
+                });
+              } else {
+                const turnRatio = Math.min(1, Math.abs(yaw - baselineYaw) / 7.0);
+                ringProgress = sawEyeClose ? 0.84 : (0.54 + turnRatio * 0.30);
+              }
+            }
+          }
+        } else if (mode === 'enroll') {
+          if (enrollIdx === 0) {
+            const ok = insideOval && Math.abs(yaw) < 17;
+            isAligned = ok;
+            if (ok) {
+              baselineYaw = holdMs === 0 ? yaw : (baselineYaw * 0.75 + yaw * 0.25);
+              holdMs += obsDt;
+            } else {
+              holdMs = Math.max(0, holdMs - obsDt);
+            }
+            ringProgress = Math.max(0, Math.min(0.33, (holdMs / 560) * 0.33));
+            if (holdMs >= 560) {
+              holdMs = 0;
+              enrollIdx = 1;
+              ringProgress = 0.34;
+              captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((b) => { frontBlob = b; });
+            }
+          } else if (enrollIdx === 1) {
+            const deltaYaw = yaw - baselineYaw;
+            const minYaw1 = metrics.hasEyeLandmarks ? 8.5 : 7.2;
+            const turned = insideOval && Math.abs(deltaYaw) >= minYaw1 && Math.abs(yaw) <= 58;
+            isAligned = turned;
+            holdMs = turned ? (holdMs + obsDt) : 0;
+            ringProgress = 0.34 + Math.max(0, Math.min(0.32, (holdMs / 440) * 0.32));
+            if (holdMs >= 440) {
+              firstYawSign = deltaYaw >= 0 ? 1 : -1;
+              holdMs = 0;
+              enrollIdx = 2;
+              ringProgress = 0.67;
+              captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((b) => { leftBlob = b; });
+            }
+          } else {
+            const deltaYaw = yaw - baselineYaw;
+            const minYaw2 = metrics.hasEyeLandmarks ? -8.0 : -6.8;
+            const oppTurned = insideOval && (deltaYaw * firstYawSign) <= minYaw2;
+            isAligned = oppTurned;
+            holdMs = oppTurned ? (holdMs + obsDt) : 0;
+            ringProgress = 0.67 + Math.max(0, Math.min(0.33, (holdMs / 440) * 0.33));
+            if (holdMs >= 440) {
+              capturedLock = true;
+              ringProgress = 1;
+              isSuccess = true;
+              captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((rb) => {
+                rightBlob = rb;
+                const fb = frontBlob || rb;
+                setTimeout(() => {
+                  if (!settled) cleanupAndResolve({ frontBlob: fb, leftBlob, rightBlob: rb });
+                }, 700);
+              });
+            }
+          }
+        }
+      };
+
+      const canScanFrame =
         mode !== 'selfie' &&
         cameraReady &&
-        landmarker &&
         !capturedLock &&
         !isCheckingIdentity &&
         !isSuccess &&
         !rejectMessage &&
         video.readyState >= 2 &&
-        video.videoWidth > 0 &&
-        nowMs - lastDetectWallMs >= 62
-      ) {
+        video.videoWidth > 0;
+
+      // Engine A: Local MediaPipe 3D FaceLandmarker (~16 FPS when WebKit WebGL works)
+      if (canScanFrame && landmarker && nowMs - lastDetectWallMs >= 62) {
         const detectDt = Math.min(180, Math.max(16, nowMs - (lastDetectWallMs || (nowMs - 62))));
         lastDetectWallMs = nowMs;
         try {
@@ -2870,124 +3064,29 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
             detCanvas.height = detH;
           }
           detCtx.drawImage(video, 0, 0, detW, detH);
-          const imgData = detCtx.getImageData(0, 0, detW, detH);
-          const centerAlpha = imgData.data[((detH >> 1) * detW + (detW >> 1)) * 4 + 3];
-          if (centerAlpha === 0) {
+          const centerPx = detCtx.getImageData(detW >> 1, detH >> 1, 1, 1).data;
+          if (centerPx[3] === 0) {
             rafId = requestAnimationFrame(renderHudLoop);
             return;
           }
 
-          const res = landmarker.detect(imgData);
+          const res = landmarker.detect(detCanvas);
           detectErrorStreak = 0;
-          const metrics = extractFaceMetrics(res, video, vw, vh, ovalTop, ovalH, useFrontCamera);
+          const metrics = extractFaceMetrics(res, video, vw, vh, ovalTop, oH, useFrontCamera);
 
-          if (!metrics) {
-            framingState = 'NO_FACE';
-            isAligned = false;
-            holdMs = Math.max(0, holdMs - detectDt);
-            if (mode === 'verify' && verifyIdx === 0) {
-              ringProgress = Math.max(0, Math.min(0.48, (holdMs / 600) * 0.48));
-            } else if (mode === 'enroll' && enrollIdx === 0) {
-              ringProgress = Math.max(0, Math.min(0.33, (holdMs / 600) * 0.33));
-            }
+          if (metrics) {
+            lastLocalFaceMs = nowMs;
+            localZeroFaceStreak = 0;
+            usingServerPose = false;
+            applyBiometricObservation(metrics, detectDt);
           } else {
-            framingState = metrics.framing;
-            const insideOval = metrics.framing === 'ALIGNED';
-            const yaw = metrics.yawDeg;
-
-            if (mode === 'verify') {
-              if (verifyIdx === 0) {
-                const straight = insideOval && Math.abs(yaw) < 18;
-                isAligned = straight;
-                if (straight) {
-                  baselineEar = holdMs === 0 ? metrics.earAvg : (baselineEar * 0.75 + metrics.earAvg * 0.25);
-                  baselineBlink = holdMs === 0 ? metrics.blinkAvg : (baselineBlink * 0.75 + metrics.blinkAvg * 0.25);
-                  baselineYaw = holdMs === 0 ? yaw : (baselineYaw * 0.75 + yaw * 0.25);
-                  holdMs += detectDt;
-                } else {
-                  holdMs = Math.max(0, holdMs - detectDt);
-                }
-                ringProgress = Math.max(0, Math.min(0.48, (holdMs / 600) * 0.48));
-                if (holdMs >= 600) {
-                  verifyIdx = 1;
-                  holdMs = 0;
-                  sawEyeClose = false;
-                }
-              } else {
-                isAligned = insideOval;
-                if (insideOval) {
-                  const earClosed = baselineEar > 0.08 && metrics.earAvg < baselineEar * 0.78;
-                  const blinkClosed = metrics.blinkAvg > Math.max(0.28, baselineBlink + 0.14);
-                  if (earClosed || blinkClosed) sawEyeClose = true;
-
-                  const earReopened = metrics.earAvg >= baselineEar * 0.84;
-                  const blinkReopened = metrics.blinkAvg < Math.max(0.26, baselineBlink + 0.07);
-                  const blinkedAndOpened = sawEyeClose && (earReopened || blinkReopened);
-                  const turned = Math.abs(yaw - baselineYaw) > 9.0;
-
-                  if (blinkedAndOpened || turned) {
-                    capturedLock = true;
-                    ringProgress = 0.94;
-                    captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((blob) => {
-                      if (blob && !settled) triggerVerifyCheck(blob);
-                    });
-                  } else {
-                    ringProgress = sawEyeClose ? 0.84 : 0.56;
-                  }
-                }
-              }
-            } else if (mode === 'enroll') {
-              if (enrollIdx === 0) {
-                const ok = insideOval && Math.abs(yaw) < 17;
-                isAligned = ok;
-                if (ok) {
-                  baselineYaw = holdMs === 0 ? yaw : (baselineYaw * 0.75 + yaw * 0.25);
-                  holdMs += detectDt;
-                } else {
-                  holdMs = Math.max(0, holdMs - detectDt);
-                }
-                ringProgress = Math.max(0, Math.min(0.33, (holdMs / 600) * 0.33));
-                if (holdMs >= 600) {
-                  holdMs = 0;
-                  enrollIdx = 1;
-                  ringProgress = 0.34;
-                  captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((b) => { frontBlob = b; });
-                }
-              } else if (enrollIdx === 1) {
-                const deltaYaw = yaw - baselineYaw;
-                const turned = insideOval && Math.abs(deltaYaw) >= 8.5 && Math.abs(yaw) <= 55;
-                isAligned = turned;
-                holdMs = turned ? (holdMs + detectDt) : 0;
-                ringProgress = 0.34 + Math.max(0, Math.min(0.32, (holdMs / 500) * 0.32));
-                if (holdMs >= 500) {
-                  firstYawSign = deltaYaw >= 0 ? 1 : -1;
-                  holdMs = 0;
-                  enrollIdx = 2;
-                  ringProgress = 0.67;
-                  captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((b) => { leftBlob = b; });
-                }
-              } else {
-                const deltaYaw = yaw - baselineYaw;
-                const oppTurned = insideOval && (deltaYaw * firstYawSign) <= -8.0;
-                isAligned = oppTurned;
-                holdMs = oppTurned ? (holdMs + detectDt) : 0;
-                ringProgress = 0.67 + Math.max(0, Math.min(0.33, (holdMs / 500) * 0.33));
-                if (holdMs >= 500) {
-                  capturedLock = true;
-                  ringProgress = 1;
-                  isSuccess = true;
-                  captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((rb) => {
-                    rightBlob = rb;
-                    const fb = frontBlob || rb;
-                    setTimeout(() => {
-                      if (!settled) cleanupAndResolve({ frontBlob: fb, leftBlob, rightBlob: rb });
-                    }, 700);
-                  });
-                }
-              }
+            localZeroFaceStreak += 1;
+            // Do not overwrite active Server YuNet tracking if local WebGL returned 0 faces
+            if (nowMs - lastServerFaceMs >= 900) {
+              applyBiometricObservation(null, detectDt);
             }
           }
-        } catch (err) {
+        } catch {
           detectErrorStreak += 1;
           if (detectErrorStreak >= 3) {
             try { landmarker.close?.(); } catch {}
@@ -2998,6 +3097,71 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
             syncConsoleDom();
           }
         }
+      }
+
+      // Engine B: Instant Server YuNet ONNX Pose Stream (~4.5 FPS, zero WebGL/CDN dependency)
+      // Fires immediately while WASM loads OR whenever local WebGL fails / misses face on iOS Safari
+      if (
+        canScanFrame &&
+        !serverProbeInFlight &&
+        nowMs - lastServerProbeStartMs >= 210 &&
+        (!landmarker || nowMs - lastLocalFaceMs >= 480)
+      ) {
+        serverProbeInFlight = true;
+        lastServerProbeStartMs = nowMs;
+        const vidW = video.videoWidth;
+        const vidH = video.videoHeight;
+        const srvW = 288;
+        const srvH = Math.max(216, Math.round((288 * vidH) / Math.max(1, vidW)));
+        if (srvCanvas.width !== srvW || srvCanvas.height !== srvH) {
+          srvCanvas.width = srvW;
+          srvCanvas.height = srvH;
+        }
+        srvCtx.drawImage(video, 0, 0, srvW, srvH);
+        srvCanvas.toBlob(async (frameBlob) => {
+          try {
+            if (!frameBlob || settled || capturedLock || isCheckingIdentity || isSuccess || rejectMessage) return;
+            const fd = new FormData();
+            fd.append('photo', frameBlob, 'frame.jpg');
+            const resp = await apiRequest('/face/detect-frame', { method: 'POST', body: fd, timeoutMs: 3500 });
+            serverDetectErrorStreak = 0;
+            const doneMs = performance.now();
+            if (settled || capturedLock || isCheckingIdentity || isSuccess || rejectMessage) return;
+            if (doneMs - lastLocalFaceMs < 380) return;
+
+            const srvDt = Math.min(360, Math.max(130, doneMs - (lastServerApplyMs || (doneMs - 210))));
+            lastServerApplyMs = doneMs;
+            const curVw = hudCanvas.clientWidth || window.innerWidth;
+            const curVh = hudCanvas.clientHeight || window.innerHeight;
+            const curOval = computeOvalRect(curVw, curVh);
+            const srvMetrics = extractServerFaceMetrics(
+              resp?.data,
+              video,
+              curVw,
+              curVh,
+              curOval.ovalTop,
+              curOval.oH,
+              useFrontCamera
+            );
+
+            if (srvMetrics) {
+              lastServerFaceMs = doneMs;
+              usingServerPose = true;
+              // If Server YuNet sees a clear face while local WebGL saw 0 faces repeatedly, retire broken local WebGL
+              if (landmarker && localZeroFaceStreak >= 3) {
+                landmarker = null;
+                landmarkerUnavailable = true;
+              }
+              applyBiometricObservation(srvMetrics, srvDt);
+            } else if (doneMs - lastLocalFaceMs >= 480) {
+              applyBiometricObservation(null, srvDt);
+            }
+          } catch {
+            serverDetectErrorStreak += 1;
+          } finally {
+            serverProbeInFlight = false;
+          }
+        }, 'image/jpeg', 0.68);
       }
 
       // Smooth progress & ring color interpolation (matching Compose tween(220/240))

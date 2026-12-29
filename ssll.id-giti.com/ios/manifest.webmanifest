@@ -3,7 +3,7 @@
   "short_name": "Absensi Loewix",
   "description": "Portal Presensi, Slip Gaji, Cuti & Layanan Karyawan Loewix untuk iPhone Safari",
   "id": "/ios/",
-  "start_url": "/ios/",
+  "start_url": "/ios/index.php",
   "scope": "/ios/",
   "display": "standalone",
   "orientation": "portrait",
@@ -36,3 +36,4 @@
     }
   ]
 }
+

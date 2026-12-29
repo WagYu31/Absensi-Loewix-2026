@@ -13,12 +13,15 @@ if (isset($_GET['classic']) && $_GET['classic'] === '1') {
 $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
 $isIphoneSafari = (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPod') !== false || stripos($ua, 'iPad') !== false);
 $preferClassic = ($_COOKIE['loewix_prefer_classic'] ?? '') === '1';
+$iosAssetVer = @filemtime(__DIR__ . '/ios/app.js') ?: '20261229d';
+$iosRedirectUrl = '/ios/index.php?v=' . $iosAssetVer;
 
 // Jika pengguna sudah login, langsung arahkan ke Dashboard
 if (isset($_SESSION['nip']) && isset($_SESSION['role'])) {
     if ($_SESSION['role'] === 'karyawan') {
         if ($isIphoneSafari && !$preferClassic) {
-            header("Location: /ios/");
+            header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+            header("Location: " . $iosRedirectUrl);
             exit();
         }
         header("Location: karyawan/home.php");
@@ -30,7 +33,8 @@ if (isset($_SESSION['nip']) && isset($_SESSION['role'])) {
 }
 
 if ($isIphoneSafari && !$preferClassic) {
-    header("Location: /ios/");
+    header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+    header("Location: " . $iosRedirectUrl);
     exit();
 }
 

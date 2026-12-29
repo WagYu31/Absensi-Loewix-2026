@@ -383,3 +383,44 @@ func (h *FaceHandler) Verify(w http.ResponseWriter, r *http.Request) {
 		ScorePct: scorePct,
 	})
 }
+
+// POST /api/v1/face/detect-frame (multipart: photo)
+// Deteksi cepat kotak wajah & sudut 3D YuNet (~3 ms) untuk pemindai Web iOS tanpa bergantung WebGL Safari.
+func (h *FaceHandler) DetectFrame(w http.ResponseWriter, r *http.Request) {
+	if _, ok := auth.ClaimsFromContext(r.Context()); !ok {
+		WriteError(w, http.StatusUnauthorized, "Sesi login tidak ditemukan.")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	if err := r.ParseMultipartForm(2 << 20); err != nil {
+		WriteError(w, http.StatusBadRequest, "Gagal membaca frame pemindaian wajah.")
+		return
+	}
+
+	f, _, err := r.FormFile("photo")
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "Frame foto wajib dilampirkan.")
+		return
+	}
+	defer f.Close()
+
+	imageBytes, err := io.ReadAll(io.LimitReader(f, 2<<20))
+	if err != nil || len(imageBytes) == 0 {
+		WriteError(w, http.StatusBadRequest, "Frame foto kosong.")
+		return
+	}
+
+	res, err := h.faceClient.DetectFrame(r.Context(), imageBytes)
+	if err != nil {
+		var fvErr *face.FaceValidationError
+		if errors.As(err, &fvErr) {
+			WriteError(w, http.StatusUnprocessableEntity, fvErr.Error())
+			return
+		}
+		WriteError(w, http.StatusServiceUnavailable, "Layanan deteksi wajah belum aktif.")
+		return
+	}
+
+	WriteOK(w, "", res)
+}

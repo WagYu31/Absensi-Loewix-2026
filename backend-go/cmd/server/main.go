@@ -114,6 +114,7 @@ func main() {
 	mux.HandleFunc("GET /api/v1/face/status", jwtMgr.RequireAuth(faceHandler.GetStatus, onUnauth))
 	mux.HandleFunc("POST /api/v1/face/enroll", jwtMgr.RequireAuth(faceHandler.Enroll, onUnauth))
 	mux.HandleFunc("POST /api/v1/face/verify", jwtMgr.RequireAuth(faceHandler.Verify, onUnauth))
+	mux.HandleFunc("POST /api/v1/face/detect-frame", jwtMgr.RequireAuth(faceHandler.DetectFrame, onUnauth))
 
 	// Integrasi Internal Server-to-Server (Auto Clock-In/Out Kunjungan Lapangan Teknisi)
 	mux.HandleFunc("POST /api/v1/integrations/field-attendance", fieldHandler.SyncFieldAttendance)

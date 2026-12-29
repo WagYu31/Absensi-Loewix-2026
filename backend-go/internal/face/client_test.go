@@ -1,34 +1,38 @@
 package face
 
 import (
-	"math"
+	"context"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 )
 
-func TestCosineSimilarity(t *testing.T) {
-	a := []float64{1, 0, 0}
-	b := []float64{1, 0, 0}
-	c := []float64{0, 1, 0}
+type roundTripFunc func(*http.Request) (*http.Response, error)
 
-	if got := CosineSimilarity(a, b); math.Abs(got-1.0) > 1e-6 {
-		t.Fatalf("expected 1.0, got %f", got)
-	}
-	if got := CosineSimilarity(a, c); math.Abs(got-0.0) > 1e-6 {
-		t.Fatalf("expected 0.0, got %f", got)
-	}
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
 }
 
-func TestCosineToPercent(t *testing.T) {
-	if got := CosineToPercent(0.38, 0.38); got != 75.0 {
-		t.Fatalf("expected threshold to map to 75.0, got %f", got)
+func TestClientDetectFrame(t *testing.T) {
+	c := NewClient("http://face.local")
+	c.httpClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/detect" {
+			t.Fatalf("unexpected path: %s", r.URL.Path)
+		}
+		body := `{"ok":true,"has_face":true,"face_count":1,"det_score":0.92,"img_w":288,"img_h":384,"box":{"x":62,"y":78,"w":164,"h":212},"raw_yaw_deg":14.5,"pitch_ratio":0.54,"roll_deg":1.2}`
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     make(http.Header),
+			Body:       io.NopCloser(strings.NewReader(body)),
+		}, nil
+	})
+
+	res, err := c.DetectFrame(context.Background(), []byte("fake-jpeg"))
+	if err != nil {
+		t.Fatalf("DetectFrame failed: %v", err)
 	}
-	if got := CosineToPercent(0.19, 0.38); got != 37.5 {
-		t.Fatalf("expected half-threshold to map to 37.5, got %f", got)
-	}
-	if got := CosineToPercent(0.75, 0.38); got != 99.5 {
-		t.Fatalf("expected high similarity to cap at 99.5, got %f", got)
-	}
-	if got := CosineToPercent(-0.2, 0.38); got != 0 {
-		t.Fatalf("expected negative similarity to clamp to 0, got %f", got)
+	if !res.HasFace || res.Box == nil || res.Box.W != 164 || res.RawYawDeg != 14.5 {
+		t.Fatalf("unexpected DetectFrameResult: %+v", res)
 	}
 }

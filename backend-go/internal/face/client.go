@@ -38,6 +38,40 @@ type EmbedResult struct {
 	FaceCount     int       `json:"face_count"`
 }
 
+type FaceBox struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+type DetectFrameResult struct {
+	HasFace    bool     `json:"has_face"`
+	FaceCount  int      `json:"face_count"`
+	DetScore   float64  `json:"det_score,omitempty"`
+	ImgW       int      `json:"img_w"`
+	ImgH       int      `json:"img_h"`
+	Box        *FaceBox `json:"box,omitempty"`
+	RawYawDeg  float64  `json:"raw_yaw_deg"`
+	PitchRatio float64  `json:"pitch_ratio"`
+	RollDeg    float64  `json:"roll_deg"`
+}
+
+type detectFrameResponse struct {
+	OK         bool     `json:"ok"`
+	Code       string   `json:"code"`
+	Message    string   `json:"message"`
+	HasFace    bool     `json:"has_face"`
+	FaceCount  int      `json:"face_count"`
+	DetScore   float64  `json:"det_score"`
+	ImgW       int      `json:"img_w"`
+	ImgH       int      `json:"img_h"`
+	Box        *FaceBox `json:"box"`
+	RawYawDeg  float64  `json:"raw_yaw_deg"`
+	PitchRatio float64  `json:"pitch_ratio"`
+	RollDeg    float64  `json:"roll_deg"`
+}
+
 type embedResponse struct {
 	OK            bool      `json:"ok"`
 	Code          string    `json:"code"`
@@ -77,6 +111,63 @@ func (c *Client) Health(ctx context.Context) bool {
 	}
 	defer resp.Body.Close()
 	return resp.StatusCode == http.StatusOK
+}
+
+func (c *Client) DetectFrame(ctx context.Context, imageBytes []byte) (*DetectFrameResult, error) {
+	if c == nil || c.baseURL == "" {
+		return nil, ErrServiceUnavailable
+	}
+
+	payload := map[string]string{
+		"image_base64": base64.StdEncoding.EncodeToString(imageBytes),
+	}
+	bodyBytes, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/detect", bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrServiceUnavailable, err)
+	}
+	defer resp.Body.Close()
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 512<<10))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrServiceUnavailable, err)
+	}
+	if resp.StatusCode >= 500 {
+		return nil, ErrServiceUnavailable
+	}
+
+	var parsed detectFrameResponse
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, fmt.Errorf("%w: respons tidak valid", ErrServiceUnavailable)
+	}
+	if !parsed.OK {
+		return nil, &FaceValidationError{
+			Code:    parsed.Code,
+			Message: parsed.Message,
+		}
+	}
+
+	return &DetectFrameResult{
+		HasFace:    parsed.HasFace,
+		FaceCount:  parsed.FaceCount,
+		DetScore:   parsed.DetScore,
+		ImgW:       parsed.ImgW,
+		ImgH:       parsed.ImgH,
+		Box:        parsed.Box,
+		RawYawDeg:  parsed.RawYawDeg,
+		PitchRatio: parsed.PitchRatio,
+		RollDeg:    parsed.RollDeg,
+	}, nil
 }
 
 func (c *Client) ExtractEmbedding(ctx context.Context, imageBytes []byte) (*EmbedResult, error) {
