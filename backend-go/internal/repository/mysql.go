@@ -261,7 +261,8 @@ func (r *MySQLRepo) GetTodayAttendance(ctx context.Context, emp *Employee, today
 		}
 	}
 
-	// Fallback dari tabel absen (mesin/sistem) jika absen masuk belum ada di absen_manual
+	// Fallback dari tabel absen (mesin/sistem) jika absen masuk belum ada di absen_manual.
+	// Hanya berlaku untuk scan pagi (< 12:00) agar scan Absen Pulang sore tanpa Absen Masuk tidak salah terbaca sebagai Masuk.
 	if result.Masuk == nil {
 		var jamStr sql.NullString
 		err := r.db.QueryRowContext(
@@ -272,7 +273,7 @@ func (r *MySQLRepo) GetTodayAttendance(ctx context.Context, emp *Employee, today
 			   AND (DATE(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s')) = ? OR tanggal = ?)`,
 			emp.NIP, emp.NIK, emp.PinAbsen, emp.PinAbsen, todayYMD, todayYMD,
 		).Scan(&jamStr)
-		if err == nil && jamStr.Valid && jamStr.String != "" {
+		if err == nil && jamStr.Valid && isValidMachineCheckInFallback(jamStr.String, result.Pulang) {
 			result.Masuk = &AttendancePunch{
 				TipeAbsen:   "masuk",
 				Jam:         jamStr.String,
@@ -283,6 +284,17 @@ func (r *MySQLRepo) GetTodayAttendance(ctx context.Context, emp *Employee, today
 	}
 
 	return result, nil
+}
+
+func isValidMachineCheckInFallback(jam string, pulang *AttendancePunch) bool {
+	jam = strings.TrimSpace(jam)
+	if jam == "" || jam >= "12:00:00" {
+		return false
+	}
+	if pulang != nil && pulang.Jam == jam {
+		return false
+	}
+	return true
 }
 
 type InsertAttendanceParams struct {
@@ -410,6 +422,59 @@ type MonthlyHistoryResponse struct {
 	Items           []DailyHistoryItem        `json:"items"`
 }
 
+type historyRawRec struct {
+	punch  *AttendancePunch
+	hasImg bool
+}
+
+type historyDayGroup struct {
+	masuk  *historyRawRec
+	pulang *historyRawRec
+}
+
+func mergeHistoryDayRecord(grp *historyDayGroup, rec *historyRawRec) {
+	switch rec.punch.TipeAbsen {
+	case "masuk":
+		if grp.masuk == nil {
+			grp.masuk = rec
+		} else if rec.hasImg && !grp.masuk.hasImg {
+			grp.masuk = rec
+		} else if rec.hasImg == grp.masuk.hasImg && rec.punch.Jam < grp.masuk.punch.Jam {
+			grp.masuk = rec
+		}
+	case "pulang":
+		if grp.pulang == nil {
+			grp.pulang = rec
+		} else if rec.hasImg && !grp.pulang.hasImg {
+			grp.pulang = rec
+		} else if rec.hasImg == grp.pulang.hasImg && rec.punch.Jam > grp.pulang.punch.Jam {
+			grp.pulang = rec
+		}
+	case "mesin":
+		if (grp.masuk != nil && grp.masuk.punch.Jam == rec.punch.Jam) ||
+			(grp.pulang != nil && grp.pulang.punch.Jam == rec.punch.Jam) {
+			return
+		}
+		if rec.punch.Jam < "12:00:00" {
+			rec.punch.TipeAbsen = "masuk"
+			if grp.masuk == nil || (!grp.masuk.hasImg && rec.punch.Jam < grp.masuk.punch.Jam) {
+				grp.masuk = rec
+			}
+		} else {
+			rec.punch.TipeAbsen = "pulang"
+			if grp.pulang == nil || (!grp.pulang.hasImg && rec.punch.Jam > grp.pulang.punch.Jam) {
+				grp.pulang = rec
+			}
+		}
+	default:
+		if grp.masuk == nil && rec.punch.Jam < "12:00:00" {
+			grp.masuk = rec
+		} else if grp.pulang == nil || !grp.pulang.hasImg {
+			grp.pulang = rec
+		}
+	}
+}
+
 func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employee, year, month int, loc *time.Location) (*MonthlyHistoryResponse, error) {
 	nik := emp.NIK
 	if nik == "" {
@@ -441,7 +506,7 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 		UNION ALL
 
 		SELECT
-			'masuk' AS tipe_absen,
+			'mesin' AS tipe_absen,
 			DATE_FORMAT(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s'), '%Y-%m-%d') AS tgl_date,
 			TIME_FORMAT(STR_TO_DATE(tgl_scan, '%d-%m-%Y %H:%i:%s'), '%H:%i:%s') AS jam,
 			'Yes' AS verif,
@@ -466,16 +531,7 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 	}
 	defer rows.Close()
 
-	type rawRec struct {
-		punch  *AttendancePunch
-		hasImg bool
-	}
-	type dayGroup struct {
-		masuk  *rawRec
-		pulang *rawRec
-	}
-
-	grouped := make(map[string]*dayGroup)
+	grouped := make(map[string]*historyDayGroup)
 
 	for rows.Next() {
 		var tipe, tglDate, jam, verif, img, lokasi, koord sql.NullString
@@ -489,7 +545,7 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 		dKey := tglDate.String
 		grp, ok := grouped[dKey]
 		if !ok {
-			grp = &dayGroup{}
+			grp = &historyDayGroup{}
 			grouped[dKey] = grp
 		}
 
@@ -497,7 +553,7 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 		if locStr == "" {
 			locStr = "Di Kantor"
 		}
-		rec := &rawRec{
+		rec := &historyRawRec{
 			hasImg: strings.TrimSpace(img.String) != "",
 			punch: &AttendancePunch{
 				TipeAbsen:       tipe.String,
@@ -509,32 +565,7 @@ func (r *MySQLRepo) GetMonthlyAttendanceHistory(ctx context.Context, emp *Employ
 			},
 		}
 
-		switch tipe.String {
-		case "masuk":
-			if grp.masuk == nil {
-				grp.masuk = rec
-			} else if rec.hasImg && !grp.masuk.hasImg {
-				grp.masuk = rec
-			} else if rec.hasImg == grp.masuk.hasImg && rec.punch.Jam < grp.masuk.punch.Jam {
-				grp.masuk = rec
-			}
-		case "pulang":
-			if grp.pulang == nil {
-				grp.pulang = rec
-			} else if rec.hasImg && !grp.pulang.hasImg {
-				grp.pulang = rec
-			} else if rec.hasImg == grp.pulang.hasImg && rec.punch.Jam > grp.pulang.punch.Jam {
-				grp.pulang = rec
-			}
-		default:
-			if grp.masuk == nil {
-				grp.masuk = rec
-			} else if rec.punch.Jam > grp.masuk.punch.Jam {
-				if grp.pulang == nil || !grp.pulang.hasImg {
-					grp.pulang = rec
-				}
-			}
-		}
+		mergeHistoryDayRecord(grp, rec)
 	}
 
 	dates := make([]string, 0, len(grouped))

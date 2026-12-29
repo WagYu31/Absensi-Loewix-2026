@@ -403,13 +403,16 @@ $asset_version = '2026.09.02.2';
             $r_absen = $res_absen_masuk->fetch_assoc();
             if (!empty($r_absen['min_scan'])) {
                 $jam_fmt = !empty($r_absen['jam_str']) ? $r_absen['jam_str'] : date('H:i:s', strtotime($r_absen['min_scan']));
-                $today_absen_data['masuk'] = [
-                    'tipe_absen' => 'masuk',
-                    'jam' => $jam_fmt,
-                    'verif' => 'Yes',
-                    'image' => '',
-                    'lokasi_absen' => 'Presensi Mesin / Sistem'
-                ];
+                $pulang_jam_existing = $today_absen_data['pulang']['jam'] ?? '';
+                if ($jam_fmt < '12:00:00' && $jam_fmt !== $pulang_jam_existing) {
+                    $today_absen_data['masuk'] = [
+                        'tipe_absen' => 'masuk',
+                        'jam' => $jam_fmt,
+                        'verif' => 'Yes',
+                        'image' => '',
+                        'lokasi_absen' => 'Presensi Mesin / Sistem'
+                    ];
+                }
             }
         }
     }

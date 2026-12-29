@@ -1,10 +1,10 @@
 {
-  "version_code": 4,
-  "version_name": "1.0.3",
-  "min_required_code": 4,
-  "apk_file": "AbsensiLoewix-v1.0.3-release.apk",
-  "download_source_url": "https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/android-v1.0.3/AbsensiLoewix-v1.0.3-release.apk",
-  "sha256": "748cee4305d355b9e5cfd743c7ae711ae6fe77fa5c0f00dea5bc1e2cdaa48b84",
-  "changelog": "Pembaruan Wajib v1.0.3: Penyempurnaan terminologi standar korporat pada Sistem Registrasi & Verifikasi Biometrik Wajah.",
+  "version_code": 5,
+  "version_name": "1.0.4",
+  "min_required_code": 5,
+  "apk_file": "AbsensiLoewix-v1.0.4-release.apk",
+  "download_source_url": "https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/android-v1.0.4/AbsensiLoewix-v1.0.4-release.apk",
+  "sha256": "206ef9fa79b50d0ab3529fd5f526d809277e7767dd47622ba2596b4e27583df1",
+  "changelog": "Pembaruan Wajib v1.0.4: Karyawan yang lupa/melewatkan batas Absen Masuk pagi tetap dapat melakukan Absen Pulang saat jam pulang tiba.",
   "released_at": "2026-12-29"
 }

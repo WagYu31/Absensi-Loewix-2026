@@ -1426,8 +1426,19 @@ function renderDashboard() {
   const hasMasuk = Boolean(today?.masuk);
   const hasPulang = Boolean(today?.pulang);
   const bothDone = hasMasuk && hasPulang;
-  const liveLabel = bothDone ? 'Selesai Hari Ini' : (hasMasuk ? 'Sedang Bekerja' : 'Siap Presensi');
-  const livePillStyle = bothDone
+  const pastCheckInLock = Boolean(d?.shift?.is_past_check_in_lock);
+  const beforeCheckOut = Boolean(d?.shift?.is_before_check_out);
+  const showCheckoutCta = !hasPulang && (hasMasuk || pastCheckInLock);
+  const liveLabel = bothDone
+    ? 'Selesai Hari Ini'
+    : hasPulang
+      ? 'Pulang Tercatat'
+      : hasMasuk
+        ? 'Sedang Bekerja'
+        : (pastCheckInLock && !beforeCheckOut)
+          ? 'Jam Absen Pulang'
+          : 'Siap Presensi';
+  const livePillStyle = (bothDone || hasPulang || (!hasMasuk && pastCheckInLock && !beforeCheckOut))
     ? 'background:var(--emerald-tint);color:var(--emerald);'
     : (hasMasuk ? 'background:var(--cerulean-tint);color:var(--cerulean);' : 'background:var(--warning-tint);color:var(--warning);');
   const shiftMetaLabel = [d?.shift?.name, d?.shift?.schedule].filter(Boolean).join(' · ') || 'Memuat shift...';
@@ -1538,10 +1549,10 @@ function renderDashboard() {
 
             ${renderShiftTimeline(d?.shift?.schedule, today)}
 
-            ${!bothDone ? `
-              <button type="button" id="dashGoAttendanceBtn" class="pill-cta-btn ${!hasMasuk ? 'cta-blue' : 'cta-emerald'}">
+            ${!hasPulang ? `
+              <button type="button" id="dashGoAttendanceBtn" class="pill-cta-btn ${!showCheckoutCta ? 'cta-blue' : 'cta-emerald'}">
                 ${ICONS.viewfinderSm}
-                <span>${!hasMasuk ? 'Absen Masuk Sekarang' : 'Absen Pulang Sekarang'}</span>
+                <span>${!showCheckoutCta ? 'Absen Masuk Sekarang' : 'Absen Pulang Sekarang'}</span>
                 <span class="pill-cta-arrow">${ICONS.arrowRightSm}</span>
               </button>
             ` : ''}
@@ -1842,18 +1853,35 @@ function renderAttendance() {
         </div>
       </div>
     `;
+  } else if (hasPulang) {
+    actionBlock = `
+      <div class="loewix-card" style="background:var(--emerald-tint);border-color:rgba(15,184,126,0.28);display:flex;align-items:center;gap:12px;padding:14px;">
+        <div style="width:34px;height:34px;border-radius:50%;background:var(--emerald);color:#FFF;display:grid;place-items:center;flex-shrink:0;">✓</div>
+        <div>
+          <strong style="font-size:15px;display:block;">Absen Pulang Tercatat</strong>
+          <span style="font-size:12.5px;color:var(--ink-2);">Presensi pulang hari ini sudah tersimpan (tanpa catatan absen masuk).</span>
+        </div>
+      </div>
+    `;
   } else {
-    const wantMasuk = !hasMasuk;
+    const missedMorningIn = !hasMasuk && Boolean(shift?.is_past_check_in_lock);
+    const wantMasuk = !hasMasuk && !missedMorningIn;
     const shiftLocked = wantMasuk ? Boolean(shift?.is_past_check_in_lock) : Boolean(shift?.is_before_check_out);
     const locked = shiftLocked || blockedStrictFace;
     const btnLabel = wantMasuk
       ? (shiftLocked ? 'Batas Absen Masuk Terlewat' : (blockedStrictFace ? 'Selesaikan Verifikasi Wajah Dulu' : (useFaceScanner ? 'Scan Wajah & Absen Masuk' : 'Absen Masuk (Check-In)')))
       : (shiftLocked ? 'Belum Jam Absen Pulang' : (blockedStrictFace ? 'Selesaikan Verifikasi Wajah Dulu' : (useFaceScanner ? 'Scan Wajah & Absen Pulang' : 'Absen Pulang (Check-Out)')));
 
+    const missedBanner = missedMorningIn ? `
+      <div class="inline-notice warning" style="margin-bottom:10px;">
+        ${shiftLocked
+          ? `Batas absen masuk (${esc(shift?.check_in_limit || '10:00')} WIB) telah terlewat. Anda tetap dapat melakukan <b>Absen Pulang</b> mulai pukul ${esc(shift?.min_check_out_time || '15:00')} WIB.`
+          : `Absen masuk pagi (${esc(shift?.check_in_limit || '10:00')} WIB) terlewat &mdash; silakan tetap lakukan <b>Absen Pulang</b> agar kehadiran hari ini tercatat.`}
+      </div>
+    ` : '';
+
     let subCaption = '';
-    if (wantMasuk && shiftLocked && shift?.check_in_limit) {
-      subCaption = `<div style="font-size:12px;color:var(--warning);text-align:center;margin-top:6px;">Batas absen masuk shift Anda adalah pukul ${esc(shift.check_in_limit)} WIB.</div>`;
-    } else if (!wantMasuk && shiftLocked && shift?.min_check_out_time) {
+    if (!wantMasuk && shiftLocked && shift?.min_check_out_time) {
       subCaption = `<div style="font-size:12px;color:var(--ink-2);text-align:center;margin-top:6px;">Absen pulang dibuka mulai pukul ${esc(shift.min_check_out_time)} WIB.</div>`;
     } else if (inRadius === false) {
       subCaption = `<div style="font-size:11.5px;color:var(--ink-2);text-align:center;margin-top:6px;">Di luar radius ${radius} m &mdash; presensi tetap bisa dikirim dan akan diverifikasi HR.</div>`;
@@ -1861,6 +1889,7 @@ function renderAttendance() {
 
     actionBlock = `
       <div>
+        ${missedBanner}
         <button type="button" id="punchMainBtn" data-type="${wantMasuk ? 'masuk' : 'pulang'}"
           class="tactile-primary-btn ${wantMasuk ? 'tone-blue' : 'tone-emerald'}"
           ${locked ? 'disabled' : ''}>

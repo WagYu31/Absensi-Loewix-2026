@@ -678,19 +678,24 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
     val hasMasuk = masuk != null
     val hasPulang = pulang != null
     val bothDone = hasMasuk && hasPulang
+    val pastCheckInLock = data.shift.isPastCheckInLock
+    val beforeCheckOut = data.shift.isBeforeCheckOut
+    val checkoutWindowWithoutIn = !hasMasuk && !hasPulang && pastCheckInLock && !beforeCheckOut
 
     val liveText = when {
         bothDone -> "Selesai Hari Ini"
+        hasPulang -> "Pulang Tercatat"
         hasMasuk -> "Sedang Bekerja"
+        checkoutWindowWithoutIn -> "Jam Absen Pulang"
         else -> "Siap Presensi"
     }
     val liveColor = when {
-        bothDone -> c.emerald
+        bothDone || hasPulang || checkoutWindowWithoutIn -> c.emerald
         hasMasuk -> c.cerulean
         else -> c.warning
     }
     val liveBg = when {
-        bothDone -> c.emeraldTint
+        bothDone || hasPulang || checkoutWindowWithoutIn -> c.emeraldTint
         hasMasuk -> c.ceruleanTint
         else -> c.warningTint
     }
@@ -775,8 +780,8 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
                     pulangJam = pulang?.jam
                 )
 
-                if (!bothDone) {
-                    val isCheckIn = !hasMasuk
+                if (!hasPulang) {
+                    val isCheckIn = !hasMasuk && !pastCheckInLock
                     val grad = if (isCheckIn) listOf(Color(0xFF2FA8FF), Color(0xFF1275E8)) else listOf(Color(0xFF1ED898), Color(0xFF07A674))
                     val shadowTint = if (isCheckIn) c.cerulean else c.emerald
 

@@ -590,12 +590,15 @@ struct DashboardView: View {
         let hasMasuk = data.today.masuk != nil
         let hasPulang = data.today.pulang != nil
         let bothDone = hasMasuk && hasPulang
+        let pastCheckInLock = data.shift.isPastCheckInLock
+        let beforeCheckOut = data.shift.isBeforeCheckOut
+        let checkoutWindowWithoutIn = !hasMasuk && !hasPulang && pastCheckInLock && !beforeCheckOut
 
         let liveLabel: String = bothDone
             ? "Selesai Hari Ini"
-            : (hasMasuk ? "Sedang Bekerja" : "Siap Presensi")
-        let liveColor: Color = bothDone ? DS.emerald : (hasMasuk ? DS.cerulean : DS.warning)
-        let liveBg: Color = bothDone ? DS.emeraldTint : (hasMasuk ? DS.ceruleanTint : DS.warningTint)
+            : (hasPulang ? "Pulang Tercatat" : (hasMasuk ? "Sedang Bekerja" : (checkoutWindowWithoutIn ? "Jam Absen Pulang" : "Siap Presensi")))
+        let liveColor: Color = (bothDone || hasPulang || checkoutWindowWithoutIn) ? DS.emerald : (hasMasuk ? DS.cerulean : DS.warning)
+        let liveBg: Color = (bothDone || hasPulang || checkoutWindowWithoutIn) ? DS.emeraldTint : (hasMasuk ? DS.ceruleanTint : DS.warningTint)
 
         return VStack(alignment: .leading, spacing: 11) {
             editorialHeader(
@@ -667,8 +670,8 @@ struct DashboardView: View {
                 .padding(.top, 2)
 
                 // Tactile Pill CTA Button with White Circular Arrow Orb
-                if !bothDone {
-                    let isCheckIn = !hasMasuk
+                if !hasPulang {
+                    let isCheckIn = !hasMasuk && !pastCheckInLock
                     let gradColors: [Color] = isCheckIn
                         ? [Color(hex: 0x2FA8FF), Color(hex: 0x1275E8)]
                         : [Color(hex: 0x1ED898), Color(hex: 0x07A674)]

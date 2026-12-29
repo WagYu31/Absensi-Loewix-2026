@@ -54,6 +54,7 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
     "staff/absen.php"
     "staff/simulasi_aturan_2027.php"
     "karyawan/home.php"
+    "karyawan/absensi.php"
     "karyawan/process_attendance.php"
     "karyawan/cuti.php"
     "karyawan/pengajuan-cuti.php"

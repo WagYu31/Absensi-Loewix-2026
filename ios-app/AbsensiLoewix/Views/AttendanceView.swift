@@ -600,10 +600,37 @@ struct AttendanceView: View {
                 RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
                     .strokeBorder(DS.emerald.opacity(0.28), lineWidth: 0.9)
             )
-        } else if !hasMasuk {
-            let shiftLocked = statusData?.shift.isPastCheckInLock ?? false
+        } else if hasPulang {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(DS.emerald)
+                        .frame(width: 34, height: 34)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Absen Pulang Tercatat")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(DS.ink)
+                    Text("Presensi pulang hari ini sudah tersimpan (tanpa catatan absen masuk).")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(DS.inkSecondary)
+                }
+                Spacer()
+            }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                    .fill(DS.emeraldTint)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
+                    .strokeBorder(DS.emerald.opacity(0.28), lineWidth: 0.9)
+            )
+        } else if !hasMasuk && !(statusData?.shift.isPastCheckInLock ?? false) {
             let faceBlocked = (faceVerif?.isStrict == true && faceVerif?.canPunchNow == false)
-            let locked = shiftLocked || faceBlocked
             let useFaceScanner = (faceVerif?.isActive == true && faceVerif?.isApproved == true)
             VStack(spacing: 7) {
                 Button {
@@ -611,20 +638,14 @@ struct AttendanceView: View {
                     startPunchFlow(type: "masuk")
                 } label: {
                     Label(
-                        shiftLocked
-                            ? "Batas Absen Masuk Terlewat"
-                            : (faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Masuk" : "Absen Masuk (Check-In)")),
+                        faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Masuk" : "Absen Masuk (Check-In)"),
                         systemImage: useFaceScanner ? "faceid" : "camera.viewfinder"
                     )
                 }
                 .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
-                .disabled(locked || isSubmitting || isEnrollingFace)
+                .disabled(faceBlocked || isSubmitting || isEnrollingFace)
 
-                if shiftLocked, let limit = statusData?.shift.checkInLimit {
-                    Text("Batas absen masuk shift Anda adalah pukul \(limit) WIB.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(DS.warning)
-                } else if isInRadius == false {
+                if isInRadius == false {
                     Text("Di luar radius \(Int(radiusMeters)) m — presensi tetap bisa dikirim dan akan diverifikasi HR.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(DS.inkSecondary)
@@ -632,11 +653,22 @@ struct AttendanceView: View {
                 }
             }
         } else {
+            let missedMorningIn = !hasMasuk && (statusData?.shift.isPastCheckInLock ?? false)
             let shiftLocked = statusData?.shift.isBeforeCheckOut ?? false
             let faceBlocked = (faceVerif?.isStrict == true && faceVerif?.canPunchNow == false)
             let locked = shiftLocked || faceBlocked
             let useFaceScanner = (faceVerif?.isActive == true && faceVerif?.isApproved == true)
-            VStack(spacing: 7) {
+            VStack(spacing: 8) {
+                if missedMorningIn {
+                    let lim = statusData?.shift.checkInLimit ?? "10:00"
+                    let minOut = statusData?.shift.minCheckOutTime ?? "15:00"
+                    InlineNotice(
+                        text: shiftLocked
+                            ? "Batas absen masuk (\(lim) WIB) telah terlewat. Anda tetap dapat melakukan Absen Pulang mulai pukul \(minOut) WIB."
+                            : "Absen masuk pagi (\(lim) WIB) terlewat — silakan tetap lakukan Absen Pulang agar kehadiran hari ini tercatat.",
+                        tone: .warning
+                    )
+                }
                 Button {
                     Haptics.medium()
                     startPunchFlow(type: "pulang")

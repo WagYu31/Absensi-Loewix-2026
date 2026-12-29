@@ -382,67 +382,11 @@ fun AttendanceScreen(
             val inRadius = locState.distanceToOfficeMeters?.let { it <= radiusMeters }
             val faceReady = statusData?.faceVerification?.isApproved == true
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                val lockCheckIn = !hasMasuk && statusData?.shift?.isPastCheckInLock == true
-                val lockCheckOut = hasMasuk && !hasPulang && statusData?.shift?.isBeforeCheckOut == true
+                val pastCheckInLock = statusData?.shift?.isPastCheckInLock == true
+                val beforeCheckOut = statusData?.shift?.isBeforeCheckOut == true
 
                 when {
-                    !hasMasuk -> {
-                        if (lockCheckIn) {
-                            Surface(shape = RoundedCornerShape(14.dp), color = c.dangerTint, border = BorderStroke(0.8.dp, c.danger.copy(alpha = 0.25f))) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = c.danger)
-                                    Column {
-                                        Text("Presensi Masuk Terkunci", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.danger)
-                                        Text("Batas absen masuk (${statusData?.shift?.checkInLimit ?: "10:00"} WIB) telah lewat.", fontSize = 12.sp, color = c.inkSecondary)
-                                    }
-                                }
-                            }
-                        } else {
-                            LoewixPrimaryButton(
-                                text = if (faceReady) "Scan Wajah & Absen Masuk" else "Absen Masuk (Check-In)",
-                                onClick = { startPunch("masuk") },
-                                icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
-                            )
-                            if (inRadius == false) {
-                                Text(
-                                    text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
-                                    fontSize = 11.5.sp,
-                                    color = c.inkSecondary,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-                    !hasPulang -> {
-                        if (lockCheckOut) {
-                            InlineNotice(
-                                text = "Absen pulang dibuka mulai pukul ${statusData?.shift?.minCheckOutTime ?: "12:00"} WIB.",
-                                tone = NoticeTone.INFO
-                            )
-                        } else {
-                            LoewixPrimaryButton(
-                                text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",
-                                onClick = { startPunch("pulang") },
-                                isEmerald = true,
-                                icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
-                            )
-                            if (inRadius == false) {
-                                Text(
-                                    text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
-                                    fontSize = 11.5.sp,
-                                    color = c.inkSecondary,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-                    else -> {
+                    hasMasuk && hasPulang -> {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
@@ -464,6 +408,85 @@ fun AttendanceScreen(
                                     Text("Absensi Hari Ini Lengkap", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
                                     Text("Presensi Masuk dan Pulang sudah tercatat dengan baik.", fontSize = 12.sp, color = c.inkSecondary)
                                 }
+                            }
+                        }
+                    }
+                    hasPulang -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = c.emeraldTint,
+                            border = BorderStroke(0.9.dp, c.emerald.copy(alpha = 0.30f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(36.dp).clip(CircleShape).background(c.emerald),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Absen Pulang Tercatat", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                                    Text("Presensi pulang hari ini sudah tersimpan (tanpa catatan absen masuk).", fontSize = 12.sp, color = c.inkSecondary)
+                                }
+                            }
+                        }
+                    }
+                    !hasMasuk && !pastCheckInLock -> {
+                        LoewixPrimaryButton(
+                            text = if (faceReady) "Scan Wajah & Absen Masuk" else "Absen Masuk (Check-In)",
+                            onClick = { startPunch("masuk") },
+                            icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
+                        )
+                        if (inRadius == false) {
+                            Text(
+                                text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
+                                fontSize = 11.5.sp,
+                                color = c.inkSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                    else -> {
+                        if (!hasMasuk && pastCheckInLock) {
+                            val checkInLim = statusData?.shift?.checkInLimit ?: "10:00"
+                            val minOutLim = statusData?.shift?.minCheckOutTime ?: "15:00"
+                            InlineNotice(
+                                text = if (beforeCheckOut) {
+                                    "Batas absen masuk ($checkInLim WIB) telah terlewat. Anda tetap dapat melakukan Absen Pulang mulai pukul $minOutLim WIB."
+                                } else {
+                                    "Absen masuk pagi ($checkInLim WIB) terlewat — silakan tetap lakukan Absen Pulang agar kehadiran hari ini tercatat."
+                                },
+                                tone = NoticeTone.WARNING
+                            )
+                        }
+                        if (beforeCheckOut) {
+                            if (hasMasuk) {
+                                InlineNotice(
+                                    text = "Absen pulang dibuka mulai pukul ${statusData?.shift?.minCheckOutTime ?: "15:00"} WIB.",
+                                    tone = NoticeTone.INFO
+                                )
+                            }
+                        } else {
+                            LoewixPrimaryButton(
+                                text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",
+                                onClick = { startPunch("pulang") },
+                                isEmerald = true,
+                                icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
+                            )
+                            if (inRadius == false) {
+                                Text(
+                                    text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
+                                    fontSize = 11.5.sp,
+                                    color = c.inkSecondary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
