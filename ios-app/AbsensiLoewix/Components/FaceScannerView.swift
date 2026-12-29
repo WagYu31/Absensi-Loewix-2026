@@ -176,29 +176,29 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
     private func updatePromptsForCurrentTask() {
         switch task {
         case .enrollFront:
-            promptTitle = "Langkah 1 dari 3 · Hadap Depan"
-            promptSubtitle = "Tatap lurus ke kamera di tempat yang terang"
+            promptTitle = "Tahap 1 dari 3 · Pandangan Frontal"
+            promptSubtitle = "Tempatkan wajah menghadap lurus ke kamera"
         case .enrollLeft:
-            promptTitle = "Langkah 2 dari 3 · Toleh Sedikit"
-            promptSubtitle = "Tolehkan wajah perlahan ke kiri"
+            promptTitle = "Tahap 2 dari 3 · Sudut Sisi Kiri"
+            promptSubtitle = "Geser arah pandangan perlahan ke sisi kiri (±15°)"
         case .enrollRight:
-            promptTitle = "Langkah 3 dari 3 · Arah Sebaliknya"
-            promptSubtitle = "Tolehkan wajah perlahan ke kanan"
+            promptTitle = "Tahap 3 dari 3 · Sudut Sisi Kanan"
+            promptSubtitle = "Geser arah pandangan perlahan ke sisi kanan (±15°)"
         case .enrollComplete:
-            promptTitle = "3 Posisi Wajah Terekam"
-            promptSubtitle = "Periksa foto di bawah lalu kirim untuk persetujuan HR"
+            promptTitle = "Registrasi Biometrik Selesai"
+            promptSubtitle = "Tinjau pratinjau di bawah lalu kirim untuk verifikasi HR"
         case .verifyCenter:
-            promptTitle = "Posisikan Wajah Anda"
-            promptSubtitle = "Pastikan wajah berada di tengah lingkaran"
+            promptTitle = "Pemindaian Identitas Wajah"
+            promptSubtitle = "Pertahankan posisi wajah menghadap lurus di tengah bingkai"
         case .verifyLiveness:
-            promptTitle = "Kedipkan Mata"
-            promptSubtitle = "Kedipkan mata atau tolehkan wajah perlahan"
+            promptTitle = "Kedipkan Mata Secara Perlahan"
+            promptSubtitle = "Validasi keaslian biometrik · Kedipkan kedua mata satu kali"
         case .verifyCapture:
-            promptTitle = "Hadap Lurus Sebentar..."
-            promptSubtitle = "Mengambil foto verifikasi"
+            promptTitle = "Mengunci Data Biometrik..."
+            promptSubtitle = "Memproses pencocokan identitas"
         case .verifyDone:
-            promptTitle = "Liveness Terverifikasi"
-            promptSubtitle = "Wajah siap dikirim untuk presensi"
+            promptTitle = "Biometrik Terverifikasi"
+            promptSubtitle = "Identitas terkonfirmasi untuk pencatatan presensi"
         }
     }
 
@@ -261,7 +261,9 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
 
         if !goodSize {
             holdStartTime = nil
-            let hint = box.width < 0.22 ? "Dekatkan wajah ke kamera" : "Sedikit jauhkan wajah dari kamera"
+            let hint = box.width < 0.22
+                ? "Jarak terlalu jauh · Dekatkan perangkat perlahan"
+                : "Jarak terlalu dekat · Beri jarak sedikit agar wajah tampak utuh"
             DispatchQueue.main.async {
                 self.isAligned = false
                 self.promptSubtitle = hint
@@ -309,7 +311,7 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
             let turnedEnough = abs(delta) >= 0.20
             handleEnrollHold(
                 condition: turnedEnough,
-                hintWhenFalse: "Tolehkan wajah perlahan ke kiri",
+                hintWhenFalse: "Geser arah pandangan perlahan ke sisi kiri (±15°)",
                 holdDuration: 0.45,
                 baseProgress: 0.33,
                 stepSpan: 0.33,
@@ -332,7 +334,7 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
             let oppositeEnough = (firstSideSign >= 0) ? (delta <= -0.20) : (delta >= 0.20)
             handleEnrollHold(
                 condition: oppositeEnough,
-                hintWhenFalse: "Sekarang tolehkan wajah ke arah sebaliknya",
+                hintWhenFalse: "Geser arah pandangan perlahan ke sisi kanan (±15°)",
                 holdDuration: 0.45,
                 baseProgress: 0.66,
                 stepSpan: 0.34,
@@ -420,7 +422,7 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
             if !sawEyeClosed && !sawHeadTurn {
                 DispatchQueue.main.async {
                     self.isAligned = true
-                    self.promptSubtitle = "Kedipkan mata atau tolehkan wajah perlahan"
+                    self.promptSubtitle = "Validasi keaslian biometrik · Kedipkan kedua mata satu kali"
                 }
             }
 

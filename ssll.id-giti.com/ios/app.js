@@ -2297,21 +2297,21 @@ function openConfirmPunchSheet(type, blob, faceVerifyInfo) {
 
 async function startFaceEnrollmentFlow() {
   const front = await capturePhotoWithCamera({
-    title: 'Daftar Wajah (1/3)',
-    stepLabel: 'Foto 1: Hadap Depan',
-    hint: 'Tatap lurus ke kamera lalu ambil foto.',
+    title: 'Registrasi Biometrik (1/3)',
+    stepLabel: 'Tahap 1: Pandangan Frontal',
+    hint: 'Arahkan pandangan lurus menghadap kamera lalu ambil foto.',
   });
   if (!front) return;
   const left = await capturePhotoWithCamera({
-    title: 'Daftar Wajah (2/3)',
-    stepLabel: 'Foto 2: Hadap Sedikit ke Kiri',
-    hint: 'Toleh sedikit ke kiri lalu ambil foto.',
+    title: 'Registrasi Biometrik (2/3)',
+    stepLabel: 'Tahap 2: Sudut Sisi Kiri',
+    hint: 'Geser arah pandangan sedikit ke sisi kiri (±15°) lalu ambil foto.',
   });
   if (!left) return;
   const right = await capturePhotoWithCamera({
-    title: 'Daftar Wajah (3/3)',
-    stepLabel: 'Foto 3: Hadap Sedikit ke Kanan',
-    hint: 'Toleh sedikit ke kanan lalu ambil foto.',
+    title: 'Registrasi Biometrik (3/3)',
+    stepLabel: 'Tahap 3: Sudut Sisi Kanan',
+    hint: 'Geser arah pandangan sedikit ke sisi kanan (±15°) lalu ambil foto.',
   });
   if (!right) return;
 

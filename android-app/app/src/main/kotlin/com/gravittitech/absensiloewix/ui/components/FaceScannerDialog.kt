@@ -137,14 +137,14 @@ sealed interface CameraCaptureMode {
 }
 
 private enum class EnrollStep(val index: Int, val title: String, val subtitle: String) {
-    FRONT(0, "Hadap Lurus ke Kamera", "Langkah 1 dari 3 · Pastikan seluruh wajah berada di dalam bingkai oval"),
-    SIDE_ONE(1, "Tolehkan Kepala Perlahan", "Langkah 2 dari 3 · Putar wajah ke kiri atau kanan sekitar 15°"),
-    SIDE_TWO(2, "Toleh ke Arah Sebaliknya", "Langkah 3 dari 3 · Putar kepala perlahan ke sisi sebaliknya")
+    FRONT(0, "Pandangan Lurus ke Kamera", "Tahap 1 dari 3 · Tempatkan wajah menghadap lurus di tengah pemindai"),
+    SIDE_ONE(1, "Arahkan Wajah ke Sisi Kiri", "Tahap 2 dari 3 · Geser arah pandangan perlahan ke sisi kiri (±15°)"),
+    SIDE_TWO(2, "Arahkan Wajah ke Sisi Kanan", "Tahap 3 dari 3 · Geser arah pandangan perlahan ke sisi kanan (±15°)")
 }
 
 private enum class VerifyStep(val title: String, val subtitle: String) {
-    CENTER("Posisikan Wajah di Dalam Oval", "Tatap kamera secara lurus dengan pencahayaan yang cukup"),
-    LIVENESS("Kedipkan Mata Anda", "Kedipkan mata sekali (atau toleh perlahan) untuk liveness check")
+    CENTER("Pemindaian Identitas Wajah", "Pertahankan posisi wajah menghadap lurus ke kamera secara stabil"),
+    LIVENESS("Kedipkan Mata Secara Perlahan", "Validasi keaslian biometrik · Kedipkan kedua mata satu kali di depan kamera")
 }
 
 private enum class FramingState {
@@ -946,8 +946,8 @@ fun CameraSelfieOrFaceDialog(
                                     .background(ringColor)
                             )
                             val headerText = when (mode) {
-                                CameraCaptureMode.SelfieOnly -> "Foto Selfie Presensi"
-                                is CameraCaptureMode.VerifyFace -> "Verifikasi Wajah · ${mode.punchLabel}"
+                                CameraCaptureMode.SelfieOnly -> "Dokumentasi Foto Presensi"
+                                is CameraCaptureMode.VerifyFace -> "Verifikasi Biometrik · ${mode.punchLabel}"
                                 CameraCaptureMode.EnrollFace -> "Registrasi Biometrik Wajah"
                             }
                             Text(
@@ -1016,13 +1016,13 @@ fun CameraSelfieOrFaceDialog(
 
                     val (promptTitle, promptSubtitle, badgeTint) = when {
                         isRejected -> Triple(
-                            "Identitas Wajah Tidak Cocok",
-                            identityRejectMessage ?: "Pastikan pencahayaan merata dan gunakan wajah Anda sendiri.",
+                            "Verifikasi Identitas Belum Sesuai",
+                            identityRejectMessage ?: "Pastikan pencahayaan merata dan wajah menghadap lurus tanpa penutup.",
                             GojekRejectRed
                         )
                         isCheckingIdentity -> Triple(
-                            "Memverifikasi Vektor Biometrik...",
-                            "Mencocokkan fitur wajah Anda dengan profil terenkripsi di server",
+                            "Memproses Otentikasi Biometrik...",
+                            "Memvalidasi kecocokan profil wajah terenkripsi pada server",
                             GojekScanBlue
                         )
                         else -> resolveLivePrompt(
@@ -1042,13 +1042,13 @@ fun CameraSelfieOrFaceDialog(
                     }
 
                     val telemetryLabel = when {
-                        isRejected -> "VERIFIKASI DITOLAK"
-                        isSuccess -> "BIOMETRIK VALID"
-                        isCheckingIdentity -> "PENCOCOKAN SERVER"
-                        mode is CameraCaptureMode.VerifyFace && verifyStep == VerifyStep.LIVENESS -> "UJI KEASLIAN (LIVENESS)"
-                        mode == CameraCaptureMode.SelfieOnly -> "KAMERA PRESENSI"
-                        isAligned -> "MENGUNCI FITUR WAJAH"
-                        else -> "PEMINDAI BIOMETRIK AI"
+                        isRejected -> "VERIFIKASI TIDAK SESUAI"
+                        isSuccess -> "BIOMETRIK TERVERIFIKASI"
+                        isCheckingIdentity -> "OTENTIKASI BIOMETRIK"
+                        mode is CameraCaptureMode.VerifyFace && verifyStep == VerifyStep.LIVENESS -> "VALIDASI KEASLIAN"
+                        mode == CameraCaptureMode.SelfieOnly -> "DOKUMENTASI PRESENSI"
+                        isAligned -> "MENGUNCI DATA BIOMETRIK"
+                        else -> "SISTEM BIOMETRIK AI"
                     }
 
                     val pctInt = (animatedProgress * 100f).toInt().coerceIn(0, 100)
@@ -1152,7 +1152,7 @@ fun CameraSelfieOrFaceDialog(
                                         CameraCaptureMode.EnrollFace -> {
                                             BiometricStepNode(
                                                 stepNumber = "01",
-                                                label = "Depan",
+                                                label = "Frontal",
                                                 active = enrollStep == EnrollStep.FRONT && !isSuccess,
                                                 done = enrollStep.index > 0 || isSuccess,
                                                 modifier = Modifier.weight(1f)
@@ -1160,7 +1160,7 @@ fun CameraSelfieOrFaceDialog(
                                             BiometricStepConnector(lit = enrollStep.index > 0 || isSuccess)
                                             BiometricStepNode(
                                                 stepNumber = "02",
-                                                label = "Toleh 1",
+                                                label = "Sisi Kiri",
                                                 active = enrollStep == EnrollStep.SIDE_ONE && !isSuccess,
                                                 done = enrollStep.index > 1 || isSuccess,
                                                 modifier = Modifier.weight(1f)
@@ -1168,7 +1168,7 @@ fun CameraSelfieOrFaceDialog(
                                             BiometricStepConnector(lit = enrollStep.index > 1 || isSuccess)
                                             BiometricStepNode(
                                                 stepNumber = "03",
-                                                label = "Toleh 2",
+                                                label = "Sisi Kanan",
                                                 active = enrollStep == EnrollStep.SIDE_TWO && !isSuccess,
                                                 done = isSuccess,
                                                 modifier = Modifier.weight(1f)
@@ -1178,7 +1178,7 @@ fun CameraSelfieOrFaceDialog(
                                         is CameraCaptureMode.VerifyFace -> {
                                             BiometricStepNode(
                                                 stepNumber = "01",
-                                                label = "Kalibrasi Posisi",
+                                                label = "Pemindaian Wajah",
                                                 active = verifyStep == VerifyStep.CENTER && !isSuccess,
                                                 done = verifyStep == VerifyStep.LIVENESS || isSuccess,
                                                 modifier = Modifier.weight(1f)
@@ -1186,7 +1186,7 @@ fun CameraSelfieOrFaceDialog(
                                             BiometricStepConnector(lit = verifyStep == VerifyStep.LIVENESS || isSuccess)
                                             BiometricStepNode(
                                                 stepNumber = "02",
-                                                label = "Kedip / Liveness",
+                                                label = "Validasi Keaslian",
                                                 active = verifyStep == VerifyStep.LIVENESS && !isSuccess,
                                                 done = isSuccess,
                                                 modifier = Modifier.weight(1f)
@@ -1242,7 +1242,7 @@ fun CameraSelfieOrFaceDialog(
                                 ) {
                                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Pindai Ulang Wajah", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Ulangi Pemindaian Biometrik", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -1460,7 +1460,7 @@ private fun BiometricStepNode(
         border = BorderStroke(0.8.dp, borderCol)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -1469,13 +1469,13 @@ private fun BiometricStepNode(
             } else {
                 Text(
                     text = stepNumber,
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (active) GojekScanBlue else Color(0xFF566882)
                 )
             }
-            Spacer(Modifier.width(5.dp))
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+            Spacer(Modifier.width(4.dp))
+            Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
         }
     }
 }
@@ -1499,44 +1499,52 @@ private fun resolveLivePrompt(
     enrollStep: EnrollStep
 ): Triple<String, String, Color> {
     if (isSuccess) {
-        return Triple(
-            "Biometrik Wajah Terverifikasi",
-            "Data biometrik valid · Menyimpan sesi presensi Anda...",
-            GojekEmeraldGlow
-        )
+        return if (mode == CameraCaptureMode.EnrollFace) {
+            Triple(
+                "Registrasi Biometrik Selesai",
+                "Ketiga sudut wajah berhasil direkam · Mengunggah profil biometrik...",
+                GojekEmeraldGlow
+            )
+        } else {
+            Triple(
+                "Verifikasi Biometrik Berhasil",
+                "Identitas terkonfirmasi · Memproses pencatatan presensi Anda...",
+                GojekEmeraldGlow
+            )
+        }
     }
     if (mode == CameraCaptureMode.SelfieOnly) {
         return Triple(
-            "Ambil Foto Selfie Presensi",
-            "Posisikan wajah di dalam bingkai oval lalu tekan tombol rana",
+            "Dokumentasi Foto Presensi",
+            "Tempatkan wajah di tengah bingkai lalu tekan tombol kamera",
             GojekEmeraldGlow
         )
     }
 
     when (framing) {
         FramingState.NO_FACE -> return Triple(
-            "Posisikan Wajah pada Pemindai",
-            "Pastikan wajah terlihat jelas di dalam bingkai dengan pencahayaan merata",
+            "Tempatkan Wajah pada Pemindai",
+            "Pastikan seluruh wajah tampak jelas dengan pencahayaan yang merata",
             GojekScanBlue
         )
         FramingState.TOO_FAR -> return Triple(
-            "Dekatkan Wajah ke Pemindai",
-            "Jarak wajah terlalu jauh · Majukan perangkat secara perlahan",
+            "Sesuaikan Jarak Lebih Dekat",
+            "Jarak perangkat terlalu jauh · Dekatkan perangkat secara perlahan",
             GojekWarnAmber
         )
         FramingState.TOO_CLOSE -> return Triple(
-            "Jauhkan Wajah Sedikit",
-            "Pastikan dagu dan dahi tetap masuk utuh di area pemindai",
+            "Sesuaikan Jarak Pemindaian",
+            "Jarak terlalu dekat · Beri jarak sedikit agar seluruh wajah tampak utuh",
             GojekWarnAmber
         )
         FramingState.OFF_CENTER -> return Triple(
-            "Sejajarkan ke Tengah Bingkai",
-            "Geser kamera hingga wajah berada tepat di titik tengah retikel",
+            "Posisikan Wajah di Tengah Area",
+            "Sejajarkan perangkat hingga wajah berada tepat di tengah bingkai",
             GojekWarnAmber
         )
         FramingState.TILTED -> return Triple(
-            "Luruskan Posisi Kepala",
-            "Hadapkan wajah sejajar dengan lensa kamera untuk akurasi optimal",
+            "Sejajarkan Posisi Wajah",
+            "Pertahankan posisi wajah tegak lurus menghadap lensa kamera",
             GojekWarnAmber
         )
         FramingState.ALIGNED -> Unit
@@ -1553,7 +1561,7 @@ private fun resolveLivePrompt(
             enrollStep.subtitle,
             GojekEmeraldGlow
         )
-        CameraCaptureMode.SelfieOnly -> Triple("Ambil Foto Selfie", "", GojekEmeraldGlow)
+        CameraCaptureMode.SelfieOnly -> Triple("Dokumentasi Foto Presensi", "", GojekEmeraldGlow)
     }
 }
 
