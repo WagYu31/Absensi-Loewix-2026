@@ -19,14 +19,14 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Absensi Loewix">
-  <link rel="manifest" href="/ios/manifest.webmanifest?v=20261225d">
-  <link rel="apple-touch-icon" href="/img/loewix-icon-512.png?v=20261225d">
-  <link rel="icon" type="image/png" href="/img/loewix-icon-192.png?v=20261225d">
+  <link rel="manifest" href="/ios/manifest.webmanifest?v=20261229a">
+  <link rel="apple-touch-icon" href="/img/loewix-icon-512.png?v=20261229a">
+  <link rel="icon" type="image/png" href="/img/loewix-icon-192.png?v=20261229a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="/ios/app.css?v=20261225d">
+  <link rel="stylesheet" href="/ios/app.css?v=20261229a">
 </head>
 <body>
   <div id="app" class="app-root">
@@ -58,42 +58,112 @@
     </form>
   </dialog>
 
-  <dialog id="cameraDialog" class="ios-camera-dialog" closedby="closerequest" aria-labelledby="cameraDialogTitle">
-    <div class="cam-wrap">
-      <header class="cam-topbar">
-        <button type="button" id="camCancelBtn" class="cam-pill-btn">Batal</button>
-        <div class="cam-title-box">
-          <h1 id="cameraDialogTitle" class="cam-title">Verifikasi Wajah</h1>
-          <span id="cameraDialogStep" class="cam-step">Posisikan wajah di dalam bingkai</span>
-        </div>
-        <span class="cam-live-badge" aria-hidden="true">LIVE</span>
-      </header>
+  <!-- 1:1 Android v1.0.3 Enterprise Biometric Face Scanner Modal -->
+  <dialog id="cameraDialog" class="ios-camera-dialog" closedby="closerequest" aria-labelledby="camTopTitle">
+    <div class="cam-fullscreen">
+      <video id="camVideo" playsinline muted autoplay class="cam-video"></video>
+      <canvas id="camCanvas" hidden></canvas>
+      <canvas id="camHudCanvas" class="cam-hud-canvas" aria-hidden="true"></canvas>
 
-      <div class="cam-stage">
-        <video id="camVideo" playsinline muted autoplay class="cam-video"></video>
-        <canvas id="camCanvas" hidden></canvas>
-        <div class="cam-oval-mask" aria-hidden="true">
-          <div id="camOvalRing" class="cam-oval-ring"></div>
-        </div>
-        <div id="camStatusPill" class="cam-status-pill">Menyalakan kamera depan...</div>
-      </div>
+      <!-- Center Oval Status Indicator (Spinner / Check / Reject X) -->
+      <div id="camCenterBadge" class="cam-center-badge" hidden aria-hidden="true"></div>
 
-      <footer class="cam-footer">
-        <p id="camHintText" class="cam-hint">Pastikan cahaya cukup dan lepas masker atau kacamata hitam.</p>
-        <div class="cam-actions">
-          <button type="button" id="camShutterBtn" class="cam-shutter" aria-label="Ambil Foto">
-            <span class="cam-shutter-inner"></span>
+      <!-- Foreground Controls + Telemetry Console -->
+      <div class="cam-ui-layer">
+        <header class="cam-topbar">
+          <button type="button" id="camCancelBtn" class="cam-round-btn" aria-label="Tutup">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+
+          <div class="cam-header-pill">
+            <span id="camHeaderDot" class="cam-header-dot"></span>
+            <h1 id="camTopTitle" class="cam-header-title">Registrasi Biometrik Wajah</h1>
+          </div>
+
+          <button type="button" id="camFlipBtn" class="cam-round-btn" aria-label="Putar Kamera">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/>
+              <path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>
+            </svg>
+          </button>
+        </header>
+
+        <div class="cam-spacer"></div>
+
+        <!-- Camera Permission / Blocked Fallback Card -->
+        <div id="camPermCard" class="cam-perm-card" hidden>
+          <div id="camPermOrb" class="cam-orb"></div>
+          <h2 id="camPermTitle" class="cam-perm-title">Akses Kamera Diperlukan</h2>
+          <p id="camPermDesc" class="cam-perm-desc">Izinkan akses kamera pada Safari untuk pemindaian biometrik wajah secara langsung.</p>
+          <label class="cam-perm-btn">
+            <span>Gunakan Kamera iPhone</span>
+            <input type="file" id="camFileFallback" accept="image/*" capture="user" class="sr-only">
+          </label>
+        </div>
+
+        <!-- Enterprise Frosted Obsidian Biometric Telemetry Console -->
+        <section id="camConsole" class="cam-console">
+          <div id="camSpecularBar" class="cam-specular-bar" aria-hidden="true"></div>
+
+          <div class="cam-console-inner">
+            <!-- Row 1: Telemetry Header -->
+            <div class="cam-telemetry-head">
+              <div class="cam-telemetry-left">
+                <span id="camTelemetryDot" class="cam-telemetry-dot"></span>
+                <span id="camTelemetryLabel" class="cam-telemetry-label">SISTEM BIOMETRIK AI</span>
+              </div>
+              <span id="camTelemetryRight" class="cam-telemetry-pill">TAHAP 1/3 · 0%</span>
+            </div>
+
+            <!-- Row 2: Connected Multi-Stage Biometric Track -->
+            <div id="camStepsRow" class="cam-steps-row"></div>
+
+            <!-- Row 3: Custom Face-ID Vector Squircle Orb + Corporate Guidance Copy -->
+            <div class="cam-prompt-row">
+              <div id="camScannerOrb" class="cam-orb"></div>
+              <div class="cam-prompt-copy">
+                <h2 id="camPromptTitle" class="cam-prompt-title">Tempatkan Wajah pada Pemindai</h2>
+                <p id="camPromptSubtitle" class="cam-prompt-subtitle">Pastikan seluruh wajah tampak jelas dengan pencahayaan yang merata</p>
+              </div>
+            </div>
+
+            <!-- Optional Retry Button when Identity Verification Fails -->
+            <button type="button" id="camRetryBtn" class="cam-retry-btn" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span>Ulangi Pemindaian Biometrik</span>
+            </button>
+
+            <!-- Row 4: Encrypted Biometric Footer (+ Fallback Manual Step Trigger only if WASM unavailable) -->
+            <div id="camFooterWrap" class="cam-footer-wrap">
+              <div class="cam-footer-divider"></div>
+              <div class="cam-footer-row">
+                <div class="cam-footer-security">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" style="color:#22C55E;flex-shrink:0;">
+                    <path d="M12 2 4 5.4v6.1c0 5.05 3.41 9.77 8 10.9 4.59-1.13 8-5.85 8-10.9V5.4L12 2Zm-1.15 13.75-3.3-3.3 1.41-1.41 1.89 1.88 4.49-4.48 1.41 1.41-5.9 5.9Z"/>
+                  </svg>
+                  <span>Anti-Spoofing · Vektor 128-D Terenkripsi</span>
+                </div>
+                <button type="button" id="camManualStepBtn" class="cam-manual-step-pill" hidden>Ambil Tahap</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Manual Shutter ONLY for SelfieOnly mode (when HR Face Verification is OFF) -->
+        <div id="camSelfieShutterWrap" class="cam-selfie-shutter-wrap" hidden>
+          <button type="button" id="camShutterBtn" class="cam-selfie-shutter" aria-label="Ambil Foto">
+            <span class="cam-selfie-shutter-core">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+                <path d="M9.4 4.5 7.8 6.5H5a2.5 2.5 0 0 0-2.5 2.5v8.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V9A2.5 2.5 0 0 0 19 6.5h-2.8l-1.6-2H9.4ZM12 17a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm0-1.8a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z"/>
+              </svg>
+            </span>
           </button>
         </div>
-        <label class="cam-fallback-label">
-          <span>Gunakan Kamera Bawaan iPhone</span>
-          <input type="file" id="camFileFallback" accept="image/*" capture="user" class="sr-only">
-        </label>
-      </footer>
+      </div>
     </div>
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="/ios/app.js?v=20261225d"></script>
+  <script type="module" src="/ios/app.js?v=20261229a"></script>
 </body>
 </html>

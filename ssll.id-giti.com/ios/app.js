@@ -2111,122 +2111,1035 @@ function bindAttendanceEvents() {
     const type = e.currentTarget.dataset.type;
     startAttendanceCaptureFlow(type);
   });
+  warmBiometricLandmarker();
 }
 
-/* Safari Camera Modal (Verification + 3-Angle Enrollment) */
-async function capturePhotoWithCamera({ title, stepLabel, hint }) {
+/* 1:1 Android v1.0.3 Enterprise Biometric Face Scanner (MediaPipe 478-Landmark 3D HUD) */
+const BIOMETRIC_COLORS = {
+  emerald: { hex: '#22C55E', rgb: [34, 197, 94] },
+  amber: { hex: '#F59E0B', rgb: [245, 158, 11] },
+  blue: { hex: '#38BDF8', rgb: [56, 189, 248] },
+  red: { hex: '#F43F5E', rgb: [244, 63, 94] },
+};
+
+const BIOMETRIC_ORB_SVGS = {
+  FACE_RETICLE: `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5V5.2A3.2 3.2 0 0 1 5.2 2h2.3M16.5 2h2.3A3.2 3.2 0 0 1 22 5.2v2.3M22 16.5v2.3a3.2 3.2 0 0 1-3.2 3.2h-2.3M7.5 22H5.2A3.2 3.2 0 0 1 2 18.8v-2.3"/><path d="M8.5 8.5v2M15.5 8.5v2M12 8.7V13h-1.4"/><path d="M8.6 16.3q3.4 2.3 6.8 0"/></svg>`,
+  LIVENESS_EYE: `<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12S5.8 5.5 12 5.5 21.8 12 21.8 12 18.2 18.5 12 18.5 2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="3.1"/></svg>`,
+  SUCCESS: `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m8.2 12.3 2.5 2.5 5.2-5.3"/></svg>`,
+  REJECT: `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M17.5 6.5 6.5 17.5M6.5 6.5l11 11"/></svg>`,
+};
+
+const ENROLL_STEPS_META = [
+  {
+    num: '01',
+    pill: 'Frontal',
+    title: 'Pandangan Lurus ke Kamera',
+    subtitle: 'Tahap 1 dari 3 · Tempatkan wajah menghadap lurus di tengah pemindai',
+  },
+  {
+    num: '02',
+    pill: 'Sisi Kiri',
+    title: 'Arahkan Wajah ke Sisi Kiri',
+    subtitle: 'Tahap 2 dari 3 · Geser arah pandangan perlahan ke sisi kiri (±15°)',
+  },
+  {
+    num: '03',
+    pill: 'Sisi Kanan',
+    title: 'Arahkan Wajah ke Sisi Kanan',
+    subtitle: 'Tahap 3 dari 3 · Geser arah pandangan perlahan ke sisi kanan (±15°)',
+  },
+];
+
+const VERIFY_STEPS_META = [
+  {
+    num: '01',
+    pill: 'Pemindaian Wajah',
+    title: 'Pemindaian Identitas Wajah',
+    subtitle: 'Pertahankan posisi wajah menghadap lurus ke kamera secara stabil',
+  },
+  {
+    num: '02',
+    pill: 'Validasi Keaslian',
+    title: 'Kedipkan Mata Secara Perlahan',
+    subtitle: 'Validasi keaslian biometrik · Kedipkan kedua mata satu kali di depan kamera',
+  },
+];
+
+let biometricLandmarkerPromise = null;
+let biometricLandmarkerInstance = null;
+let lastLandmarkerTs = 0;
+
+function warmBiometricLandmarker() {
+  if (biometricLandmarkerInstance) return Promise.resolve(biometricLandmarkerInstance);
+  if (biometricLandmarkerPromise) return biometricLandmarkerPromise;
+
+  const VISION_MJS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+  const VISION_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+  const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+  biometricLandmarkerPromise = (async () => {
+    const mod = await import(VISION_MJS);
+    const vision = await mod.FilesetResolver.forVisionTasks(VISION_WASM);
+    try {
+      biometricLandmarkerInstance = await mod.FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
+        runningMode: 'VIDEO',
+        numFaces: 1,
+        outputFaceBlendshapes: true,
+      });
+    } catch {
+      biometricLandmarkerInstance = await mod.FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URL, delegate: 'CPU' },
+        runningMode: 'VIDEO',
+        numFaces: 1,
+        outputFaceBlendshapes: true,
+      });
+    }
+    return biometricLandmarkerInstance;
+  })().catch((err) => {
+    biometricLandmarkerPromise = null;
+    throw err;
+  });
+
+  return biometricLandmarkerPromise;
+}
+
+function resolveBiometricPrompt({ mode, isSuccess, framing, enrollIdx, verifyIdx }) {
+  if (isSuccess) {
+    if (mode === 'enroll') {
+      return {
+        title: 'Registrasi Biometrik Selesai',
+        subtitle: 'Ketiga sudut wajah berhasil direkam · Mengunggah profil biometrik...',
+        color: BIOMETRIC_COLORS.emerald,
+      };
+    }
+    return {
+      title: 'Verifikasi Biometrik Berhasil',
+      subtitle: 'Identitas terkonfirmasi · Memproses pencatatan presensi Anda...',
+      color: BIOMETRIC_COLORS.emerald,
+    };
+  }
+
+  if (mode === 'selfie') {
+    return {
+      title: 'Dokumentasi Foto Presensi',
+      subtitle: 'Tempatkan wajah di tengah bingkai lalu tekan tombol kamera',
+      color: BIOMETRIC_COLORS.emerald,
+    };
+  }
+
+  switch (framing) {
+    case 'NO_FACE':
+      return {
+        title: 'Tempatkan Wajah pada Pemindai',
+        subtitle: 'Pastikan seluruh wajah tampak jelas dengan pencahayaan yang merata',
+        color: BIOMETRIC_COLORS.blue,
+      };
+    case 'TOO_FAR':
+      return {
+        title: 'Sesuaikan Jarak Lebih Dekat',
+        subtitle: 'Jarak perangkat terlalu jauh · Dekatkan perangkat secara perlahan',
+        color: BIOMETRIC_COLORS.amber,
+      };
+    case 'TOO_CLOSE':
+      return {
+        title: 'Sesuaikan Jarak Pemindaian',
+        subtitle: 'Jarak terlalu dekat · Beri jarak sedikit agar seluruh wajah tampak utuh',
+        color: BIOMETRIC_COLORS.amber,
+      };
+    case 'OFF_CENTER':
+      return {
+        title: 'Posisikan Wajah di Tengah Area',
+        subtitle: 'Sejajarkan perangkat hingga wajah berada tepat di tengah bingkai',
+        color: BIOMETRIC_COLORS.amber,
+      };
+    case 'TILTED':
+      return {
+        title: 'Sejajarkan Posisi Wajah',
+        subtitle: 'Pertahankan posisi wajah tegak lurus menghadap lensa kamera',
+        color: BIOMETRIC_COLORS.amber,
+      };
+    default:
+      break;
+  }
+
+  if (mode === 'enroll') {
+    const st = ENROLL_STEPS_META[enrollIdx] || ENROLL_STEPS_META[0];
+    return { title: st.title, subtitle: st.subtitle, color: BIOMETRIC_COLORS.emerald };
+  }
+
+  const vst = VERIFY_STEPS_META[verifyIdx] || VERIFY_STEPS_META[0];
+  return {
+    title: vst.title,
+    subtitle: vst.subtitle,
+    color: verifyIdx === 1 ? BIOMETRIC_COLORS.emerald : BIOMETRIC_COLORS.blue,
+  };
+}
+
+function captureVideoJpegBlob(video, canvas, mirror) {
+  return new Promise((resolve) => {
+    const vw = video.videoWidth || 720;
+    const vh = video.videoHeight || 960;
+    const maxDim = 1080;
+    const scale = Math.min(1, maxDim / Math.max(vw, vh));
+    const outW = Math.max(1, Math.round(vw * scale));
+    const outH = Math.max(1, Math.round(vh * scale));
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    if (mirror) {
+      ctx.translate(outW, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, 0, 0, outW, outH);
+    ctx.restore();
+    canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.85);
+  });
+}
+
+function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamera) {
+  const landmarks = result?.faceLandmarks?.[0];
+  if (!landmarks || landmarks.length < 455) return null;
+
+  let minX = 1;
+  let maxX = 0;
+  let minY = 1;
+  let maxY = 0;
+  for (let i = 0; i < landmarks.length; i += 1) {
+    const pt = landmarks[i];
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+
+  const vidW = video.videoWidth || 720;
+  const vidH = video.videoHeight || 960;
+  const rawBoxW = (maxX - minX) * vidW;
+  const rawCxNorm = useFrontCamera ? (1 - (minX + maxX) * 0.5) : ((minX + maxX) * 0.5);
+  const rawCyNorm = (minY + maxY) * 0.5;
+
+  // Map raw video coordinates into object-fit: cover visible viewport coordinates
+  const scale = (vw > 1 && vh > 1) ? Math.max(vw / vidW, vh / vidH) : 1;
+  const leftOff = (vw - vidW * scale) * 0.5;
+  const topOff = (vh - vidH * scale) * 0.5;
+  const widthFrac = vw > 1 ? (rawBoxW * scale) / vw : (maxX - minX);
+  const cxNorm = vw > 1 ? (leftOff + rawCxNorm * vidW * scale) / vw : rawCxNorm;
+  const cyNorm = vh > 1 ? (topOff + rawCyNorm * vidH * scale) / vh : rawCyNorm;
+
+  const ovalCyNorm = vh > 1 ? (ovalTop + ovalH * 0.5) / vh : 0.40;
+  const inOvalZone = cxNorm >= 0.16 && cxNorm <= 0.84 && Math.abs(cyNorm - ovalCyNorm) <= 0.27;
+
+  // 3D geometric yaw, pitch & roll from canonical landmarks
+  const nose = landmarks[1];
+  const leftCheek = landmarks[234];
+  const rightCheek = landmarks[454];
+  const forehead = landmarks[10];
+  const chin = landmarks[152];
+  const eyeOuterL = landmarks[33];
+  const eyeOuterR = landmarks[263];
+
+  const faceSpanX = Math.max(1e-4, Math.hypot(rightCheek.x - leftCheek.x, rightCheek.y - leftCheek.y));
+  const midCheekX = (leftCheek.x + rightCheek.x) * 0.5;
+  const rawYawDeg = ((nose.x - midCheekX) / faceSpanX) * 74;
+  const yawDeg = useFrontCamera ? -rawYawDeg : rawYawDeg;
+
+  const faceSpanY = Math.max(1e-4, Math.hypot(chin.x - forehead.x, chin.y - forehead.y));
+  const noseRatioY = (nose.y - forehead.y) / faceSpanY;
+  const pitchDeg = (noseRatioY - 0.56) * 105;
+  const rollDeg = (Math.atan2(eyeOuterR.y - eyeOuterL.y, eyeOuterR.x - eyeOuterL.x) * 180) / Math.PI;
+  const postureOk = Math.abs(pitchDeg) < 26 && Math.abs(rollDeg) < 24;
+
+  // Eye blink liveness (blendshapes + geometric EAR backup)
+  let blinkL = 0;
+  let blinkR = 0;
+  const cats = result?.faceBlendshapes?.[0]?.categories;
+  if (Array.isArray(cats)) {
+    for (let i = 0; i < cats.length; i += 1) {
+      const c = cats[i];
+      if (c.categoryName === 'eyeBlinkLeft') blinkL = c.score;
+      else if (c.categoryName === 'eyeBlinkRight') blinkR = c.score;
+    }
+  }
+  const dist2d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const earL = (dist2d(landmarks[159], landmarks[145]) + dist2d(landmarks[158], landmarks[153])) /
+    Math.max(1e-4, 2 * dist2d(landmarks[33], landmarks[133]));
+  const earR = (dist2d(landmarks[386], landmarks[374]) + dist2d(landmarks[385], landmarks[380])) /
+    Math.max(1e-4, 2 * dist2d(landmarks[263], landmarks[362]));
+  const eyesClosed = (blinkL > 0.36 && blinkR > 0.36) || (earL < 0.175 && earR < 0.175);
+  const eyesOpen = (blinkL < 0.22 && blinkR < 0.22) && (earL > 0.21 && earR > 0.21);
+
+  let framing = 'ALIGNED';
+  if (widthFrac < 0.14) framing = 'TOO_FAR';
+  else if (widthFrac > 0.84) framing = 'TOO_CLOSE';
+  else if (!inOvalZone) framing = 'OFF_CENTER';
+  else if (!postureOk) framing = 'TILTED';
+
+  return { framing, yawDeg, eyesClosed, eyesOpen };
+}
+
+async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer = null }) {
   const dlg = document.getElementById('cameraDialog');
   const video = document.getElementById('camVideo');
-  const canvas = document.getElementById('camCanvas');
-  const statusPill = document.getElementById('camStatusPill');
-  const ring = document.getElementById('camOvalRing');
-  const shutterBtn = document.getElementById('camShutterBtn');
+  const captureCanvas = document.getElementById('camCanvas');
+  const hudCanvas = document.getElementById('camHudCanvas');
+  const centerBadge = document.getElementById('camCenterBadge');
   const cancelBtn = document.getElementById('camCancelBtn');
+  const flipBtn = document.getElementById('camFlipBtn');
+  const headerDot = document.getElementById('camHeaderDot');
+  const topTitle = document.getElementById('camTopTitle');
+  const permCard = document.getElementById('camPermCard');
+  const permOrb = document.getElementById('camPermOrb');
+  const permTitle = document.getElementById('camPermTitle');
+  const permDesc = document.getElementById('camPermDesc');
   const fileFallback = document.getElementById('camFileFallback');
+  const consoleEl = document.getElementById('camConsole');
+  const telemetryLabel = document.getElementById('camTelemetryLabel');
+  const telemetryRight = document.getElementById('camTelemetryRight');
+  const stepsRow = document.getElementById('camStepsRow');
+  const scannerOrb = document.getElementById('camScannerOrb');
+  const promptTitleEl = document.getElementById('camPromptTitle');
+  const promptSubtitleEl = document.getElementById('camPromptSubtitle');
+  const retryBtn = document.getElementById('camRetryBtn');
+  const footerWrap = document.getElementById('camFooterWrap');
+  const manualStepBtn = document.getElementById('camManualStepBtn');
+  const selfieShutterWrap = document.getElementById('camSelfieShutterWrap');
+  const shutterBtn = document.getElementById('camShutterBtn');
 
-  document.getElementById('cameraDialogTitle').textContent = title;
-  document.getElementById('cameraDialogStep').textContent = stepLabel;
-  document.getElementById('camHintText').textContent = hint;
+  topTitle.textContent = mode === 'enroll'
+    ? 'Registrasi Biometrik Wajah'
+    : mode === 'verify'
+      ? `Verifikasi Biometrik · ${punchLabel}`
+      : 'Dokumentasi Foto Presensi';
+
+  permOrb.innerHTML = BIOMETRIC_ORB_SVGS.FACE_RETICLE;
   fileFallback.value = '';
-  ring.classList.remove('ready');
 
+  let useFrontCamera = true;
   let stream = null;
+  let cameraReady = false;
+  let cameraBlocked = false;
+  let rafId = 0;
+  let fallbackTimer = 0;
+  let landmarker = biometricLandmarkerInstance;
+  let landmarkerUnavailable = false;
+
+  // Biometric state machine (1:1 Android FaceScannerDialog.kt)
+  let enrollIdx = 0;
+  let verifyIdx = 0;
+  let framingState = 'NO_FACE';
+  let isAligned = false;
+  let holdMs = 0;
+  let firstYawSign = 0;
+  let sawEyeClose = false;
+  let capturedLock = false;
+  let ringProgress = 0;
+  let animatedProgress = 0;
+  let currentRingRgb = [...BIOMETRIC_COLORS.blue.rgb];
+
+  let frontBlob = null;
+  let leftBlob = null;
+  let rightBlob = null;
+  let verifyResultData = null;
+
+  let isCheckingIdentity = false;
+  let isSuccess = false;
+  let rejectMessage = null;
+  let lastFrameMs = performance.now();
+  let lastDetectWallMs = 0;
+  let lastUiKey = '';
+
   const stopStream = () => {
     if (stream) stream.getTracks().forEach((tr) => tr.stop());
     stream = null;
     video.srcObject = null;
   };
 
-  return new Promise(async (resolve) => {
+  const computeOvalRect = (vw, vh) => {
+    const oW = Math.min(vw * 0.65, 246);
+    const oH = oW * 1.25;
+    const consoleH = consoleEl && !consoleEl.hidden ? consoleEl.offsetHeight : 200;
+    const idealTop = Math.max(vh * 0.165, 96);
+    const maxSafeTop = Math.max(66, vh - consoleH - oH - 22);
+    const ovalTop = Math.min(idealTop, maxSafeTop);
+    const ovalLeft = (vw - oW) * 0.5;
+    return { oW, oH, ovalLeft, ovalTop, cx: vw * 0.5, cy: ovalTop + oH * 0.5 };
+  };
+
+  const syncConsoleDom = () => {
+    const isRejected = Boolean(rejectMessage);
+    let activeColor = BIOMETRIC_COLORS.blue;
+    let pTitle = '';
+    let pSub = '';
+
+    if (isRejected) {
+      pTitle = 'Verifikasi Identitas Belum Sesuai';
+      pSub = rejectMessage || 'Pastikan pencahayaan merata dan wajah menghadap lurus tanpa penutup.';
+      activeColor = BIOMETRIC_COLORS.red;
+    } else if (isCheckingIdentity) {
+      pTitle = 'Memproses Otentikasi Biometrik...';
+      pSub = 'Memvalidasi kecocokan profil wajah terenkripsi pada server';
+      activeColor = BIOMETRIC_COLORS.blue;
+    } else {
+      const pr = resolveBiometricPrompt({
+        mode,
+        isSuccess,
+        framing: framingState,
+        enrollIdx,
+        verifyIdx,
+      });
+      pTitle = pr.title;
+      pSub = pr.subtitle;
+      activeColor = pr.color;
+    }
+
+    const glyphKey = isRejected
+      ? 'REJECT'
+      : isSuccess
+        ? 'SUCCESS'
+        : (mode === 'verify' && verifyIdx === 1 && framingState === 'ALIGNED')
+          ? 'LIVENESS_EYE'
+          : 'FACE_RETICLE';
+
+    const tLabel = isRejected
+      ? 'VERIFIKASI TIDAK SESUAI'
+      : isSuccess
+        ? 'BIOMETRIK TERVERIFIKASI'
+        : isCheckingIdentity
+          ? 'OTENTIKASI BIOMETRIK'
+          : (mode === 'verify' && verifyIdx === 1)
+            ? 'VALIDASI KEASLIAN'
+            : mode === 'selfie'
+              ? 'DOKUMENTASI PRESENSI'
+              : isAligned
+                ? 'MENGUNCI DATA BIOMETRIK'
+                : 'SISTEM BIOMETRIK AI';
+
+    const pctInt = Math.max(0, Math.min(100, Math.round(animatedProgress * 100)));
+    const tRight = mode === 'enroll'
+      ? `TAHAP ${enrollIdx + 1}/3 · ${pctInt}%`
+      : mode === 'verify'
+        ? `TAHAP ${verifyIdx + 1}/2 · ${pctInt}%`
+        : 'SIAP';
+
+    telemetryRight.textContent = tRight;
+
+    const uiKey = `${tLabel}|${pTitle}|${pSub}|${glyphKey}|${activeColor.hex}|${enrollIdx}|${verifyIdx}|${isSuccess}|${isRejected}|${isCheckingIdentity}|${cameraBlocked}|${landmarkerUnavailable}`;
+    if (uiKey === lastUiKey) return activeColor;
+    lastUiKey = uiKey;
+
+    headerDot.style.backgroundColor = activeColor.hex;
+    consoleEl.style.setProperty('--cam-tint', activeColor.hex);
+    consoleEl.style.setProperty('--cam-tint-rgb', activeColor.rgb.join(', '));
+    telemetryLabel.textContent = tLabel;
+    scannerOrb.innerHTML = BIOMETRIC_ORB_SVGS[glyphKey];
+    promptTitleEl.textContent = pTitle;
+    promptSubtitleEl.textContent = pSub;
+    retryBtn.hidden = !isRejected;
+
+    if (mode === 'selfie') {
+      stepsRow.hidden = true;
+      footerWrap.hidden = true;
+      selfieShutterWrap.hidden = cameraBlocked;
+    } else {
+      stepsRow.hidden = false;
+      footerWrap.hidden = false;
+      selfieShutterWrap.hidden = true;
+      const metaList = mode === 'enroll' ? ENROLL_STEPS_META : VERIFY_STEPS_META;
+      const curIdx = mode === 'enroll' ? enrollIdx : verifyIdx;
+      const checkSvg = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
+      stepsRow.innerHTML = metaList.map((st, idx) => {
+        const done = idx < curIdx || isSuccess;
+        const active = idx === curIdx && !isSuccess;
+        const cls = done ? 'cam-step-node done' : active ? 'cam-step-node active' : 'cam-step-node';
+        const conn = idx < metaList.length - 1
+          ? `<span class="cam-step-conn ${done ? 'lit' : ''}"></span>`
+          : '';
+        return `
+          <div class="${cls}">
+            ${done ? checkSvg : `<span class="cam-step-num">${st.num}</span>`}
+            <span class="cam-step-text">${st.pill}</span>
+          </div>
+          ${conn}
+        `;
+      }).join('');
+
+      manualStepBtn.hidden = !(landmarkerUnavailable && cameraReady && !isCheckingIdentity && !isSuccess && !isRejected);
+      if (!manualStepBtn.hidden) {
+        manualStepBtn.textContent = mode === 'enroll'
+          ? `Ambil Tahap ${enrollIdx + 1}/3`
+          : 'Ambil & Verifikasi';
+      }
+    }
+
+    if (cameraBlocked) {
+      permCard.hidden = false;
+      consoleEl.hidden = true;
+      centerBadge.hidden = true;
+      hudCanvas.hidden = true;
+    } else {
+      permCard.hidden = true;
+      consoleEl.hidden = false;
+      hudCanvas.hidden = false;
+      if (isCheckingIdentity) {
+        centerBadge.hidden = false;
+        centerBadge.innerHTML = `<div class="cam-center-spinner"></div>`;
+      } else if (isRejected) {
+        centerBadge.hidden = false;
+        centerBadge.innerHTML = `<div class="cam-center-circle err"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#FFF" stroke-width="2.6" stroke-linecap="round"><path d="M17 7 7 17M7 7l10 10"/></svg></div>`;
+      } else if (isSuccess) {
+        centerBadge.hidden = false;
+        centerBadge.innerHTML = `<div class="cam-center-circle ok"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#FFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 12.5 4.5 4.5 8.5-9"/></svg></div>`;
+      } else {
+        centerBadge.hidden = true;
+        centerBadge.innerHTML = '';
+      }
+    }
+
+    return activeColor;
+  };
+
+  return new Promise((resolve) => {
     let settled = false;
-    const finish = (blob) => {
+
+    const cleanupAndResolve = (payload) => {
       if (settled) return;
       settled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
       stopStream();
       cancelBtn.removeEventListener('click', onCancel);
-      shutterBtn.removeEventListener('click', onShutter);
-      fileFallback.removeEventListener('change', onFile);
-      dlg.removeEventListener('close', onClose);
+      flipBtn.removeEventListener('click', onFlip);
+      shutterBtn.removeEventListener('click', onManualAction);
+      manualStepBtn.removeEventListener('click', onManualAction);
+      retryBtn.removeEventListener('click', onRetry);
+      fileFallback.removeEventListener('change', onFileFallback);
+      dlg.removeEventListener('close', onDialogClose);
       if (dlg.open) dlg.close();
-      resolve(blob);
+      resolve(payload);
     };
 
-    const onCancel = () => finish(null);
-    const onClose = () => finish(null);
-    const onShutter = () => {
-      if (!video.videoWidth) return;
-      const w = video.videoWidth;
-      const h = video.videoHeight;
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.translate(w, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(video, 0, 0, w, h);
-      canvas.toBlob((blob) => finish(blob), 'image/jpeg', 0.85);
+    const triggerVerifyCheck = async (blob) => {
+      if (!verifyOnServer) {
+        ringProgress = 1;
+        isSuccess = true;
+        setTimeout(() => cleanupAndResolve({ blob, verifyData: null }), 650);
+        return;
+      }
+      isCheckingIdentity = true;
+      rejectMessage = null;
+      syncConsoleDom();
+      try {
+        const vData = await verifyOnServer(blob);
+        isCheckingIdentity = false;
+        if (vData && vData.allow_attendance === false) {
+          ringProgress = 0;
+          rejectMessage = vData.message || 'Wajah tidak sesuai dengan profil terdaftar.';
+          capturedLock = false;
+          syncConsoleDom();
+          return;
+        }
+        verifyResultData = vData;
+        ringProgress = 1;
+        isSuccess = true;
+        syncConsoleDom();
+        setTimeout(() => cleanupAndResolve({ blob, verifyData: verifyResultData }), 650);
+      } catch (err) {
+        isCheckingIdentity = false;
+        ringProgress = 0;
+        rejectMessage = err?.message || 'Gagal memvalidasi biometrik wajah ke server.';
+        capturedLock = false;
+        syncConsoleDom();
+      }
     };
-    const onFile = () => {
+
+    const advanceManualOrFallbackBlob = async (blob) => {
+      if (!blob) return;
+      if (mode === 'selfie') {
+        cleanupAndResolve({ blob });
+        return;
+      }
+      if (mode === 'verify') {
+        capturedLock = true;
+        ringProgress = 0.92;
+        await triggerVerifyCheck(blob);
+        return;
+      }
+      if (enrollIdx === 0) {
+        frontBlob = blob;
+        enrollIdx = 1;
+        ringProgress = 0.34;
+        syncConsoleDom();
+      } else if (enrollIdx === 1) {
+        leftBlob = blob;
+        enrollIdx = 2;
+        ringProgress = 0.67;
+        syncConsoleDom();
+      } else {
+        rightBlob = blob;
+        capturedLock = true;
+        ringProgress = 1;
+        isSuccess = true;
+        syncConsoleDom();
+        setTimeout(() => cleanupAndResolve({ frontBlob: frontBlob || blob, leftBlob, rightBlob }), 700);
+      }
+    };
+
+    const onCancel = () => cleanupAndResolve(null);
+    const onDialogClose = () => cleanupAndResolve(null);
+
+    const onRetry = () => {
+      rejectMessage = null;
+      verifyIdx = 0;
+      holdMs = 0;
+      sawEyeClose = false;
+      ringProgress = 0;
+      capturedLock = false;
+      syncConsoleDom();
+    };
+
+    const onManualAction = async () => {
+      if (!cameraReady || isCheckingIdentity || isSuccess) return;
+      const blob = await captureVideoJpegBlob(video, captureCanvas, useFrontCamera);
+      await advanceManualOrFallbackBlob(blob);
+    };
+
+    const onFileFallback = async () => {
       const f = fileFallback.files?.[0];
+      fileFallback.value = '';
       if (!f) return;
-      finish(f);
+      await advanceManualOrFallbackBlob(f);
+    };
+
+    const startCameraStream = async () => {
+      stopStream();
+      cameraReady = false;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        cameraBlocked = true;
+        permTitle.textContent = 'Kamera Langsung Tidak Tersedia';
+        permDesc.textContent = 'Gunakan kamera bawaan iPhone di bawah untuk melanjutkan.';
+        syncConsoleDom();
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: useFrontCamera ? 'user' : 'environment',
+            width: { ideal: 960 },
+            height: { ideal: 1280 },
+          },
+          audio: false,
+        });
+        video.classList.toggle('unmirrored', !useFrontCamera);
+        video.srcObject = stream;
+        await video.play();
+        cameraReady = true;
+        cameraBlocked = false;
+        holdMs = 0;
+        syncConsoleDom();
+      } catch {
+        cameraBlocked = true;
+        permTitle.textContent = 'Akses Kamera Diperlukan';
+        permDesc.textContent = 'Izin kamera Safari diblokir · Izinkan akses kamera atau gunakan Kamera iPhone di bawah.';
+        syncConsoleDom();
+      }
+    };
+
+    const onFlip = () => {
+      useFrontCamera = !useFrontCamera;
+      startCameraStream();
     };
 
     cancelBtn.addEventListener('click', onCancel);
-    shutterBtn.addEventListener('click', onShutter);
-    fileFallback.addEventListener('change', onFile);
-    dlg.addEventListener('close', onClose);
+    flipBtn.addEventListener('click', onFlip);
+    shutterBtn.addEventListener('click', onManualAction);
+    manualStepBtn.addEventListener('click', onManualAction);
+    retryBtn.addEventListener('click', onRetry);
+    fileFallback.addEventListener('change', onFileFallback);
+    dlg.addEventListener('close', onDialogClose);
+
     dlg.showModal();
+    syncConsoleDom();
+    startCameraStream();
 
-    if (!navigator.mediaDevices?.getUserMedia) {
-      statusPill.textContent = 'Kamera live tidak tersedia — pakai Kamera Bawaan iPhone di bawah.';
-      return;
+    if (mode !== 'selfie') {
+      fallbackTimer = window.setTimeout(() => {
+        if (!landmarker) {
+          landmarkerUnavailable = true;
+          syncConsoleDom();
+        }
+      }, 4500);
+
+      warmBiometricLandmarker()
+        .then((lm) => {
+          landmarker = lm;
+          landmarkerUnavailable = false;
+          if (fallbackTimer) clearTimeout(fallbackTimer);
+          syncConsoleDom();
+        })
+        .catch(() => {
+          landmarkerUnavailable = true;
+          syncConsoleDom();
+        });
     }
 
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } },
-        audio: false,
-      });
-      video.srcObject = stream;
-      await video.play();
-      ring.classList.add('ready');
-      statusPill.textContent = 'Kamera siap · Tekan tombol putih untuk foto';
-    } catch {
-      statusPill.textContent = 'Izin kamera Safari diblokir · Gunakan tombol Kamera Bawaan di bawah.';
-    }
+    const renderHudLoop = (nowMs) => {
+      if (settled) return;
+      const dt = Math.min(120, Math.max(1, nowMs - lastFrameMs));
+      lastFrameMs = nowMs;
+
+      const vw = hudCanvas.clientWidth || window.innerWidth;
+      const vh = hudCanvas.clientHeight || window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const targetW = Math.max(1, Math.round(vw * dpr));
+      const targetH = Math.max(1, Math.round(vh * dpr));
+      if (hudCanvas.width !== targetW || hudCanvas.height !== targetH) {
+        hudCanvas.width = targetW;
+        hudCanvas.height = targetH;
+      }
+
+      const { oW, oH, ovalLeft, ovalTop, cx, cy } = computeOvalRect(vw, vh);
+      if (!centerBadge.hidden) {
+        centerBadge.style.top = `${Math.round(cy)}px`;
+      }
+
+      // Real-time 3D face pose & eye-blink analysis (~18 FPS throttle so UI stays 60/120Hz)
+      if (
+        mode !== 'selfie' &&
+        cameraReady &&
+        landmarker &&
+        !capturedLock &&
+        !isCheckingIdentity &&
+        !isSuccess &&
+        !rejectMessage &&
+        video.readyState >= 2 &&
+        video.videoWidth > 0 &&
+        nowMs - lastDetectWallMs >= 55
+      ) {
+        const detectDt = Math.min(160, Math.max(16, nowMs - (lastDetectWallMs || (nowMs - 55))));
+        lastDetectWallMs = nowMs;
+        try {
+          const ts = Math.max(lastLandmarkerTs + 1, Math.floor(nowMs));
+          lastLandmarkerTs = ts;
+          const res = landmarker.detectForVideo(video, ts);
+          const metrics = extractFaceMetrics(res, video, vw, vh, ovalTop, ovalH, useFrontCamera);
+
+          if (!metrics) {
+            framingState = 'NO_FACE';
+            isAligned = false;
+            holdMs = Math.max(0, holdMs - detectDt);
+            if (mode === 'verify' && verifyIdx === 0) {
+              ringProgress = Math.max(0, Math.min(0.45, (holdMs / 650) * 0.45));
+            } else if (mode === 'enroll' && enrollIdx === 0) {
+              ringProgress = Math.max(0, Math.min(0.33, (holdMs / 650) * 0.33));
+            }
+          } else {
+            framingState = metrics.framing;
+            const insideOval = metrics.framing === 'ALIGNED';
+            const yaw = metrics.yawDeg;
+
+            if (mode === 'verify') {
+              if (verifyIdx === 0) {
+                const straight = insideOval && Math.abs(yaw) < 15;
+                isAligned = straight;
+                holdMs = straight ? (holdMs + detectDt) : Math.max(0, holdMs - detectDt);
+                ringProgress = Math.max(0, Math.min(0.45, (holdMs / 650) * 0.45));
+                if (holdMs >= 650) {
+                  verifyIdx = 1;
+                  holdMs = 0;
+                  sawEyeClose = false;
+                }
+              } else {
+                isAligned = insideOval;
+                if (insideOval) {
+                  if (metrics.eyesClosed) sawEyeClose = true;
+                  const blinkedAndOpened = sawEyeClose && metrics.eyesOpen;
+                  const turned = Math.abs(yaw) > 11;
+                  if (blinkedAndOpened || turned) {
+                    capturedLock = true;
+                    ringProgress = 0.92;
+                    captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((blob) => {
+                      if (blob && !settled) triggerVerifyCheck(blob);
+                    });
+                  } else {
+                    ringProgress = sawEyeClose ? 0.82 : 0.55;
+                  }
+                }
+              }
+            } else if (mode === 'enroll') {
+              if (enrollIdx === 0) {
+                const ok = insideOval && Math.abs(yaw) < 14;
+                isAligned = ok;
+                holdMs = ok ? (holdMs + detectDt) : Math.max(0, holdMs - detectDt);
+                ringProgress = Math.max(0, Math.min(0.33, (holdMs / 650) * 0.33));
+                if (holdMs >= 650) {
+                  holdMs = 0;
+                  enrollIdx = 1;
+                  ringProgress = 0.34;
+                  captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((b) => { frontBlob = b; });
+                }
+              } else if (enrollIdx === 1) {
+                const turned = insideOval && Math.abs(yaw) >= 10.5 && Math.abs(yaw) <= 50;
+                isAligned = turned;
+                holdMs = turned ? (holdMs + detectDt) : 0;
+                ringProgress = 0.34 + Math.max(0, Math.min(0.32, (holdMs / 550) * 0.32));
+                if (holdMs >= 550) {
+                  firstYawSign = yaw >= 0 ? 1 : -1;
+                  holdMs = 0;
+                  enrollIdx = 2;
+                  ringProgress = 0.67;
+                  captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((b) => { leftBlob = b; });
+                }
+              } else {
+                const oppTurned = insideOval && (yaw * firstYawSign) < -9.5;
+                isAligned = oppTurned;
+                holdMs = oppTurned ? (holdMs + detectDt) : 0;
+                ringProgress = 0.67 + Math.max(0, Math.min(0.33, (holdMs / 550) * 0.33));
+                if (holdMs >= 550) {
+                  capturedLock = true;
+                  ringProgress = 1;
+                  isSuccess = true;
+                  captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((rb) => {
+                    rightBlob = rb;
+                    const fb = frontBlob || rb;
+                    setTimeout(() => {
+                      if (!settled) cleanupAndResolve({ frontBlob: fb, leftBlob, rightBlob: rb });
+                    }, 700);
+                  });
+                }
+              }
+            }
+          }
+        } catch {
+          // Keep smooth HUD rendering if a frame skips
+        }
+      }
+
+      // Smooth progress & ring color interpolation (matching Compose tween(220/240))
+      const progAlpha = 1 - Math.exp(-dt / 95);
+      animatedProgress += (ringProgress - animatedProgress) * progAlpha;
+
+      const isRejected = Boolean(rejectMessage);
+      const targetColor = isRejected
+        ? BIOMETRIC_COLORS.red
+        : isSuccess
+          ? BIOMETRIC_COLORS.emerald
+          : isCheckingIdentity
+            ? BIOMETRIC_COLORS.blue
+            : mode === 'selfie'
+              ? BIOMETRIC_COLORS.emerald
+              : isAligned
+                ? BIOMETRIC_COLORS.emerald
+                : framingState === 'NO_FACE'
+                  ? BIOMETRIC_COLORS.blue
+                  : BIOMETRIC_COLORS.amber;
+
+      const colAlpha = 1 - Math.exp(-dt / 110);
+      currentRingRgb[0] += (targetColor.rgb[0] - currentRingRgb[0]) * colAlpha;
+      currentRingRgb[1] += (targetColor.rgb[1] - currentRingRgb[1]) * colAlpha;
+      currentRingRgb[2] += (targetColor.rgb[2] - currentRingRgb[2]) * colAlpha;
+      const rInt = Math.round(currentRingRgb[0]);
+      const gInt = Math.round(currentRingRgb[1]);
+      const bInt = Math.round(currentRingRgb[2]);
+      const rgbaRing = (a) => `rgba(${rInt}, ${gInt}, ${bInt}, ${a})`;
+
+      syncConsoleDom();
+
+      // Draw 1:1 Android Precision Biometric Optical Aperture + 64-Tick Ring + Laser Curtain
+      if (!cameraBlocked) {
+        const ctx = hudCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, vw, vh);
+
+        const rxOval = oW * 0.5;
+        const ryOval = oH * 0.5;
+
+        // 1. Deep obsidian scrim outside oval aperture
+        ctx.beginPath();
+        ctx.rect(0, 0, vw, vh);
+        ctx.ellipse(cx, cy, rxOval, ryOval, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(6, 11, 22, 0.90)';
+        ctx.fill('evenodd');
+
+        // 2. Soft ambient radial biometric halo around aperture (clipped outside oval)
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, vw, vh);
+        ctx.ellipse(cx, cy, rxOval, ryOval, 0, 0, Math.PI * 2);
+        ctx.clip('evenodd');
+        const haloRadius = Math.max(oW, oH) * 0.76;
+        const haloGrad = ctx.createRadialGradient(cx, cy, Math.min(rxOval, ryOval) * 0.75, cx, cy, haloRadius);
+        haloGrad.addColorStop(0, rgbaRing(0.20));
+        haloGrad.addColorStop(0.55, rgbaRing(0.06));
+        haloGrad.addColorStop(1, rgbaRing(0));
+        ctx.fillStyle = haloGrad;
+        ctx.fillRect(cx - haloRadius, cy - haloRadius, haloRadius * 2, haloRadius * 2);
+        ctx.restore();
+
+        // 3. Inside-aperture clipped HUD overlays (vignette + volumetric laser curtain)
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rxOval, ryOval, 0, 0, Math.PI * 2);
+        ctx.clip();
+
+        const vigGrad = ctx.createRadialGradient(cx, cy, ryOval * 0.25, cx, cy, oH * 0.56);
+        vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vigGrad.addColorStop(1, 'rgba(0, 0, 0, 0.20)');
+        ctx.fillStyle = vigGrad;
+        ctx.fillRect(ovalLeft, ovalTop, oW, oH);
+
+        if (mode !== 'selfie' && !isSuccess && !isRejected) {
+          // 2100ms back-and-forth linear sweep (0.07 <-> 0.93)
+          const cycle = (nowMs % 4200) / 2100;
+          const tri = cycle <= 1 ? cycle : (2 - cycle);
+          const sweepFraction = 0.07 + tri * 0.86;
+          const lineY = ovalTop + oH * sweepFraction;
+          const curtainH = 34;
+
+          const curtainGrad = ctx.createLinearGradient(0, lineY - curtainH, 0, lineY + curtainH);
+          curtainGrad.addColorStop(0, rgbaRing(0));
+          curtainGrad.addColorStop(0.5, rgbaRing(0.22));
+          curtainGrad.addColorStop(1, rgbaRing(0));
+          ctx.fillStyle = curtainGrad;
+          ctx.fillRect(ovalLeft, lineY - curtainH, oW, curtainH * 2);
+
+          const dy = Math.max(-1, Math.min(1, (lineY - cy) / ryOval));
+          const halfChord = (oW * 0.485) * Math.sqrt(Math.max(0, 1 - dy * dy));
+          if (halfChord > 8) {
+            const beamGrad = ctx.createLinearGradient(cx - halfChord, 0, cx + halfChord, 0);
+            beamGrad.addColorStop(0, rgbaRing(0));
+            beamGrad.addColorStop(0.25, rgbaRing(0.85));
+            beamGrad.addColorStop(0.5, 'rgba(224, 242, 254, 0.95)');
+            beamGrad.addColorStop(0.75, rgbaRing(0.85));
+            beamGrad.addColorStop(1, rgbaRing(0));
+            ctx.beginPath();
+            ctx.moveTo(cx - halfChord, lineY);
+            ctx.lineTo(cx + halfChord, lineY);
+            ctx.strokeStyle = beamGrad;
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // 4. Crisp inner optical glass rim
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rxOval, ryOval, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (mode === 'selfie') {
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rxOval, ryOval, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = BIOMETRIC_COLORS.emerald.hex;
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+        } else {
+          // 5. 4 Sculpted Biometric Corner Reticle Arcs on inner rim
+          const bracketAngles = [-58, 32, 122, 212];
+          ctx.strokeStyle = rgbaRing(0.88);
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = 'round';
+          for (let b = 0; b < bracketAngles.length; b += 1) {
+            const startRad = (bracketAngles[b] * Math.PI) / 180;
+            const endRad = ((bracketAngles[b] + 26) * Math.PI) / 180;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, rxOval, ryOval, 0, startRad, endRad);
+            ctx.stroke();
+          }
+
+          // 6. 64-Tick Apple Face ID Precision Normal-Aligned Radial Ring
+          const tickCount = 64;
+          const gapPx = 9;
+          const rx = rxOval + gapPx;
+          const ry = ryOval + gapPx;
+          const litLen = 11.5;
+          const baseLen = 7;
+          const orbitPhase = (nowMs % 2600) / 2600;
+          const effectiveProg = isRejected ? 1 : Math.max(animatedProgress, isAligned ? 0.06 : 0);
+
+          for (let i = 0; i < tickCount; i += 1) {
+            const frac = i / tickCount;
+            const theta = -Math.PI * 0.5 + (2 * Math.PI * i) / tickCount;
+            const cosT = Math.cos(theta);
+            const sinT = Math.sin(theta);
+            const px = cx + rx * cosT;
+            const py = cy + ry * sinT;
+
+            // True outward ellipse normal so every tick stands 100% perpendicular
+            const nxRaw = cosT / rx;
+            const nyRaw = sinT / ry;
+            const nNorm = Math.max(1e-6, Math.hypot(nxRaw, nyRaw));
+            const nx = nxRaw / nNorm;
+            const ny = nyRaw / nNorm;
+
+            const isLit = isSuccess || isRejected || frac < effectiveProg;
+            const diff = Math.abs(frac - orbitPhase);
+            const waveDist = Math.min(diff, 1 - diff);
+            const waveBoost = Math.max(0, Math.min(1, 1 - waveDist / 0.14));
+            const tickLen = isLit ? litLen : (baseLen + 3.2 * waveBoost);
+
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + nx * tickLen, py + ny * tickLen);
+            ctx.strokeStyle = isRejected
+              ? BIOMETRIC_COLORS.red.hex
+              : (isSuccess || isLit)
+                ? BIOMETRIC_COLORS.emerald.hex
+                : rgbaRing(0.20 + 0.52 * waveBoost);
+            ctx.lineWidth = isLit ? 2.8 : 1.8;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          }
+        }
+      }
+
+      rafId = requestAnimationFrame(renderHudLoop);
+    };
+
+    rafId = requestAnimationFrame(renderHudLoop);
   });
 }
 
 async function startAttendanceCaptureFlow(type) {
   const label = type === 'pulang' ? 'Absen Pulang' : 'Absen Masuk';
-  const blob = await capturePhotoWithCamera({
-    title: label,
-    stepLabel: 'Hadapkan wajah ke kamera',
-    hint: 'Pastikan wajah terlihat jelas di dalam oval lalu tekan tombol foto.',
-  });
-  if (!blob) return;
-
   const fv = state.attendance?.face_verification;
-  let faceVerifyInfo = null;
-  if (fv && (fv.mode === 'trial' || fv.mode === 'strict')) {
-    openSheetDialog('Memverifikasi Wajah...', (body) => {
-      body.innerHTML = `<p style="margin:0;color:var(--ink-2);text-align:center;">Mengirim foto ke layanan verifikasi wajah...</p>`;
-    });
-    try {
-      const fd = new FormData();
-      fd.append('liveness_passed', '1');
-      fd.append('photo', blob, 'selfie.jpg');
-      const vr = await apiRequest('/face/verify', { method: 'POST', body: fd, timeoutMs: 35000 });
-      faceVerifyInfo = vr.data;
-    } catch (err) {
-      document.getElementById('sheetDialog').close();
-      state.attendanceNotice = { tone: 'error', text: err.message };
-      render();
-      return;
-    }
+  const fvActive = Boolean(fv && (fv.mode === 'trial' || fv.mode === 'strict'));
+  const fvApproved = Boolean(fv && (fv.is_approved || fv.profile_state === 'approved'));
+
+  if (fvActive && fv.mode === 'strict' && !fvApproved) {
+    state.attendanceNotice = {
+      tone: 'warning',
+      text: fv.notice || 'Daftarkan wajah terlebih dahulu sebelum melakukan presensi.',
+    };
+    render();
+    if (fv.must_enroll) await startFaceEnrollmentFlow();
+    return;
   }
 
-  openConfirmPunchSheet(type, blob, faceVerifyInfo);
+  if (fvActive && fvApproved) {
+    const res = await runBiometricCameraModal({
+      mode: 'verify',
+      punchLabel: label,
+      verifyOnServer: async (blob) => {
+        const fd = new FormData();
+        fd.append('liveness_passed', '1');
+        fd.append('photo', blob, 'face_verify.jpg');
+        const vr = await apiRequest('/face/verify', { method: 'POST', body: fd, timeoutMs: 35000 });
+        return vr.data;
+      },
+    });
+    if (!res?.blob) return;
+    openConfirmPunchSheet(type, res.blob, res.verifyData);
+    return;
+  }
+
+  const res = await runBiometricCameraModal({ mode: 'selfie', punchLabel: label });
+  if (!res?.blob) return;
+  openConfirmPunchSheet(type, res.blob, null);
 }
 
 function openConfirmPunchSheet(type, blob, faceVerifyInfo) {
@@ -2296,30 +3209,19 @@ function openConfirmPunchSheet(type, blob, faceVerifyInfo) {
 }
 
 async function startFaceEnrollmentFlow() {
-  const front = await capturePhotoWithCamera({
-    title: 'Registrasi Biometrik (1/3)',
-    stepLabel: 'Tahap 1: Pandangan Frontal',
-    hint: 'Arahkan pandangan lurus menghadap kamera lalu ambil foto.',
-  });
-  if (!front) return;
-  const left = await capturePhotoWithCamera({
-    title: 'Registrasi Biometrik (2/3)',
-    stepLabel: 'Tahap 2: Sudut Sisi Kiri',
-    hint: 'Geser arah pandangan sedikit ke sisi kiri (±15°) lalu ambil foto.',
-  });
-  if (!left) return;
-  const right = await capturePhotoWithCamera({
-    title: 'Registrasi Biometrik (3/3)',
-    stepLabel: 'Tahap 3: Sudut Sisi Kanan',
-    hint: 'Geser arah pandangan sedikit ke sisi kanan (±15°) lalu ambil foto.',
-  });
-  if (!right) return;
+  const captured = await runBiometricCameraModal({ mode: 'enroll' });
+  if (!captured?.frontBlob) return;
+
+  const profBtn = document.getElementById('profEnrollFaceBtn');
+  const attBtn = document.getElementById('attEnrollFaceBtn');
+  if (profBtn) { profBtn.disabled = true; profBtn.textContent = 'Mengirim...'; }
+  if (attBtn) { attBtn.disabled = true; attBtn.textContent = 'Mengirim...'; }
 
   try {
     const fd = new FormData();
-    fd.append('photo_front', front, 'face_front.jpg');
-    fd.append('photo_left', left, 'face_left.jpg');
-    fd.append('photo_right', right, 'face_right.jpg');
+    fd.append('photo_front', captured.frontBlob, 'face_front.jpg');
+    if (captured.leftBlob) fd.append('photo_left', captured.leftBlob, 'face_left.jpg');
+    if (captured.rightBlob) fd.append('photo_right', captured.rightBlob, 'face_right.jpg');
     const res = await apiRequest('/face/enroll', { method: 'POST', body: fd, timeoutMs: 40000 });
     state.faceStatus = res.data;
     state.attendanceNotice = { tone: 'success', text: res.message || 'Pendaftaran wajah berhasil dikirim.' };
@@ -3185,6 +4087,7 @@ function bindProfileEvents() {
   });
 
   document.getElementById('profEnrollFaceBtn')?.addEventListener('click', () => startFaceEnrollmentFlow());
+  warmBiometricLandmarker();
 
   document.getElementById('editContactBtn')?.addEventListener('click', () => {
     const emp = state.employee;
