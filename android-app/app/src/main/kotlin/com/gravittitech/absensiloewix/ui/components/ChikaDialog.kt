@@ -386,7 +386,7 @@ fun ChikaMascotDialog(
         )
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
+        LaunchedEffect(window) {
             window?.let {
                 WindowCompat.setDecorFitsSystemWindows(it, false)
                 it.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

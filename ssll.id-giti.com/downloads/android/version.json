@@ -1,10 +1,10 @@
 {
-  "version_code": 2,
-  "version_name": "1.0.1",
-  "min_required_code": 1,
-  "apk_file": "AbsensiLoewix-v1.0.1-release.apk",
-  "download_source_url": "https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/android-v1.0.1/AbsensiLoewix-v1.0.1-release.apk",
-  "sha256": "455644a77ed7679f1ba24cc4b3f73753cbf49fe12a8d3dee1097e379b80f8fb8",
-  "changelog": "Pembaruan tampilan form Pengajuan Cuti & Izin serta peningkatan stabilitas aplikasi.",
-  "released_at": "2026-12-24"
+  "version_code": 3,
+  "version_name": "1.0.2",
+  "min_required_code": 3,
+  "apk_file": "AbsensiLoewix-v1.0.2-release.apk",
+  "download_source_url": "https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/android-v1.0.2/AbsensiLoewix-v1.0.2-release.apk",
+  "sha256": "2bc616eb6842521b48f618f7c94c9d1b5459d30ae4213d8d4aec0cb39c7f3f70",
+  "changelog": "Pembaruan Wajib v1.0.2: Tampilan baru Pemindai Biometrik Wajah, perbaikan stabilitas kamera tanpa lag, serta akurasi deteksi di semua ukuran layar.",
+  "released_at": "2026-12-29"
 }

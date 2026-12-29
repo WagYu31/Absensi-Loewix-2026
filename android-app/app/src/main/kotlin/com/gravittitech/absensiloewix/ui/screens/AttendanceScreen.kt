@@ -125,7 +125,6 @@ fun AttendanceScreen(
     var isSubmitting by remember { mutableStateOf(false) }
     var isEnrollingFace by remember { mutableStateOf(false) }
 
-    var clockText by remember { mutableStateOf(FormatHelper.nowClockWib()) }
     var dateText by remember { mutableStateOf(FormatHelper.nowDateLabelWib()) }
 
     var pendingPunchType by remember { mutableStateOf<String?>(null) }
@@ -155,11 +154,7 @@ fun AttendanceScreen(
         } else {
             locPermLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
-        while (true) {
-            clockText = FormatHelper.nowClockWib()
-            dateText = FormatHelper.nowDateLabelWib()
-            delay(1000L)
-        }
+        dateText = FormatHelper.nowDateLabelWib()
     }
 
     DisposableEffect(Unit) {
@@ -294,6 +289,7 @@ fun AttendanceScreen(
                 officeLat = officeLat,
                 officeLon = officeLon,
                 radiusMeters = radiusMeters,
+                isPaused = captureMode != null,
                 isFollowingUser = isFollowingUser,
                 focusMode = focusMode,
                 focusTrigger = focusTrigger,
@@ -342,7 +338,7 @@ fun AttendanceScreen(
                                     Box(Modifier.size(6.5.dp).clip(CircleShape).background(c.emerald))
                                     Text("WAKTU SERVER WIB", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp, color = c.inkSecondary)
                                 }
-                                Text(clockText, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = c.ink)
+                                LiveWibClockText(color = c.ink)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 if (statusData != null) {
@@ -619,6 +615,18 @@ fun AttendanceScreen(
     }
 }
 
+@Composable
+private fun LiveWibClockText(color: Color) {
+    var clockText by remember { mutableStateOf(FormatHelper.nowClockWib()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            clockText = FormatHelper.nowClockWib()
+            delay(1000L)
+        }
+    }
+    Text(clockText, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = color)
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun GeofenceStreetMapHeroCard(
@@ -626,6 +634,7 @@ private fun GeofenceStreetMapHeroCard(
     officeLat: Double,
     officeLon: Double,
     radiusMeters: Double,
+    isPaused: Boolean,
     isFollowingUser: Boolean,
     focusMode: String,
     focusTrigger: Int,
@@ -651,6 +660,11 @@ private fun GeofenceStreetMapHeroCard(
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var mapReady by remember { mutableStateOf(false) }
+
+    LaunchedEffect(webViewRef, isPaused) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        if (isPaused) wv.onPause() else wv.onResume()
+    }
 
     LaunchedEffect(mapReady, locState.latitude, locState.longitude, officeLat, officeLon, radiusMeters, isInRadius, isFollowingUser, focusMode, focusTrigger) {
         val wv = webViewRef ?: return@LaunchedEffect

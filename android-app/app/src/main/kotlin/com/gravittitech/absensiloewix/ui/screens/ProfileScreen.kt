@@ -284,13 +284,28 @@ fun ProfileScreen(
                             )
                         }
 
-                        faceStatus?.takeIf { it.isActive }?.let { fv ->
+                        faceStatus?.let { fv ->
                             HorizontalDivider(color = c.border)
                             val stColor = when {
                                 fv.isApproved -> c.emerald
                                 fv.isPending -> c.warning
                                 fv.isRejected -> c.danger
                                 else -> c.cerulean
+                            }
+                            val badgeBg = when {
+                                fv.isStrict -> c.ceruleanTint
+                                fv.isActive -> c.warningTint
+                                else -> c.surfaceMuted
+                            }
+                            val badgeFg = when {
+                                fv.isStrict -> c.cerulean
+                                fv.isActive -> c.warning
+                                else -> c.inkSecondary
+                            }
+                            val badgeLabel = when {
+                                fv.isStrict -> "WAJIB"
+                                fv.isActive -> "UJI COBA"
+                                else -> "NONAKTIF"
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(
@@ -310,12 +325,12 @@ fun ProfileScreen(
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text("Verifikasi Wajah Absen", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
-                                        Surface(shape = CircleShape, color = if (fv.isStrict) c.ceruleanTint else c.warningTint) {
+                                        Surface(shape = CircleShape, color = badgeBg) {
                                             Text(
-                                                text = if (fv.isStrict) "WAJIB" else "UJI COBA",
+                                                text = badgeLabel,
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                color = if (fv.isStrict) c.cerulean else c.warning,
+                                                color = badgeFg,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -331,7 +346,7 @@ fun ProfileScreen(
                                         color = c.inkSecondary
                                     )
                                 }
-                                if (fv.mustEnroll) {
+                                if (fv.mustEnroll || (!fv.isApproved && !fv.isPending)) {
                                     Surface(
                                         modifier = Modifier
                                             .clip(CircleShape)

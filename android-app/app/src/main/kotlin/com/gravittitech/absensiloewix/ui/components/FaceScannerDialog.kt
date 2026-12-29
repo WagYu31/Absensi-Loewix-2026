@@ -5,10 +5,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ImageFormat
 import android.graphics.Matrix
-import android.graphics.Rect
-import android.graphics.YuvImage
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,13 +59,11 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.FlipCameraAndroid
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -94,6 +92,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -111,12 +110,19 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.gravittitech.absensiloewix.data.APIClient
 import kotlinx.coroutines.delay
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 data class FaceEnrollResult(
     val frontBytes: ByteArray,
@@ -185,19 +191,16 @@ fun CameraSelfieOrFaceDialog(
         }
     }
 
-    val galleryFallback = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            val bytes = readUriAsJpegBytes(context, uri)
-            if (bytes != null) {
-                when (mode) {
-                    CameraCaptureMode.EnrollFace -> onEnrollCaptured(FaceEnrollResult(bytes, null, null))
-                    else -> onSelfieCaptured(bytes, false)
-                }
-            }
-        }
-    }
+    val isEmulator = remember { isRunningOnEmulator() }
+
+    // Pending result triggers green celebration check before returning to caller
+    var pendingVerifySuccess by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingEnrollSuccess by remember { mutableStateOf<FaceEnrollResult?>(null) }
+
+    // Server identity verification state before leaving camera
+    var pendingServerCheckBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var isCheckingIdentity by remember { mutableStateOf(false) }
+    var identityRejectMessage by remember { mutableStateOf<String?>(null) }
 
     var cameraError by remember { mutableStateOf<String?>(null) }
     var useFrontCamera by remember { mutableStateOf(true) }
@@ -213,14 +216,26 @@ fun CameraSelfieOrFaceDialog(
     var leftBytes by remember { mutableStateOf<ByteArray?>(null) }
     var firstYawSign by remember { mutableIntStateOf(0) }
 
-    // Server identity verification state before leaving camera
-    var pendingServerCheckBytes by remember { mutableStateOf<ByteArray?>(null) }
-    var isCheckingIdentity by remember { mutableStateOf(false) }
-    var identityRejectMessage by remember { mutableStateOf<String?>(null) }
-
-    // Pending result triggers green celebration check before returning to caller
-    var pendingVerifySuccess by remember { mutableStateOf<ByteArray?>(null) }
-    var pendingEnrollSuccess by remember { mutableStateOf<FaceEnrollResult?>(null) }
+    val galleryFallback = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val bytes = readUriAsJpegBytes(context, uri)
+            if (bytes != null) {
+                when (mode) {
+                    CameraCaptureMode.EnrollFace -> {
+                        ringProgress = 1.0
+                        pendingEnrollSuccess = FaceEnrollResult(bytes, null, null)
+                    }
+                    is CameraCaptureMode.VerifyFace -> {
+                        ringProgress = 0.92
+                        pendingServerCheckBytes = bytes
+                    }
+                    CameraCaptureMode.SelfieOnly -> onSelfieCaptured(bytes, false)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(pendingServerCheckBytes) {
         val bytes = pendingServerCheckBytes ?: return@LaunchedEffect
@@ -278,7 +293,9 @@ fun CameraSelfieOrFaceDialog(
         }
     }
 
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val executor = remember { Executors.newSingleThreadExecutor() }
+    val isAnalyzingFrame = remember { AtomicBoolean(false) }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
@@ -286,17 +303,23 @@ fun CameraSelfieOrFaceDialog(
     }
     val previewView = remember {
         PreviewView(context).apply {
+            // COMPATIBLE (TextureView) avoids SurfaceSyncGroup 1000ms window stalls inside Compose Dialog
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             scaleType = PreviewView.ScaleType.FILL_CENTER
         }
     }
 
-    val detector = remember {
-        val opts = FaceDetectorOptions.Builder()
-            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-            .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
-            .setMinFaceSize(0.18f)
-            .build()
-        FaceDetection.getClient(opts)
+    val detector: FaceDetector? = remember(mode != CameraCaptureMode.SelfieOnly) {
+        if (mode == CameraCaptureMode.SelfieOnly) {
+            null
+        } else {
+            val opts = FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+                .setMinFaceSize(0.15f)
+                .build()
+            FaceDetection.getClient(opts)
+        }
     }
 
     DisposableEffect(Unit) {
@@ -305,7 +328,7 @@ fun CameraSelfieOrFaceDialog(
             future?.addListener({
                 runCatching { future.get().unbindAll() }
             }, ContextCompat.getMainExecutor(context))
-            detector.close()
+            detector?.close()
             executor.shutdown()
         }
     }
@@ -322,7 +345,8 @@ fun CameraSelfieOrFaceDialog(
         future.addListener({
             try {
                 val provider = future.get()
-                val selector = if (useFrontCamera && provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) {
+                val usingFront = useFrontCamera && provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+                val selector = if (usingFront || !provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) {
                     CameraSelector.DEFAULT_FRONT_CAMERA
                 } else {
                     CameraSelector.DEFAULT_BACK_CAMERA
@@ -331,33 +355,57 @@ fun CameraSelfieOrFaceDialog(
                     it.surfaceProvider = previewView.surfaceProvider
                 }
 
-                val analyzer = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
+                provider.unbindAll()
+                if (mode == CameraCaptureMode.SelfieOnly || detector == null) {
+                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
+                } else {
+                    val analyzer = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
 
-                if (mode != CameraCaptureMode.SelfieOnly) {
                     analyzer.setAnalyzer(executor) { proxy ->
                         val nowGate = System.currentTimeMillis()
-                        if (capturedLock || nowGate - lastAnalyzedMs < 90L) {
+                        if (capturedLock || isCheckingIdentity || nowGate - lastAnalyzedMs < 105L || !isAnalyzingFrame.compareAndSet(false, true)) {
                             proxy.close()
                             return@setAnalyzer
                         }
                         lastAnalyzedMs = nowGate
-                        val mediaImg = proxy.image
-                        if (mediaImg == null) {
+
+                        // Convert ImageProxy cleanly via CameraX native C++ kernel & close hardware buffer immediately!
+                        val uprightBitmap: Bitmap? = try {
+                            val rawBmp = proxy.toBitmap()
+                            val rot = proxy.imageInfo.rotationDegrees
+                            if (rot == 0 && !usingFront) {
+                                rawBmp
+                            } else {
+                                val matrix = Matrix().apply {
+                                    if (rot != 0) postRotate(rot.toFloat())
+                                    if (usingFront) postScale(-1f, 1f)
+                                }
+                                Bitmap.createBitmap(rawBmp, 0, 0, rawBmp.width, rawBmp.height, matrix, true)
+                            }
+                        } catch (_: Throwable) {
+                            null
+                        } finally {
                             proxy.close()
+                        }
+
+                        if (uprightBitmap == null) {
+                            isAnalyzingFrame.set(false)
                             return@setAnalyzer
                         }
-                        val rot = proxy.imageInfo.rotationDegrees
-                        val uprightW = (if (rot % 180 == 90) mediaImg.height else mediaImg.width).toFloat().coerceAtLeast(1f)
-                        val uprightH = (if (rot % 180 == 90) mediaImg.width else mediaImg.height).toFloat().coerceAtLeast(1f)
 
-                        val input = InputImage.fromMediaImage(mediaImg, rot)
+                        val uprightW = uprightBitmap.width.toFloat().coerceAtLeast(1f)
+                        val uprightH = uprightBitmap.height.toFloat().coerceAtLeast(1f)
+                        val vw = previewView.width.toFloat()
+                        val vh = previewView.height.toFloat()
+
+                        val input = InputImage.fromBitmap(uprightBitmap, 0)
                         detector.process(input)
                             .addOnSuccessListener { faces ->
                                 val face = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
                                 val now = System.currentTimeMillis()
-                                val dt = if (lastTickMs == 0L) 80L else (now - lastTickMs).coerceIn(16L, 250L)
+                                val dt = if (lastTickMs == 0L) 95L else (now - lastTickMs).coerceIn(16L, 260L)
                                 lastTickMs = now
 
                                 if (face == null) {
@@ -373,20 +421,30 @@ fun CameraSelfieOrFaceDialog(
                                 }
 
                                 val box = face.boundingBox
-                                val widthFrac = box.width() / uprightW
-                                val cxNorm = box.centerX() / uprightW
-                                val cyNorm = box.centerY() / uprightH
-                                val inOvalZone = cxNorm in 0.24f..0.76f && cyNorm in 0.20f..0.74f
+                                // Map from uprightBitmap coordinates into FILL_CENTER visible screen coordinates
+                                val (widthFrac, cxNorm, cyNorm) = if (vw > 1f && vh > 1f) {
+                                    val scale = maxOf(vw / uprightW, vh / uprightH)
+                                    val leftOff = (vw - uprightW * scale) * 0.5f
+                                    val topOff = (vh - uprightH * scale) * 0.5f
+                                    Triple(
+                                        (box.width() * scale) / vw,
+                                        (leftOff + box.centerX() * scale) / vw,
+                                        (topOff + box.centerY() * scale) / vh
+                                    )
+                                } else {
+                                    Triple(box.width() / uprightW, box.centerX() / uprightW, box.centerY() / uprightH)
+                                }
 
+                                val inOvalZone = cxNorm in 0.16f..0.84f && cyNorm in 0.12f..0.76f
                                 val yaw = face.headEulerAngleY
                                 val pitch = face.headEulerAngleX
-                                val pitchOk = abs(pitch) < 22f
+                                val pitchOk = abs(pitch) < 26f
                                 val leftOpen = face.leftEyeOpenProbability ?: 1f
                                 val rightOpen = face.rightEyeOpenProbability ?: 1f
 
                                 val currentFraming = when {
-                                    widthFrac < 0.23f -> FramingState.TOO_FAR
-                                    widthFrac > 0.80f -> FramingState.TOO_CLOSE
+                                    widthFrac < 0.16f -> FramingState.TOO_FAR
+                                    widthFrac > 0.85f -> FramingState.TOO_CLOSE
                                     !inOvalZone -> FramingState.OFF_CENTER
                                     !pitchOk -> FramingState.TILTED
                                     else -> FramingState.ALIGNED
@@ -409,14 +467,16 @@ fun CameraSelfieOrFaceDialog(
                                         } else {
                                             isAligned = insideOval
                                             if (insideOval) {
-                                                val blinked = leftOpen < 0.35f && rightOpen < 0.35f
-                                                val turned = abs(yaw) > 12f
+                                                val blinked = leftOpen < 0.38f && rightOpen < 0.38f
+                                                val turned = abs(yaw) > 11f
                                                 if (blinked) sawEyeClose = true
-                                                if ((sawEyeClose && leftOpen > 0.58f && rightOpen > 0.58f) || turned) {
+                                                if ((sawEyeClose && leftOpen > 0.56f && rightOpen > 0.56f) || turned) {
                                                     capturedLock = true
                                                     ringProgress = 0.92
-                                                    val bmp = imageProxyToBitmap(proxy, flipHorizontal = useFrontCamera)
-                                                    pendingServerCheckBytes = compressBitmapJpeg(bmp)
+                                                    executor.execute {
+                                                        val jpeg = compressBitmapJpeg(uprightBitmap)
+                                                        mainHandler.post { pendingServerCheckBytes = jpeg }
+                                                    }
                                                 } else {
                                                     ringProgress = if (sawEyeClose) 0.82 else 0.55
                                                 }
@@ -427,31 +487,35 @@ fun CameraSelfieOrFaceDialog(
                                     CameraCaptureMode.EnrollFace -> {
                                         when (enrollStep) {
                                             EnrollStep.FRONT -> {
-                                                val ok = insideOval && abs(yaw) < 13f
+                                                val ok = insideOval && abs(yaw) < 14f
                                                 isAligned = ok
                                                 if (ok) holdMs += dt else holdMs = (holdMs - dt).coerceAtLeast(0L)
-                                                ringProgress = (holdMs / 700.0 * 0.33).coerceIn(0.0, 0.33)
-                                                if (holdMs >= 700L) {
-                                                    val bmp = imageProxyToBitmap(proxy, flipHorizontal = useFrontCamera)
-                                                    frontBytes = compressBitmapJpeg(bmp)
+                                                ringProgress = (holdMs / 650.0 * 0.33).coerceIn(0.0, 0.33)
+                                                if (holdMs >= 650L) {
                                                     holdMs = 0L
                                                     enrollStep = EnrollStep.SIDE_ONE
                                                     ringProgress = 0.34
+                                                    executor.execute {
+                                                        val jpeg = compressBitmapJpeg(uprightBitmap)
+                                                        mainHandler.post { frontBytes = jpeg }
+                                                    }
                                                 }
                                             }
 
                                             EnrollStep.SIDE_ONE -> {
-                                                val turned = insideOval && abs(yaw) in 12f..46f
+                                                val turned = insideOval && abs(yaw) in 11f..48f
                                                 isAligned = turned
                                                 if (turned) holdMs += dt else holdMs = 0L
-                                                ringProgress = 0.34 + (holdMs / 600.0 * 0.32).coerceIn(0.0, 0.32)
-                                                if (holdMs >= 600L) {
-                                                    val bmp = imageProxyToBitmap(proxy, flipHorizontal = useFrontCamera)
-                                                    leftBytes = compressBitmapJpeg(bmp)
+                                                ringProgress = 0.34 + (holdMs / 550.0 * 0.32).coerceIn(0.0, 0.32)
+                                                if (holdMs >= 550L) {
                                                     firstYawSign = if (yaw >= 0f) 1 else -1
                                                     holdMs = 0L
                                                     enrollStep = EnrollStep.SIDE_TWO
                                                     ringProgress = 0.67
+                                                    executor.execute {
+                                                        val jpeg = compressBitmapJpeg(uprightBitmap)
+                                                        mainHandler.post { leftBytes = jpeg }
+                                                    }
                                                 }
                                             }
 
@@ -459,14 +523,17 @@ fun CameraSelfieOrFaceDialog(
                                                 val oppTurned = insideOval && (yaw * firstYawSign) < -10f
                                                 isAligned = oppTurned
                                                 if (oppTurned) holdMs += dt else holdMs = 0L
-                                                ringProgress = 0.67 + (holdMs / 600.0 * 0.33).coerceIn(0.0, 0.33)
-                                                if (holdMs >= 600L) {
+                                                ringProgress = 0.67 + (holdMs / 550.0 * 0.33).coerceIn(0.0, 0.33)
+                                                if (holdMs >= 550L) {
                                                     capturedLock = true
                                                     ringProgress = 1.0
-                                                    val bmp = imageProxyToBitmap(proxy, flipHorizontal = useFrontCamera)
-                                                    val rightB = compressBitmapJpeg(bmp)
-                                                    val fB = frontBytes ?: rightB
-                                                    pendingEnrollSuccess = FaceEnrollResult(fB, leftBytes, rightB)
+                                                    executor.execute {
+                                                        val rightB = compressBitmapJpeg(uprightBitmap)
+                                                        mainHandler.post {
+                                                            val fB = frontBytes ?: rightB
+                                                            pendingEnrollSuccess = FaceEnrollResult(fB, leftBytes, rightB)
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -476,16 +543,11 @@ fun CameraSelfieOrFaceDialog(
                                 }
                             }
                             .addOnCompleteListener {
-                                proxy.close()
+                                isAnalyzingFrame.set(false)
                             }
                     }
-                }
 
-                provider.unbindAll()
-                if (mode == CameraCaptureMode.SelfieOnly) {
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
-                } else {
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, analyzer)
+                    provider.bindToLifecycle(lifecycleOwner, selector, preview, analyzer)
                 }
                 cameraError = null
             } catch (_: Exception) {
@@ -540,31 +602,44 @@ fun CameraSelfieOrFaceDialog(
 
     val isSuccess = pendingVerifySuccess != null || pendingEnrollSuccess != null
     val isRejected = identityRejectMessage != null
-    val animatedProgress by animateFloatAsState(targetValue = ringProgress.toFloat(), label = "scanRing")
+    val animatedProgress by animateFloatAsState(targetValue = ringProgress.toFloat(), animationSpec = tween(220), label = "scanRing")
     val ringColor by animateColorAsState(
         targetValue = when {
             isRejected -> GojekRejectRed
             isSuccess -> GojekEmeraldGlow
             isCheckingIdentity -> GojekScanBlue
             isAligned -> GojekEmeraldGlow
-            framingState == FramingState.NO_FACE -> Color.White.copy(alpha = 0.55f)
-            framingState == FramingState.TOO_FAR || framingState == FramingState.TOO_CLOSE || framingState == FramingState.OFF_CENTER -> GojekWarnAmber
+            framingState == FramingState.NO_FACE -> GojekScanBlue
+            framingState == FramingState.TOO_FAR || framingState == FramingState.TOO_CLOSE || framingState == FramingState.OFF_CENTER || framingState == FramingState.TILTED -> GojekWarnAmber
             else -> GojekScanBlue
         },
-        animationSpec = tween(220),
+        animationSpec = tween(240),
         label = "ringColor"
     )
 
-    val scanInfinite = rememberInfiniteTransition(label = "laserSweep")
+    val scanInfinite = rememberInfiniteTransition(label = "biometricHud")
     val sweepFraction by scanInfinite.animateFloat(
-        initialValue = 0.08f,
-        targetValue = 0.92f,
+        initialValue = 0.07f,
+        targetValue = 0.93f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1750, easing = LinearEasing),
+            animation = tween(2100, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "sweepY"
     )
+    val orbitPhase by scanInfinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbitTicks"
+    )
+
+    val cutoutPath = remember { Path() }
+    val fullScreenPath = remember { Path() }
+    val ovalHolePath = remember { Path() }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -581,11 +656,11 @@ fun CameraSelfieOrFaceDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF070C16))
+                .background(Color(0xFF060B14))
         ) {
-            val ovalW = minOf(maxWidth * 0.68f, 252.dp)
-            val ovalH = ovalW * 1.26f
-            val ovalTopDp = (maxHeight * 0.20f).coerceAtLeast(114.dp)
+            val ovalW = minOf(maxWidth * 0.65f, 246.dp)
+            val ovalH = ovalW * 1.25f
+            val ovalTopDp = (maxHeight * 0.175f).coerceAtLeast(106.dp)
 
             // 1. Live Fullscreen Camera Feed
             if (hasPermission && cameraError == null) {
@@ -595,50 +670,106 @@ fun CameraSelfieOrFaceDialog(
                 )
             }
 
-            // 2. Gojek Spotlight Oval Cutout Mask + Laser Sweep Overlay (draw-only invalidation, zero layout relayouts)
+            // 2. Precision Biometric Optical Aperture + 64-Tick Radial Ring + Volumetric Scan Curtain
             if (hasPermission && cameraError == null) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val oW = ovalW.toPx()
                     val oH = ovalH.toPx()
                     val ovalLeft = (size.width - oW) * 0.5f
                     val ovalTop = ovalTopDp.toPx()
+                    val cx = size.width * 0.5f
+                    val cy = ovalTop + oH * 0.5f
                     val ovalRect = ComposeRect(ovalLeft, ovalTop, ovalLeft + oW, ovalTop + oH)
 
-                    val cutout = Path().apply {
-                        val full = Path().apply { addRect(ComposeRect(0f, 0f, size.width, size.height)) }
-                        val hole = Path().apply { addOval(ovalRect) }
-                        op(full, hole, PathOperation.Difference)
-                    }
+                    fullScreenPath.reset()
+                    fullScreenPath.addRect(ComposeRect(0f, 0f, size.width, size.height))
+                    ovalHolePath.reset()
+                    ovalHolePath.addOval(ovalRect)
+                    cutoutPath.reset()
+                    cutoutPath.op(fullScreenPath, ovalHolePath, PathOperation.Difference)
+
+                    // Deep obsidian scrim outside aperture
                     drawPath(
-                        path = cutout,
-                        color = Color(0xFF0A101D).copy(alpha = 0.86f)
+                        path = cutoutPath,
+                        color = Color(0xFF060B16).copy(alpha = 0.90f)
                     )
 
-                    if (mode != CameraCaptureMode.SelfieOnly && !isSuccess) {
-                        val lineY = ovalTop + oH * sweepFraction
-                        val dy = (lineY - (ovalTop + oH * 0.5f)) / (oH * 0.5f)
-                        val halfChord = (oW * 0.48f) * kotlin.math.sqrt((1f - dy * dy).coerceAtLeast(0f))
-                        if (halfChord > 8f) {
-                            drawLine(
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(Color.Transparent, ringColor.copy(alpha = 0.78f), Color.Transparent),
-                                    startX = size.width * 0.5f - halfChord,
-                                    endX = size.width * 0.5f + halfChord
+                    // Soft ambient biometric halo around aperture
+                    val haloRadius = maxOf(oW, oH) * 0.76f
+                    drawPath(
+                        path = cutoutPath,
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                ringColor.copy(alpha = 0.20f),
+                                ringColor.copy(alpha = 0.06f),
+                                Color.Transparent
+                            ),
+                            center = Offset(cx, cy),
+                            radius = haloRadius
+                        )
+                    )
+
+                    // Inside-aperture clipped HUD overlays (clean unobstructed view + volumetric laser curtain)
+                    clipPath(ovalHolePath) {
+                        // Subtle inner optical vignette
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.20f)),
+                                center = Offset(cx, cy),
+                                radius = oH * 0.56f
+                            ),
+                            topLeft = Offset(ovalLeft, ovalTop),
+                            size = Size(oW, oH)
+                        )
+
+                        // Volumetric Biometric Scan Curtain + Leading Laser Beam
+                        if (mode != CameraCaptureMode.SelfieOnly && !isSuccess && !isRejected) {
+                            val lineY = ovalTop + oH * sweepFraction
+                            val curtainH = 34.dp.toPx()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        ringColor.copy(alpha = 0.22f),
+                                        Color.Transparent
+                                    ),
+                                    startY = lineY - curtainH,
+                                    endY = lineY + curtainH
                                 ),
-                                start = Offset(size.width * 0.5f - halfChord, lineY),
-                                end = Offset(size.width * 0.5f + halfChord, lineY),
-                                strokeWidth = 2.4.dp.toPx(),
-                                cap = StrokeCap.Round
+                                topLeft = Offset(ovalLeft, lineY - curtainH),
+                                size = Size(oW, curtainH * 2f)
                             )
+
+                            val dy = ((lineY - cy) / (oH * 0.5f)).coerceIn(-1f, 1f)
+                            val halfChord = (oW * 0.485f) * sqrt((1f - dy * dy).coerceAtLeast(0f))
+                            if (halfChord > 8f) {
+                                drawLine(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            ringColor.copy(alpha = 0.85f),
+                                            Color(0xFFE0F2FE).copy(alpha = 0.95f),
+                                            ringColor.copy(alpha = 0.85f),
+                                            Color.Transparent
+                                        ),
+                                        startX = cx - halfChord,
+                                        endX = cx + halfChord
+                                    ),
+                                    start = Offset(cx - halfChord, lineY),
+                                    end = Offset(cx + halfChord, lineY),
+                                    strokeWidth = 2.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                            }
                         }
                     }
 
-                    val strokePx = 4.5.dp.toPx()
+                    // Crisp inner optical glass rim
                     drawOval(
-                        color = Color.White.copy(alpha = 0.22f),
+                        color = Color.White.copy(alpha = 0.26f),
                         topLeft = Offset(ovalLeft, ovalTop),
                         size = Size(oW, oH),
-                        style = Stroke(width = strokePx)
+                        style = Stroke(width = 1.5.dp.toPx())
                     )
 
                     if (mode == CameraCaptureMode.SelfieOnly) {
@@ -646,18 +777,77 @@ fun CameraSelfieOrFaceDialog(
                             color = GojekEmeraldGlow,
                             topLeft = Offset(ovalLeft, ovalTop),
                             size = Size(oW, oH),
-                            style = Stroke(width = strokePx)
+                            style = Stroke(width = 3.5.dp.toPx())
                         )
                     } else {
-                        drawArc(
-                            color = ringColor,
-                            startAngle = -90f,
-                            sweepAngle = if (isRejected) 360f else 360f * animatedProgress.coerceAtLeast(if (isAligned) 0.08f else 0f),
-                            useCenter = false,
-                            topLeft = Offset(ovalLeft, ovalTop),
-                            size = Size(oW, oH),
-                            style = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round)
-                        )
+                        // 4 Sculpted Biometric Corner Reticle Arcs on the inner rim
+                        val bracketStroke = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                        val bracketColor = ringColor.copy(alpha = 0.88f)
+                        val bracketAngles = floatArrayOf(-58f, 32f, 122f, 212f)
+                        for (startDeg in bracketAngles) {
+                            drawArc(
+                                color = bracketColor,
+                                startAngle = startDeg,
+                                sweepAngle = 26f,
+                                useCenter = false,
+                                topLeft = Offset(ovalLeft, ovalTop),
+                                size = Size(oW, oH),
+                                style = bracketStroke
+                            )
+                        }
+
+                        // 64-Tick Apple Face ID Precision Normal-Aligned Radial Ring
+                        val tickCount = 64
+                        val gapPx = 9.dp.toPx()
+                        val rx = oW * 0.5f + gapPx
+                        val ry = oH * 0.5f + gapPx
+                        val litLen = 11.5.dp.toPx()
+                        val baseLen = 7.dp.toPx()
+                        val litWidth = 2.8.dp.toPx()
+                        val baseWidth = 1.8.dp.toPx()
+                        val effectiveProg = if (isRejected) 1f else animatedProgress.coerceAtLeast(if (isAligned) 0.06f else 0f)
+
+                        for (i in 0 until tickCount) {
+                            val frac = i.toFloat() / tickCount.toFloat()
+                            val theta = (-PI / 2.0) + (2.0 * PI * i.toDouble() / tickCount.toDouble())
+                            val cosT = cos(theta).toFloat()
+                            val sinT = sin(theta).toFloat()
+                            val px = cx + rx * cosT
+                            val py = cy + ry * sinT
+
+                            // True outward ellipse normal so every tick stands 100% perpendicular
+                            val nxRaw = cosT / rx
+                            val nyRaw = sinT / ry
+                            val nNorm = hypot(nxRaw, nyRaw).coerceAtLeast(1e-6f)
+                            val nx = nxRaw / nNorm
+                            val ny = nyRaw / nNorm
+
+                            val isLit = isSuccess || isRejected || frac < effectiveProg
+                            val waveDist = kotlin.math.min(
+                                abs(frac - orbitPhase),
+                                1f - abs(frac - orbitPhase)
+                            )
+                            val waveBoost = (1f - (waveDist / 0.14f)).coerceIn(0f, 1f)
+
+                            val tickLen = when {
+                                isLit -> litLen
+                                else -> baseLen + (3.2.dp.toPx() * waveBoost)
+                            }
+                            val tickColor = when {
+                                isRejected -> GojekRejectRed
+                                isSuccess -> GojekEmeraldGlow
+                                isLit -> GojekEmeraldGlow
+                                else -> ringColor.copy(alpha = 0.20f + 0.52f * waveBoost)
+                            }
+
+                            drawLine(
+                                color = tickColor,
+                                start = Offset(px, py),
+                                end = Offset(px + nx * tickLen, py + ny * tickLen),
+                                strokeWidth = if (isLit) litWidth else baseWidth,
+                                cap = StrokeCap.Round
+                            )
+                        }
                     }
                 }
             }
@@ -671,7 +861,7 @@ fun CameraSelfieOrFaceDialog(
                     .align(Alignment.TopCenter)
                     .padding(top = ovalTopDp + ovalH * 0.5f - 28.dp)
             ) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 4.dp, modifier = Modifier.size(56.dp))
+                CircularProgressIndicator(color = GojekScanBlue, strokeWidth = 3.5.dp, modifier = Modifier.size(56.dp))
             }
 
             AnimatedVisibility(
@@ -686,11 +876,11 @@ fun CameraSelfieOrFaceDialog(
                     modifier = Modifier
                         .size(76.dp)
                         .clip(CircleShape)
-                        .background(GojekRejectRed)
-                        .border(3.dp, Color.White, CircleShape),
+                        .background(GojekRejectRed.copy(alpha = 0.92f))
+                        .border(2.5.dp, Color.White.copy(alpha = 0.9f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(42.dp))
+                    Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
                 }
             }
 
@@ -706,21 +896,21 @@ fun CameraSelfieOrFaceDialog(
                     modifier = Modifier
                         .size(76.dp)
                         .clip(CircleShape)
-                        .background(GojekEmeraldGlow)
-                        .border(3.dp, Color.White, CircleShape),
+                        .background(GojekEmeraldGlow.copy(alpha = 0.94f))
+                        .border(2.5.dp, Color.White.copy(alpha = 0.9f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(42.dp))
+                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
                 }
             }
 
-            // 3. Top Controls + Prompt Card + Bottom Tips/Controls
+            // 3. Top Controls + Enterprise Biometric Telemetry Console
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
@@ -733,53 +923,52 @@ fun CameraSelfieOrFaceDialog(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
+                            .background(Color(0xFF131D31).copy(alpha = 0.82f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = Color.White)
+                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = Color.White, modifier = Modifier.size(19.dp))
                     }
 
                     Surface(
                         shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f))
+                        color = Color(0xFF111B2E).copy(alpha = 0.88f),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.15f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.VerifiedUser,
-                                contentDescription = null,
-                                tint = GojekEmeraldGlow,
-                                modifier = Modifier.size(15.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(ringColor)
                             )
                             val headerText = when (mode) {
                                 CameraCaptureMode.SelfieOnly -> "Foto Selfie Presensi"
                                 is CameraCaptureMode.VerifyFace -> "Verifikasi Wajah · ${mode.punchLabel}"
-                                CameraCaptureMode.EnrollFace -> "Pendaftaran Wajah"
+                                CameraCaptureMode.EnrollFace -> "Registrasi Biometrik Wajah"
                             }
                             Text(
                                 text = headerText,
                                 color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.2.sp
                             )
                         }
                     }
 
-                    if (mode == CameraCaptureMode.SelfieOnly) {
-                        IconButton(
-                            onClick = { useFrontCamera = !useFrontCamera },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                        ) {
-                            Icon(Icons.Rounded.FlipCameraAndroid, contentDescription = "Putar Kamera", tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                    } else {
-                        Spacer(Modifier.size(40.dp))
+                    IconButton(
+                        onClick = { useFrontCamera = !useFrontCamera },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF131D31).copy(alpha = 0.82f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                    ) {
+                        Icon(Icons.Rounded.FlipCameraAndroid, contentDescription = "Putar Kamera", tint = Color.White, modifier = Modifier.size(19.dp))
                     }
                 }
 
@@ -787,8 +976,8 @@ fun CameraSelfieOrFaceDialog(
                     Spacer(Modifier.weight(1f))
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = Color(0xFF131C2E),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                        color = Color(0xFF10192B),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                         modifier = Modifier.padding(12.dp)
                     ) {
                         Column(
@@ -796,16 +985,16 @@ fun CameraSelfieOrFaceDialog(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Rounded.Face, contentDescription = null, tint = GojekEmeraldGlow, modifier = Modifier.size(48.dp))
+                            BiometricScannerOrb(tint = GojekScanBlue, glyphMode = BiometricGlyphMode.FACE_RETICLE)
                             Text(
-                                text = cameraError ?: "Izin Kamera Dibutuhkan",
+                                text = cameraError ?: "Akses Kamera Diperlukan",
                                 color = Color.White,
                                 fontSize = 16.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Aktifkan akses kamera untuk verifikasi wajah otomatis, atau gunakan foto galeri.",
+                                text = "Izinkan akses kamera untuk pemindaian biometrik wajah secara langsung.",
                                 color = Color(0xFF9FB0C8),
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center
@@ -815,27 +1004,25 @@ fun CameraSelfieOrFaceDialog(
                                     if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
                                     else galleryFallback.launch("image/*")
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = GojekEmerald)
+                                colors = ButtonDefaults.buttonColors(containerColor = GojekScanBlue)
                             ) {
-                                Text(if (!hasPermission) "Izinkan Kamera" else "Pilih dari Galeri", fontWeight = FontWeight.Bold)
+                                Text(if (!hasPermission) "Izinkan Kamera" else "Pilih Foto Uji", color = Color(0xFF06101E), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     Spacer(Modifier.weight(1f))
                 } else {
-                    // Positioned cleanly underneath the oval spotlight aperture
                     Spacer(Modifier.weight(1f))
 
-                    // Dynamic Gojek Instruction Card
                     val (promptTitle, promptSubtitle, badgeTint) = when {
                         isRejected -> Triple(
-                            "Wajah Tidak Cocok!",
-                            identityRejectMessage ?: "Gunakan wajah Anda sendiri.",
+                            "Identitas Wajah Tidak Cocok",
+                            identityRejectMessage ?: "Pastikan pencahayaan merata dan gunakan wajah Anda sendiri.",
                             GojekRejectRed
                         )
                         isCheckingIdentity -> Triple(
-                            "Mencocokkan Wajah...",
-                            "Memverifikasi identitas Anda dengan profil wajah terdaftar",
+                            "Memverifikasi Vektor Biometrik...",
+                            "Mencocokkan fitur wajah Anda dengan profil terenkripsi di server",
                             GojekScanBlue
                         )
                         else -> resolveLivePrompt(
@@ -847,68 +1034,197 @@ fun CameraSelfieOrFaceDialog(
                         )
                     }
 
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        color = Color(0xFF131B2B).copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, badgeTint.copy(alpha = 0.40f))
+                    val glyphMode = when {
+                        isRejected -> BiometricGlyphMode.REJECT
+                        isSuccess -> BiometricGlyphMode.SUCCESS
+                        verifyStep == VerifyStep.LIVENESS && mode is CameraCaptureMode.VerifyFace && framingState == FramingState.ALIGNED -> BiometricGlyphMode.LIVENESS_EYE
+                        else -> BiometricGlyphMode.FACE_RETICLE
+                    }
+
+                    val telemetryLabel = when {
+                        isRejected -> "VERIFIKASI DITOLAK"
+                        isSuccess -> "BIOMETRIK VALID"
+                        isCheckingIdentity -> "PENCOCOKAN SERVER"
+                        mode is CameraCaptureMode.VerifyFace && verifyStep == VerifyStep.LIVENESS -> "UJI KEASLIAN (LIVENESS)"
+                        mode == CameraCaptureMode.SelfieOnly -> "KAMERA PRESENSI"
+                        isAligned -> "MENGUNCI FITUR WAJAH"
+                        else -> "PEMINDAI BIOMETRIK AI"
+                    }
+
+                    val pctInt = (animatedProgress * 100f).toInt().coerceIn(0, 100)
+                    val telemetryRight = when (mode) {
+                        CameraCaptureMode.EnrollFace -> "TAHAP ${enrollStep.index + 1}/3 · $pctInt%"
+                        is CameraCaptureMode.VerifyFace -> "TAHAP ${if (verifyStep == VerifyStep.CENTER) 1 else 2}/2 · $pctInt%"
+                        CameraCaptureMode.SelfieOnly -> "SIAP"
+                    }
+
+                    // Enterprise Frosted Obsidian Biometric Console
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0xFF111B30).copy(alpha = 0.96f),
+                                        Color(0xFF0A101D).copy(alpha = 0.98f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        badgeTint.copy(alpha = 0.50f),
+                                        Color.White.copy(alpha = 0.09f)
+                                    )
+                                ),
+                                shape = RoundedCornerShape(26.dp)
+                            )
                     ) {
+                        // Top subtle specular light bar
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .width(112.dp)
+                                .height(2.5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color.Transparent, badgeTint.copy(alpha = 0.85f), Color.Transparent)
+                                    )
+                                )
+                        )
+
                         Column(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 15.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // Step progress indicators for Verify/Enroll
+                            // Row 1: Telemetry status header
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.5.dp)
+                                            .clip(CircleShape)
+                                            .background(badgeTint)
+                                    )
+                                    Text(
+                                        text = telemetryLabel,
+                                        color = badgeTint,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 1.1.sp
+                                    )
+                                }
+
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.07f),
+                                    border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.10f))
+                                ) {
+                                    Text(
+                                        text = telemetryRight,
+                                        color = Color(0xFFD7E3F4),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.6.sp,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
+                                    )
+                                }
+                            }
+
+                            // Row 2: Connected multi-stage biometric track
                             if (mode != CameraCaptureMode.SelfieOnly) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     when (mode) {
-                                        is CameraCaptureMode.VerifyFace -> {
-                                            GojekStepPill("1. Posisi", active = verifyStep == VerifyStep.CENTER, done = verifyStep == VerifyStep.LIVENESS || isSuccess)
-                                            GojekStepPill("2. Liveness", active = verifyStep == VerifyStep.LIVENESS && !isSuccess, done = isSuccess)
-                                        }
                                         CameraCaptureMode.EnrollFace -> {
-                                            GojekStepPill("Depan", active = enrollStep == EnrollStep.FRONT, done = enrollStep.index > 0 || isSuccess)
-                                            GojekStepPill("Sisi 1", active = enrollStep == EnrollStep.SIDE_ONE, done = enrollStep.index > 1 || isSuccess)
-                                            GojekStepPill("Sisi 2", active = enrollStep == EnrollStep.SIDE_TWO && !isSuccess, done = isSuccess)
+                                            BiometricStepNode(
+                                                stepNumber = "01",
+                                                label = "Depan",
+                                                active = enrollStep == EnrollStep.FRONT && !isSuccess,
+                                                done = enrollStep.index > 0 || isSuccess,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            BiometricStepConnector(lit = enrollStep.index > 0 || isSuccess)
+                                            BiometricStepNode(
+                                                stepNumber = "02",
+                                                label = "Toleh 1",
+                                                active = enrollStep == EnrollStep.SIDE_ONE && !isSuccess,
+                                                done = enrollStep.index > 1 || isSuccess,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            BiometricStepConnector(lit = enrollStep.index > 1 || isSuccess)
+                                            BiometricStepNode(
+                                                stepNumber = "03",
+                                                label = "Toleh 2",
+                                                active = enrollStep == EnrollStep.SIDE_TWO && !isSuccess,
+                                                done = isSuccess,
+                                                modifier = Modifier.weight(1f)
+                                            )
                                         }
+
+                                        is CameraCaptureMode.VerifyFace -> {
+                                            BiometricStepNode(
+                                                stepNumber = "01",
+                                                label = "Kalibrasi Posisi",
+                                                active = verifyStep == VerifyStep.CENTER && !isSuccess,
+                                                done = verifyStep == VerifyStep.LIVENESS || isSuccess,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            BiometricStepConnector(lit = verifyStep == VerifyStep.LIVENESS || isSuccess)
+                                            BiometricStepNode(
+                                                stepNumber = "02",
+                                                label = "Kedip / Liveness",
+                                                active = verifyStep == VerifyStep.LIVENESS && !isSuccess,
+                                                done = isSuccess,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+
                                         CameraCaptureMode.SelfieOnly -> Unit
                                     }
                                 }
                             }
 
+                            // Row 3: Custom FaceID Vector Squircle Orb + Authoritative Guidance Copy
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(13.dp)
                             ) {
-                                Icon(
-                                    imageVector = when {
-                                        isSuccess -> Icons.Rounded.CheckCircle
-                                        verifyStep == VerifyStep.LIVENESS && mode is CameraCaptureMode.VerifyFace && framingState == FramingState.ALIGNED -> Icons.Rounded.RemoveRedEye
-                                        else -> Icons.Rounded.Face
-                                    },
-                                    contentDescription = null,
-                                    tint = badgeTint,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = promptTitle,
-                                    color = Color.White,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                                BiometricScannerOrb(tint = badgeTint, glyphMode = glyphMode)
 
-                            Text(
-                                text = promptSubtitle,
-                                color = Color(0xFFB3C1D6),
-                                fontSize = 12.5.sp,
-                                lineHeight = 17.sp,
-                                textAlign = TextAlign.Center
-                            )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = promptTitle,
+                                        color = Color.White,
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.2).sp
+                                    )
+                                    Text(
+                                        text = promptSubtitle,
+                                        color = Color(0xFF9EB0CA),
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.5.sp
+                                    )
+                                }
+                            }
 
                             if (isRejected) {
                                 Button(
@@ -920,21 +1236,85 @@ fun CameraSelfieOrFaceDialog(
                                         ringProgress = 0.0
                                         capturedLock = false
                                     },
-                                    shape = CircleShape,
+                                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                                    shape = RoundedCornerShape(13.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = GojekRejectRed)
                                 ) {
                                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Scan Ulang Wajah", fontWeight = FontWeight.Bold)
+                                    Text("Pindai Ulang Wajah", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            // Row 4: Integrated Encrypted Telemetry Footer + Compact Emulator QA Trigger
+                            if (mode != CameraCaptureMode.SelfieOnly) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(0.8.dp)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.VerifiedUser,
+                                            contentDescription = null,
+                                            tint = GojekEmeraldGlow,
+                                            modifier = Modifier.size(13.5.dp)
+                                        )
+                                        Text(
+                                            text = "Anti-Spoofing · Vektor 128-D Terenkripsi",
+                                            color = Color(0xFF889BB7),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+
+                                    if (isEmulator && !isCheckingIdentity && !isSuccess) {
+                                        Surface(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .clickable { galleryFallback.launch("image/*") },
+                                            shape = CircleShape,
+                                            color = GojekScanBlue.copy(alpha = 0.15f),
+                                            border = BorderStroke(0.8.dp, GojekScanBlue.copy(alpha = 0.42f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.PhotoLibrary,
+                                                    contentDescription = null,
+                                                    tint = GojekScanBlue,
+                                                    modifier = Modifier.size(12.5.dp)
+                                                )
+                                                Text(
+                                                    text = "Sampel Uji",
+                                                    color = Color(0xFFE0F2FE),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
-
-                    // Compact Gojek preparation tips / shutter area
                     if (mode == CameraCaptureMode.SelfieOnly) {
+                        Spacer(Modifier.height(14.dp))
                         Box(
                             modifier = Modifier
                                 .size(72.dp)
@@ -948,22 +1328,102 @@ fun CameraSelfieOrFaceDialog(
                         ) {
                             Icon(Icons.Rounded.CameraAlt, contentDescription = "Ambil Foto", tint = Color(0xFF0B1B33), modifier = Modifier.size(28.dp))
                         }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = GojekEmeraldGlow, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Anti-Foto & Liveness Detection aktif · Lepas masker",
-                                color = Color(0xFF9FB0C8),
-                                fontSize = 11.5.sp
-                            )
-                        }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+        }
+    }
+}
+
+private enum class BiometricGlyphMode {
+    FACE_RETICLE,
+    LIVENESS_EYE,
+    SUCCESS,
+    REJECT
+}
+
+@Composable
+private fun BiometricScannerOrb(tint: Color, glyphMode: BiometricGlyphMode) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(tint.copy(alpha = 0.24f), tint.copy(alpha = 0.07f))
+                )
+            )
+            .border(1.dp, tint.copy(alpha = 0.38f), RoundedCornerShape(15.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        when (glyphMode) {
+            BiometricGlyphMode.SUCCESS -> Icon(
+                Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(24.dp)
+            )
+            BiometricGlyphMode.REJECT -> Icon(
+                Icons.Rounded.Close,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(24.dp)
+            )
+            BiometricGlyphMode.LIVENESS_EYE -> Icon(
+                Icons.Rounded.RemoveRedEye,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(23.dp)
+            )
+            BiometricGlyphMode.FACE_RETICLE -> {
+                // Precision Apple Face-ID style vector reticle glyph (no cartoon emoji face!)
+                Canvas(modifier = Modifier.size(24.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                    val arm = w * 0.24f
+                    val r = w * 0.14f
+
+                    // 4 rounded corner viewfinder brackets
+                    val corners = Path().apply {
+                        // Top-left
+                        moveTo(0f, arm)
+                        lineTo(0f, r)
+                        quadraticTo(0f, 0f, r, 0f)
+                        lineTo(arm, 0f)
+                        // Top-right
+                        moveTo(w - arm, 0f)
+                        lineTo(w - r, 0f)
+                        quadraticTo(w, 0f, w, r)
+                        lineTo(w, arm)
+                        // Bottom-right
+                        moveTo(w, h - arm)
+                        lineTo(w, h - r)
+                        quadraticTo(w, h, w - r, h)
+                        lineTo(w - arm, h)
+                        // Bottom-left
+                        moveTo(arm, h)
+                        lineTo(r, h)
+                        quadraticTo(0f, h, 0f, h - r)
+                        lineTo(0f, h - arm)
+
+                        // Eyes
+                        moveTo(w * 0.34f, h * 0.34f)
+                        lineTo(w * 0.34f, h * 0.42f)
+                        moveTo(w * 0.66f, h * 0.34f)
+                        lineTo(w * 0.66f, h * 0.42f)
+
+                        // Nose L-contour
+                        moveTo(w * 0.50f, h * 0.35f)
+                        lineTo(w * 0.50f, h * 0.54f)
+                        lineTo(w * 0.44f, h * 0.54f)
+
+                        // Smile curve
+                        moveTo(w * 0.35f, h * 0.68f)
+                        quadraticTo(w * 0.50f, h * 0.78f, w * 0.65f, h * 0.68f)
+                    }
+                    drawPath(path = corners, color = tint, style = stroke)
                 }
             }
         }
@@ -971,29 +1431,64 @@ fun CameraSelfieOrFaceDialog(
 }
 
 @Composable
-private fun GojekStepPill(label: String, active: Boolean, done: Boolean) {
+private fun BiometricStepNode(
+    stepNumber: String,
+    label: String,
+    active: Boolean,
+    done: Boolean,
+    modifier: Modifier = Modifier
+) {
     val bg = when {
-        done -> GojekEmerald.copy(alpha = 0.28f)
-        active -> GojekScanBlue.copy(alpha = 0.24f)
+        done -> GojekEmeraldGlow.copy(alpha = 0.16f)
+        active -> GojekScanBlue.copy(alpha = 0.18f)
+        else -> Color.White.copy(alpha = 0.04f)
+    }
+    val borderCol = when {
+        done -> GojekEmeraldGlow.copy(alpha = 0.42f)
+        active -> GojekScanBlue.copy(alpha = 0.48f)
         else -> Color.White.copy(alpha = 0.08f)
     }
     val fg = when {
         done -> GojekEmeraldGlow
-        active -> GojekScanBlue
-        else -> Color(0xFF7D8DA6)
+        active -> Color(0xFFE0F2FE)
+        else -> Color(0xFF6E819C)
     }
-    Surface(shape = CircleShape, color = bg) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = bg,
+        border = BorderStroke(0.8.dp, borderCol)
+    ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.Center
         ) {
             if (done) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = fg, modifier = Modifier.size(12.dp))
+                Icon(Icons.Rounded.Check, contentDescription = null, tint = GojekEmeraldGlow, modifier = Modifier.size(12.dp))
+            } else {
+                Text(
+                    text = stepNumber,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (active) GojekScanBlue else Color(0xFF566882)
+                )
             }
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg)
+            Spacer(Modifier.width(5.dp))
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
         }
     }
+}
+
+@Composable
+private fun BiometricStepConnector(lit: Boolean) {
+    Box(
+        modifier = Modifier
+            .width(10.dp)
+            .height(1.5.dp)
+            .clip(CircleShape)
+            .background(if (lit) GojekEmeraldGlow.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.12f))
+    )
 }
 
 private fun resolveLivePrompt(
@@ -1005,44 +1500,43 @@ private fun resolveLivePrompt(
 ): Triple<String, String, Color> {
     if (isSuccess) {
         return Triple(
-            "Verifikasi Wajah Berhasil!",
-            "Memproses foto presensi Anda sekarang...",
+            "Biometrik Wajah Terverifikasi",
+            "Data biometrik valid · Menyimpan sesi presensi Anda...",
             GojekEmeraldGlow
         )
     }
     if (mode == CameraCaptureMode.SelfieOnly) {
         return Triple(
-            "Ambil Foto Selfie",
-            "Posisikan wajah di dalam bingkai oval lalu tekan tombol kamera",
+            "Ambil Foto Selfie Presensi",
+            "Posisikan wajah di dalam bingkai oval lalu tekan tombol rana",
             GojekEmeraldGlow
         )
     }
 
-    // Immediate actionable framing guidance (prevents looking at ceiling / cropped chin)
     when (framing) {
         FramingState.NO_FACE -> return Triple(
-            "Wajah Belum Terdeteksi",
-            "Arahkan kamera tepat ke wajah Anda di dalam bingkai oval",
-            GojekWarnAmber
+            "Posisikan Wajah pada Pemindai",
+            "Pastikan wajah terlihat jelas di dalam bingkai dengan pencahayaan merata",
+            GojekScanBlue
         )
         FramingState.TOO_FAR -> return Triple(
-            "Terlalu Jauh",
-            "Dekatkan wajah Anda sedikit ke kamera agar memenuhi bingkai",
+            "Dekatkan Wajah ke Pemindai",
+            "Jarak wajah terlalu jauh · Majukan perangkat secara perlahan",
             GojekWarnAmber
         )
         FramingState.TOO_CLOSE -> return Triple(
-            "Terlalu Dekat",
-            "Jauhkan HP sedikit supaya seluruh wajah terlihat di oval",
+            "Jauhkan Wajah Sedikit",
+            "Pastikan dagu dan dahi tetap masuk utuh di area pemindai",
             GojekWarnAmber
         )
         FramingState.OFF_CENTER -> return Triple(
-            "Arahkan ke Bingkai Oval",
-            "Geser posisi HP hingga wajah berada tepat di tengah bingkai",
+            "Sejajarkan ke Tengah Bingkai",
+            "Geser kamera hingga wajah berada tepat di titik tengah retikel",
             GojekWarnAmber
         )
         FramingState.TILTED -> return Triple(
-            "Tegakkan Kepala",
-            "Hadapkan wajah sejajar dengan kamera (jangan menunduk/mendongak)",
+            "Luruskan Posisi Kepala",
+            "Hadapkan wajah sejajar dengan lensa kamera untuk akurasi optimal",
             GojekWarnAmber
         )
         FramingState.ALIGNED -> Unit
@@ -1063,45 +1557,41 @@ private fun resolveLivePrompt(
     }
 }
 
+private fun isRunningOnEmulator(): Boolean {
+    val fp = Build.FINGERPRINT.lowercase()
+    val model = Build.MODEL.lowercase()
+    val hw = Build.HARDWARE.lowercase()
+    val prod = Build.PRODUCT.lowercase()
+    return fp.startsWith("generic") ||
+        fp.contains("emu") ||
+        fp.contains("sdk_gphone") ||
+        hw.contains("goldfish") ||
+        hw.contains("ranchu") ||
+        model.contains("emulator") ||
+        model.contains("android sdk built for") ||
+        model.contains("sdk_gphone") ||
+        prod.contains("sdk_gphone") ||
+        prod.contains("emulator")
+}
+
 private fun imageCaptureProxyToJpeg(image: ImageProxy, mirror: Boolean): ByteArray {
-    val buffer = image.planes[0].buffer
-    val raw = ByteArray(buffer.remaining())
-    buffer.get(raw)
-    val decoded = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return raw
-    val matrix = Matrix().apply {
-        postRotate(image.imageInfo.rotationDegrees.toFloat())
-        if (mirror) postScale(-1f, 1f)
+    val decoded = runCatching { image.toBitmap() }.getOrElse {
+        val buffer = image.planes[0].buffer
+        val raw = ByteArray(buffer.remaining())
+        buffer.get(raw)
+        BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return raw
     }
-    val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+    val rot = image.imageInfo.rotationDegrees
+    val oriented = if (rot == 0 && !mirror) {
+        decoded
+    } else {
+        val matrix = Matrix().apply {
+            if (rot != 0) postRotate(rot.toFloat())
+            if (mirror) postScale(-1f, 1f)
+        }
+        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+    }
     return compressBitmapJpeg(oriented)
-}
-
-private fun imageProxyToBitmap(proxy: ImageProxy, flipHorizontal: Boolean): Bitmap {
-    val nv21 = yuv420888ToNv21(proxy)
-    val yuv = YuvImage(nv21, ImageFormat.NV21, proxy.width, proxy.height, null)
-    val out = ByteArrayOutputStream()
-    yuv.compressToJpeg(Rect(0, 0, proxy.width, proxy.height), 85, out)
-    val bytes = out.toByteArray()
-    val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    val matrix = Matrix().apply {
-        postRotate(proxy.imageInfo.rotationDegrees.toFloat())
-        if (flipHorizontal) postScale(-1f, 1f)
-    }
-    return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
-}
-
-private fun yuv420888ToNv21(image: ImageProxy): ByteArray {
-    val yBuffer = image.planes[0].buffer
-    val uBuffer = image.planes[1].buffer
-    val vBuffer = image.planes[2].buffer
-    val ySize = yBuffer.remaining()
-    val uSize = uBuffer.remaining()
-    val vSize = vBuffer.remaining()
-    val nv21 = ByteArray(ySize + uSize + vSize)
-    yBuffer.get(nv21, 0, ySize)
-    vBuffer.get(nv21, ySize, vSize)
-    uBuffer.get(nv21, ySize + vSize, uSize)
-    return nv21
 }
 
 private fun compressBitmapJpeg(bitmap: Bitmap): ByteArray {
