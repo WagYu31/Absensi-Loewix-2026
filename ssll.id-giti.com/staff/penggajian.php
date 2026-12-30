@@ -55,7 +55,7 @@ if (isset($_GET['deleteID'])) {
 }
 
 // Query List Karyawan Aktif
-$sql_karyawan = "SELECT nip, nik, nama, gaji_pokok, tunjangan, jenis_gaji, nama_bank, nama_pemilik_rekening, nomor_rekening, tanggal_masuk, shifting, pin_absen FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326') ";
+$sql_karyawan = "SELECT nip, nik, nama, gaji_pokok, tunjangan, jenis_gaji, nama_bank, nama_pemilik_rekening, nomor_rekening, tanggal_masuk, shifting, pin_absen FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326', 'TEST001', 'TEST002', 'TEST003') ";
 
 if (!empty($selected_karyawan)) {
     $sql_karyawan .= " AND (nik = '$selected_karyawan' OR nip = '$selected_karyawan') ";

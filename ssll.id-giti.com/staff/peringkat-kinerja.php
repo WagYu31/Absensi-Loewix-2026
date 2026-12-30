@@ -43,7 +43,7 @@ $sql_kar = "SELECT nip, nik, nama, shifting, pin_absen
             FROM karyawan 
             WHERE status_karyawan='aktif' 
               AND deleted_at IS NULL 
-              AND nip NOT IN ('001','70326') 
+              AND nip NOT IN ('001','70326','TEST001','TEST002','TEST003') 
               AND LOWER(nama) NOT LIKE '%admin%' 
               AND nip NOT IN (SELECT nip FROM users WHERE role IN ('superadmin', 'admin')) 
             ORDER BY nama ASC";
@@ -183,7 +183,7 @@ foreach ($employees_data as $nip => &$emp) {
                     $emp['total_tidak_absen']++;
                 }
             } else {
-                if ($jam_masuk_str > "13:00") { 
+                if ($jam_masuk_str > "13:00" && ($pulang->getTimestamp() - $masuk->getTimestamp()) < 3600) { 
                     $emp['total_tidak_absen']++; 
                     $is_error_absen = true; 
                 }

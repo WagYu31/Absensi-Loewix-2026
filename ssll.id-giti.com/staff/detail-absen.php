@@ -22,9 +22,9 @@ if (isset($_GET['nik'])) {
     }
 }
 
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["bulan"]) && isset($_POST["tahun"])) {
-    $bulan_filter = $_POST["bulan"];
-    $tahun_filter = $_POST["tahun"];
+if (isset($_REQUEST["bulan"]) && isset($_REQUEST["tahun"])) {
+    $bulan_filter = sprintf('%02d', (int)$_REQUEST["bulan"]);
+    $tahun_filter = (string)(int)$_REQUEST["tahun"];
 } else {
     $currentMonth = date('m');
     $currentYear = date('Y');
@@ -246,7 +246,7 @@ $bulanNames = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => '
                                                         $jumlah_tidak_absen_pulang++;
                                                     }
                                                 } else {
-                                                    if (strtotime($jam_masuk_display) > strtotime("13:00")) { $jam_masuk_display = "<span class='text-danger'>Tidak Absen Masuk</span>"; $jumlah_tidak_absen_masuk++; }
+                                                    if (strtotime($jam_masuk_display) > strtotime("13:00") && ($tgl_out_dt->getTimestamp() - $tgl_scan_dt->getTimestamp()) < 3600) { $jam_masuk_display = "<span class='text-danger'>Tidak Absen Masuk</span>"; $jumlah_tidak_absen_masuk++; }
                                                     if (strtotime($jam_pulang_display) < strtotime("11:00")) { $jam_pulang_display = "<span class='text-danger'>Tidak Absen Pulang</span>"; $jumlah_tidak_absen_pulang++; }
                                                 }
                                             }

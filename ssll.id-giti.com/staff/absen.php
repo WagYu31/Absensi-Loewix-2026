@@ -25,7 +25,7 @@ $nama_bulan_terpilih = $bulanNames[$bulan] ?? date('F');
 
 // Fetch active employees list for filter dropdown
 $list_karyawan = [];
-$res_kar_drop = $conn->query("SELECT nik, nip, nama FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001','70326') ORDER BY nama ASC");
+$res_kar_drop = $conn->query("SELECT nik, nip, nama FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001','70326','TEST001','TEST002','TEST003') ORDER BY nama ASC");
 if ($res_kar_drop) {
     while ($k = $res_kar_drop->fetch_assoc()) {
         $list_karyawan[] = $k;
@@ -352,7 +352,7 @@ if ($res_kar_drop) {
                                 </thead>
                                 <tbody>
                                     <?php
-                                    $sql = "SELECT * FROM karyawan WHERE nip != '001' AND nip != '70326' AND nik != '114' AND status_karyawan = 'aktif' AND deleted_at IS NULL";
+                                    $sql = "SELECT * FROM karyawan WHERE nip NOT IN ('001', '70326', 'TEST001', 'TEST002', 'TEST003') AND nik != '114' AND status_karyawan = 'aktif' AND deleted_at IS NULL";
                                     
                                     if (!empty($selected_karyawan)) {
                                         $sql .= " AND (nik = '$selected_karyawan' OR nip = '$selected_karyawan')";

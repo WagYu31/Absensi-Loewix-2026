@@ -52,7 +52,7 @@ $total_kejadian_denda = count($data_denda);
 $unique_employees_denda = count(array_unique(array_column($data_denda, 'nip')));
 
 // Ambil data karyawan aktif untuk dropdown
-$query_kar = "SELECT nip, nik, nama, pin_absen, shifting FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326') ORDER BY nama ASC";
+$query_kar = "SELECT nip, nik, nama, pin_absen, shifting FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326', 'TEST001', 'TEST002', 'TEST003') ORDER BY nama ASC";
 $result_kar = $conn->query($query_kar);
 $karyawan_list = $result_kar->fetch_all(MYSQLI_ASSOC);
 

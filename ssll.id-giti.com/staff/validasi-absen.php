@@ -66,7 +66,7 @@ function calculateAbsensiLengkap($conn, $row_karyawan, $bulan_filter, $tahun_fil
                     $total_tidak_absen_pulang++;
                 }
             } else {
-                if (strtotime($jam_masuk_str) > strtotime("13:00")) {
+                if (strtotime($jam_masuk_str) > strtotime("13:00") && ($tgl_out_dt->getTimestamp() - $tgl_scan_dt->getTimestamp()) < 3600) {
                     $total_tidak_absen_masuk++;
                     $is_error_masuk = true;
                 }
@@ -163,7 +163,7 @@ function calculateAbsensiLengkap($conn, $row_karyawan, $bulan_filter, $tahun_fil
     ];
 }
 
-$sql_karyawan = "SELECT nip, nik, pin_absen, shifting FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326')";
+$sql_karyawan = "SELECT nip, nik, pin_absen, shifting FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326', 'TEST001', 'TEST002', 'TEST003')";
 $result_karyawan = $conn->query($sql_karyawan);
 
 $conn->begin_transaction();

@@ -53,7 +53,7 @@ $result_quota->close();
 $employees = [];
 $nik_to_nip_map = [];
 $karyawan_rows_for_absensi = [];
-$result_kar = $conn->query("SELECT nip, nik, nama, tanggal_masuk, shifting, pin_absen FROM karyawan WHERE status_karyawan = 'aktif' AND nip != '001' ORDER BY nama ASC");
+$result_kar = $conn->query("SELECT nip, nik, nama, tanggal_masuk, shifting, pin_absen FROM karyawan WHERE status_karyawan = 'aktif' AND deleted_at IS NULL AND nip NOT IN ('001', '70326', 'TEST001', 'TEST002', 'TEST003') ORDER BY nama ASC");
 if ($result_kar) {
     while ($row = $result_kar->fetch_assoc()) {
         $karyawan_rows_for_absensi[] = $row;

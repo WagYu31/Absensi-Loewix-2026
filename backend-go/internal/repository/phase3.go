@@ -268,8 +268,10 @@ func (r *MySQLRepo) GetPerformance(ctx context.Context, myNIP, filterType string
 		        COALESCE(pin_absen, '')
 		 FROM karyawan
 		 WHERE LOWER(COALESCE(status_karyawan, '')) = 'aktif'
-		   AND nip NOT IN ('001', '70326')
+		   AND deleted_at IS NULL
+		   AND (nip = ? OR nip NOT IN ('001', '70326', 'TEST001', 'TEST002', 'TEST003'))
 		 ORDER BY nama ASC`,
+		myNIP,
 	)
 	if err != nil {
 		return nil, err
@@ -447,7 +449,7 @@ func (r *MySQLRepo) GetPerformance(ctx context.Context, myNIP, filterType string
 					ew.perf.TotalTidakAbsen++
 				}
 			} else {
-				if jamMasukHM > "13:00" {
+				if jamMasukHM > "13:00" && pulangDT.Sub(masukDT) < time.Hour {
 					ew.perf.TotalTidakAbsen++
 					isErrorAbsen = true
 				}
