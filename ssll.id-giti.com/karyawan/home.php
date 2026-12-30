@@ -1,10 +1,12 @@
 <?php
 session_start();
 
-if (isset($_GET['classic']) && $_GET['classic'] === '1') {
-    setcookie('loewix_prefer_classic', '1', time() + (86400 * 30), '/', '', false, true);
-    $_COOKIE['loewix_prefer_classic'] = '1';
-}
+// Web Klasik karyawan dinonaktifkan: hanya Super Admin, HRD & Owner yang boleh menggunakan Web Klasik
+unset($_SESSION['nip'], $_SESSION['role']);
+setcookie('absensi_nip', '', time() - 3600, '/');
+setcookie('absensi_role', '', time() - 3600, '/');
+setcookie('absensi_token', '', time() - 3600, '/');
+setcookie('loewix_prefer_classic', '', time() - 3600, '/');
 
 $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
 $isMobileWeb = (
@@ -13,17 +15,14 @@ $isMobileWeb = (
     stripos($ua, 'iPad') !== false ||
     stripos($ua, 'Android') !== false
 );
-if ($isMobileWeb && (($_COOKIE['loewix_prefer_classic'] ?? '') !== '1')) {
-    $ver = @filemtime(dirname(__DIR__) . '/ios/app.js') ?: '20261230a';
-    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+if ($isMobileWeb) {
+    $ver = @filemtime(dirname(__DIR__) . '/ios/app.js') ?: '20261230b';
     header('Location: /ios/index.php?v=' . $ver);
-    exit();
+} else {
+    header('Location: ../index.php?denied=karyawan');
 }
-
-if (!isset($_SESSION['nip']) || $_SESSION['role'] !== 'karyawan') {
-    header('Location: ../index.php');
-    exit();
-}
+exit();
 
 include '../conn.php';
 include 'get-kar-login-data.php';

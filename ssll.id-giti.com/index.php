@@ -21,20 +21,21 @@ $preferClassic = ($_COOKIE['loewix_prefer_classic'] ?? '') === '1';
 $iosAssetVer = @filemtime(__DIR__ . '/ios/app.js') ?: '20261230a';
 $iosRedirectUrl = '/ios/index.php?v=' . $iosAssetVer;
 
-// Jika pengguna sudah login, langsung arahkan ke Dashboard
+// Jika pengguna sudah login: Web Klasik HANYA mengizinkan Super Admin, HRD & Owner
+$allowedClassicRoles = ['superadmin', 'admin', 'hrd', 'owner'];
 if (isset($_SESSION['nip']) && isset($_SESSION['role'])) {
-    if ($_SESSION['role'] === 'karyawan') {
-        if ($isMobileWeb && !$preferClassic) {
-            header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
-            header("Location: " . $iosRedirectUrl);
-            exit();
-        }
-        header("Location: karyawan/home.php");
-        exit();
-    } else {
+    $sessRole = strtolower(trim((string)$_SESSION['role']));
+    if (in_array($sessRole, $allowedClassicRoles, true)) {
         header("Location: staff/grafik-kinerja.php");
         exit();
     }
+    // Hapus sesi Web Klasik lama milik akun karyawan
+    unset($_SESSION['nip'], $_SESSION['role']);
+    setcookie('absensi_nip', '', time() - 3600, '/');
+    setcookie('absensi_role', '', time() - 3600, '/');
+    setcookie('absensi_token', '', time() - 3600, '/');
+    setcookie('loewix_prefer_classic', '', time() - 3600, '/');
+    $preferClassic = false;
 }
 
 if ($isMobileWeb && !$preferClassic) {
@@ -477,8 +478,14 @@ $conn->close();
                     <img src="img/giti.png" alt="Gravitti Tech" class="brand-logo-img" onerror="this.style.display='none'; document.getElementById('text-fallback').style.display='block';">
                     <h1 class="brand-title m-0" id="text-fallback" style="display: none; font-size: 1.5rem; font-weight: 800;">Gravitti Tech</h1>
                 </div>
-                <p class="brand-subtitle">Silakan masuk untuk melanjutkan</p>
+                <p class="brand-subtitle">Portal Khusus Super Admin, HRD &amp; Owner</p>
             </div>
+
+            <?php if (($_GET['denied'] ?? '') === 'karyawan'): ?>
+            <div class="alert alert-warning py-2 px-3 mb-3 small fw-semibold rounded-3" style="transform: translateZ(22px);">
+                <i class="fa-solid fa-shield-halved me-1"></i>Web Klasik khusus <strong>Super Admin, HRD, dan Owner</strong>. Karyawan wajib masuk melalui Aplikasi Absensi di HP.
+            </div>
+            <?php endif; ?>
 
             <!-- 3D Tab Switcher -->
             <div class="toggle-nav-3d">

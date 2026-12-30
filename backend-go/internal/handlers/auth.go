@@ -26,10 +26,11 @@ type loginRequest struct {
 }
 
 type loginData struct {
-	Token     string               `json:"token"`
-	ExpiresAt string               `json:"expires_at"`
-	Role      string               `json:"role"`
-	Employee  *repository.Employee `json:"employee"`
+	Token                string               `json:"token,omitempty"`
+	ExpiresAt            string               `json:"expires_at,omitempty"`
+	Role                 string               `json:"role"`
+	ClassicAdminRedirect bool                 `json:"classic_admin_redirect,omitempty"`
+	Employee             *repository.Employee `json:"employee,omitempty"`
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
@@ -59,8 +60,16 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if user.Role != "karyawan" {
-		WriteError(w, http.StatusForbidden, "Portal mobile ini khusus akun Karyawan. Untuk Admin/HRD silakan pilih menu Masuk sebagai Admin / Web Klasik.")
+	roleLower := strings.ToLower(strings.TrimSpace(user.Role))
+	if roleLower != "karyawan" {
+		if roleLower == "superadmin" || roleLower == "admin" || roleLower == "hrd" || roleLower == "owner" {
+			WriteOK(w, "Mengalihkan ke Dashboard Admin...", loginData{
+				Role:                 roleLower,
+				ClassicAdminRedirect: true,
+			})
+			return
+		}
+		WriteError(w, http.StatusForbidden, "Akun ini tidak memiliki akses ke portal presensi.")
 		return
 	}
 

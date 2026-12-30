@@ -34,6 +34,8 @@ if [[ -d "${SUB_WEB}/staff" ]]; then
   echo "==> 1b. Menyinkronkan file Web Admin, Verifikasi Wajah & Cuti/Payroll ke webroot aktif..."
   SYNC_PHP_FILES=(
     "index.php"
+    "login.php"
+    "logout.php"
     "sw.js"
     "attendance_penalty_helper.php"
     "app-android.php"

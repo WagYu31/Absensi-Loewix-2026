@@ -22,6 +22,10 @@ if (!isset($_SESSION['nip']) || !isset($_SESSION['role']) || $_SESSION['role'] !
     sendJsonResponse(false, 'Akses tidak diizinkan. Silakan login kembali.');
 }
 
+// Presensi Web Klasik karyawan telah ditutup sepenuhnya
+unset($_SESSION['nip'], $_SESSION['role']);
+sendJsonResponse(false, 'Web Klasik khusus Super Admin, HRD, dan Owner. Karyawan wajib melakukan presensi melalui Aplikasi Absensi di HP.');
+
 $session_nip = $_SESSION['nip']; 
 
 define('TARGET_OFFICE_LAT', -6.130189784035325);

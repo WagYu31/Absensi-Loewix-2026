@@ -1198,7 +1198,7 @@ function renderLogin() {
         </form>
 
         <div class="login-footer-links">
-          <a href="/index.php?classic=1" class="classic-link">Masuk sebagai Admin / HRD atau Web Klasik →</a>
+          <a href="/index.php?classic=1" class="classic-link">Login Khusus Super Admin / HRD / Owner &rarr;</a>
         </div>
       </section>
     </main>
@@ -1253,14 +1253,33 @@ function bindLoginEvents() {
         json: { username, password },
       });
       const data = res.data;
-      state.token = data.token;
-      state.employee = data.employee;
-      setSafeStorage(STORAGE.TOKEN, data.token);
-      setSafeStorage(STORAGE.EMP, data.employee);
 
       const keep = remChk.checked;
       setSafeStorage(STORAGE.REMEMBER_FLAG, keep ? '1' : '0');
       setSafeStorage(STORAGE.REMEMBER_USER, keep ? username : null);
+
+      if (data && data.classic_admin_redirect) {
+        submitBtn.textContent = 'Membuka Dashboard Admin...';
+        const classicForm = document.createElement('form');
+        classicForm.method = 'POST';
+        classicForm.action = '/login.php';
+        classicForm.hidden = true;
+        const uField = document.createElement('input');
+        uField.name = 'username';
+        uField.value = username;
+        const pField = document.createElement('input');
+        pField.name = 'password';
+        pField.value = password;
+        classicForm.append(uField, pField);
+        document.body.appendChild(classicForm);
+        classicForm.submit();
+        return;
+      }
+
+      state.token = data.token;
+      state.employee = data.employee;
+      setSafeStorage(STORAGE.TOKEN, data.token);
+      setSafeStorage(STORAGE.EMP, data.employee);
 
       state.tab = 'dashboard';
       state.subpage = null;
@@ -4298,7 +4317,6 @@ function renderProfile() {
           <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 4px;">
             <div class="brand-pill">${renderLoewixWordmark(true)}</div>
             <div style="font-size:11.5px;color:var(--ink-3);">Absensi Loewix &middot; Gravitti Technology</div>
-            <a href="/index.php?classic=1" class="classic-link">Buka Web Klasik &rarr;</a>
           </div>
         ` : ''}
       </div>
