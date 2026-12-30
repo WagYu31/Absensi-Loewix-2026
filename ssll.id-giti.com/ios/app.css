@@ -1,6 +1,6 @@
 /* Absensi Loewix — iPhone Safari Web App Design System (1:1 DS mirror) */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --canvas-light: #F7FAFF;
   --canvas-dark: #0C121D;
@@ -167,6 +167,10 @@
 
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
   color-scheme: light;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light dark"]) {
+  color-scheme: light dark;
 }
 
 *, *::before, *::after {

@@ -139,24 +139,27 @@ async function apiRequest(path, { method = 'GET', body = null, json = null, time
   return payload || { success: true, message: '', data: null };
 }
 
-/* Theme manager (per Modern Web Guidance dark-mode-toggle) */
+/* Theme manager (per Modern Web Guidance dark-mode-toggle, default Light matching native apps) */
 function getThemePreference() {
   try {
     const v = localStorage.getItem(STORAGE.THEME);
-    return v === 'light' || v === 'dark' ? v : 'system';
+    return v === 'dark' || v === 'system' ? v : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 
 function applyThemePreference(mode) {
   const meta = document.querySelector('meta[name="color-scheme"]');
-  if (mode === 'light' || mode === 'dark') {
-    setSafeStorage(STORAGE.THEME, mode);
-    if (meta) meta.content = mode;
-  } else {
-    setSafeStorage(STORAGE.THEME, null);
+  if (mode === 'dark') {
+    setSafeStorage(STORAGE.THEME, 'dark');
+    if (meta) meta.content = 'dark';
+  } else if (mode === 'system') {
+    setSafeStorage(STORAGE.THEME, 'system');
     if (meta) meta.content = 'light dark';
+  } else {
+    setSafeStorage(STORAGE.THEME, 'light');
+    if (meta) meta.content = 'light';
   }
 }
 
