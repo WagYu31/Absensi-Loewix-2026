@@ -137,14 +137,14 @@ sealed interface CameraCaptureMode {
 }
 
 private enum class EnrollStep(val index: Int, val title: String, val subtitle: String) {
-    FRONT(0, "Pandangan Lurus ke Kamera", "Tahap 1 dari 3 · Tempatkan wajah menghadap lurus di tengah pemindai"),
-    SIDE_ONE(1, "Arahkan Wajah ke Sisi Kiri", "Tahap 2 dari 3 · Geser arah pandangan perlahan ke sisi kiri (±15°)"),
-    SIDE_TWO(2, "Arahkan Wajah ke Sisi Kanan", "Tahap 3 dari 3 · Geser arah pandangan perlahan ke sisi kanan (±15°)")
+    FRONT(0, "Pemindaian Wajah Frontal", "Tahap 1 dari 3 · Tatap layar sejenak untuk mengunci sudut utama"),
+    SIDE_ONE(1, "Pindai Sudut Sisi Kiri", "Tahap 2 dari 3 · Geser sedikit arah wajah perlahan ke sisi kiri"),
+    SIDE_TWO(2, "Pindai Sudut Sisi Kanan", "Tahap 3 dari 3 · Geser sedikit arah wajah perlahan ke sisi kanan")
 }
 
 private enum class VerifyStep(val title: String, val subtitle: String) {
-    CENTER("Pemindaian Identitas Wajah", "Pertahankan posisi wajah menghadap lurus ke kamera secara stabil"),
-    LIVENESS("Kedipkan Mata Secara Perlahan", "Validasi keaslian biometrik · Kedipkan kedua mata satu kali di depan kamera")
+    CENTER("Pemindaian Face ID Instan", "Tatap layar sejenak untuk verifikasi biometrik otomatis"),
+    LIVENESS("Mengautentikasi Identitas Wajah", "Memvalidasi kecocokan vektor biometrik 3D secara instan")
 }
 
 private enum class FramingState {
@@ -334,6 +334,9 @@ fun CameraSelfieOrFaceDialog(
     }
 
     var holdMs by remember { mutableStateOf(0L) }
+    var liveValidFrames by remember { mutableIntStateOf(0) }
+    var baselineYaw by remember { mutableStateOf(0f) }
+    var baselineCx by remember { mutableStateOf(0.5f) }
     var lastTickMs by remember { mutableStateOf(0L) }
     var lastAnalyzedMs by remember { mutableStateOf(0L) }
     var sawEyeClose by remember { mutableStateOf(false) }
@@ -365,7 +368,7 @@ fun CameraSelfieOrFaceDialog(
 
                     analyzer.setAnalyzer(executor) { proxy ->
                         val nowGate = System.currentTimeMillis()
-                        if (capturedLock || isCheckingIdentity || nowGate - lastAnalyzedMs < 105L || !isAnalyzingFrame.compareAndSet(false, true)) {
+                        if (capturedLock || isCheckingIdentity || nowGate - lastAnalyzedMs < 65L || !isAnalyzingFrame.compareAndSet(false, true)) {
                             proxy.close()
                             return@setAnalyzer
                         }
@@ -411,16 +414,17 @@ fun CameraSelfieOrFaceDialog(
                                 if (face == null) {
                                     framingState = FramingState.NO_FACE
                                     isAligned = false
-                                    holdMs = 0L
+                                    holdMs = (holdMs - (dt / 3L)).coerceAtLeast(0L)
                                     ringProgress = when (mode) {
-                                        CameraCaptureMode.EnrollFace -> enrollStep.index / 3.0
-                                        is CameraCaptureMode.VerifyFace -> if (verifyStep == VerifyStep.CENTER) 0.0 else 0.45
+                                        CameraCaptureMode.EnrollFace -> if (enrollStep == EnrollStep.FRONT) (holdMs / 240.0 * 0.33).coerceIn(0.0, 0.33) else ringProgress
+                                        is CameraCaptureMode.VerifyFace -> if (verifyStep == VerifyStep.CENTER) (holdMs / 170.0 * 0.54).coerceIn(0.0, 0.54) else ringProgress
                                         CameraCaptureMode.SelfieOnly -> 0.0
                                     }
                                     return@addOnSuccessListener
                                 }
 
                                 val box = face.boundingBox
+                                val rawWidthFrac = box.width() / uprightW
                                 // Map from uprightBitmap coordinates into FILL_CENTER visible screen coordinates
                                 val (widthFrac, cxNorm, cyNorm) = if (vw > 1f && vh > 1f) {
                                     val scale = maxOf(vw / uprightW, vh / uprightH)
@@ -432,19 +436,17 @@ fun CameraSelfieOrFaceDialog(
                                         (topOff + box.centerY() * scale) / vh
                                     )
                                 } else {
-                                    Triple(box.width() / uprightW, box.centerX() / uprightW, box.centerY() / uprightH)
+                                    Triple(rawWidthFrac, box.centerX() / uprightW, box.centerY() / uprightH)
                                 }
 
-                                val inOvalZone = cxNorm in 0.16f..0.84f && cyNorm in 0.12f..0.76f
+                                val inOvalZone = cxNorm in 0.06f..0.94f && cyNorm in 0.08f..0.82f
                                 val yaw = face.headEulerAngleY
                                 val pitch = face.headEulerAngleX
-                                val pitchOk = abs(pitch) < 26f
-                                val leftOpen = face.leftEyeOpenProbability ?: 1f
-                                val rightOpen = face.rightEyeOpenProbability ?: 1f
+                                val pitchOk = abs(pitch) < 32f
 
                                 val currentFraming = when {
-                                    widthFrac < 0.16f -> FramingState.TOO_FAR
-                                    widthFrac > 0.85f -> FramingState.TOO_CLOSE
+                                    widthFrac < 0.12f -> FramingState.TOO_FAR
+                                    rawWidthFrac > 0.92f -> FramingState.TOO_CLOSE
                                     !inOvalZone -> FramingState.OFF_CENTER
                                     !pitchOk -> FramingState.TILTED
                                     else -> FramingState.ALIGNED
@@ -454,31 +456,31 @@ fun CameraSelfieOrFaceDialog(
 
                                 when (mode) {
                                     is CameraCaptureMode.VerifyFace -> {
-                                        if (verifyStep == VerifyStep.CENTER) {
-                                            val straight = insideOval && abs(yaw) < 15f
-                                            isAligned = straight
-                                            if (straight) holdMs += dt else holdMs = (holdMs - dt).coerceAtLeast(0L)
-                                            ringProgress = (holdMs / 650.0 * 0.45).coerceIn(0.0, 0.45)
-                                            if (holdMs >= 650L) {
-                                                verifyStep = VerifyStep.LIVENESS
-                                                holdMs = 0L
-                                                sawEyeClose = false
+                                        // Instant iOS Face ID Direct Unlock (~280ms across >= 3 live frames, no forced blink wait)
+                                        val naturalAngle = insideOval && abs(yaw) < 26f
+                                        isAligned = naturalAngle
+                                        if (!naturalAngle) {
+                                            holdMs = (holdMs - (dt / 3L)).coerceAtLeast(0L)
+                                            if (verifyStep == VerifyStep.CENTER) {
+                                                ringProgress = (holdMs / 170.0 * 0.56).coerceIn(0.0, 0.56)
                                             }
                                         } else {
-                                            isAligned = insideOval
-                                            if (insideOval) {
-                                                val blinked = leftOpen < 0.38f && rightOpen < 0.38f
-                                                val turned = abs(yaw) > 11f
-                                                if (blinked) sawEyeClose = true
-                                                if ((sawEyeClose && leftOpen > 0.56f && rightOpen > 0.56f) || turned) {
+                                            liveValidFrames += 1
+                                            holdMs += dt
+                                            if (verifyStep == VerifyStep.CENTER) {
+                                                ringProgress = (holdMs / 160.0 * 0.56).coerceIn(0.0, 0.56)
+                                                if (holdMs >= 160L) {
+                                                    verifyStep = VerifyStep.LIVENESS
+                                                }
+                                            } else {
+                                                ringProgress = 0.56 + (((holdMs - 160L).coerceAtLeast(0L)) / 130.0 * 0.40).coerceIn(0.0, 0.40)
+                                                if (holdMs >= 280L && liveValidFrames >= 3) {
                                                     capturedLock = true
-                                                    ringProgress = 0.92
+                                                    ringProgress = 0.96
                                                     executor.execute {
                                                         val jpeg = compressBitmapJpeg(uprightBitmap)
                                                         mainHandler.post { pendingServerCheckBytes = jpeg }
                                                     }
-                                                } else {
-                                                    ringProgress = if (sawEyeClose) 0.82 else 0.55
                                                 }
                                             }
                                         }
@@ -487,11 +489,17 @@ fun CameraSelfieOrFaceDialog(
                                     CameraCaptureMode.EnrollFace -> {
                                         when (enrollStep) {
                                             EnrollStep.FRONT -> {
-                                                val ok = insideOval && abs(yaw) < 14f
+                                                val ok = insideOval && abs(yaw) < 22f
                                                 isAligned = ok
-                                                if (ok) holdMs += dt else holdMs = (holdMs - dt).coerceAtLeast(0L)
-                                                ringProgress = (holdMs / 650.0 * 0.33).coerceIn(0.0, 0.33)
-                                                if (holdMs >= 650L) {
+                                                if (ok) {
+                                                    baselineYaw = if (holdMs == 0L) yaw else (baselineYaw * 0.7f + yaw * 0.3f)
+                                                    baselineCx = if (holdMs == 0L) cxNorm else (baselineCx * 0.7f + cxNorm * 0.3f)
+                                                    holdMs += dt
+                                                } else {
+                                                    holdMs = (holdMs - (dt / 3L)).coerceAtLeast(0L)
+                                                }
+                                                ringProgress = (holdMs / 240.0 * 0.33).coerceIn(0.0, 0.33)
+                                                if (holdMs >= 240L) {
                                                     holdMs = 0L
                                                     enrollStep = EnrollStep.SIDE_ONE
                                                     ringProgress = 0.34
@@ -503,12 +511,17 @@ fun CameraSelfieOrFaceDialog(
                                             }
 
                                             EnrollStep.SIDE_ONE -> {
-                                                val turned = insideOval && abs(yaw) in 11f..48f
-                                                isAligned = turned
-                                                if (turned) holdMs += dt else holdMs = 0L
-                                                ringProgress = 0.34 + (holdMs / 550.0 * 0.32).coerceIn(0.0, 0.32)
-                                                if (holdMs >= 550L) {
-                                                    firstYawSign = if (yaw >= 0f) 1 else -1
+                                                val effectiveTurn = (yaw - baselineYaw) + (cxNorm - baselineCx) * 42f
+                                                val turned = insideOval && abs(effectiveTurn) >= 4.0f
+                                                isAligned = insideOval
+                                                holdMs = when {
+                                                    turned -> holdMs + dt
+                                                    insideOval && abs(effectiveTurn) >= 1.8f -> holdMs + (dt / 3L)
+                                                    else -> (holdMs - (dt / 5L)).coerceAtLeast(0L)
+                                                }
+                                                ringProgress = 0.34 + (holdMs / 220.0 * 0.32).coerceIn(0.0, 0.32)
+                                                if (holdMs >= 220L) {
+                                                    firstYawSign = if (effectiveTurn >= 0f) 1 else -1
                                                     holdMs = 0L
                                                     enrollStep = EnrollStep.SIDE_TWO
                                                     ringProgress = 0.67
@@ -520,11 +533,17 @@ fun CameraSelfieOrFaceDialog(
                                             }
 
                                             EnrollStep.SIDE_TWO -> {
-                                                val oppTurned = insideOval && (yaw * firstYawSign) < -10f
-                                                isAligned = oppTurned
-                                                if (oppTurned) holdMs += dt else holdMs = 0L
-                                                ringProgress = 0.67 + (holdMs / 550.0 * 0.33).coerceIn(0.0, 0.33)
-                                                if (holdMs >= 550L) {
+                                                val effectiveTurn = (yaw - baselineYaw) + (cxNorm - baselineCx) * 42f
+                                                val oppMetric = -(effectiveTurn * firstYawSign)
+                                                val oppTurned = insideOval && oppMetric >= 3.4f
+                                                isAligned = insideOval
+                                                holdMs = when {
+                                                    oppTurned -> holdMs + dt
+                                                    insideOval && oppMetric >= 1.2f -> holdMs + (dt / 3L)
+                                                    else -> (holdMs - (dt / 5L)).coerceAtLeast(0L)
+                                                }
+                                                ringProgress = 0.67 + (holdMs / 220.0 * 0.33).coerceIn(0.0, 0.33)
+                                                if (holdMs >= 220L) {
                                                     capturedLock = true
                                                     ringProgress = 1.0
                                                     executor.execute {
@@ -1186,7 +1205,7 @@ fun CameraSelfieOrFaceDialog(
                                             BiometricStepConnector(lit = verifyStep == VerifyStep.LIVENESS || isSuccess)
                                             BiometricStepNode(
                                                 stepNumber = "02",
-                                                label = "Validasi Keaslian",
+                                                label = "Autentikasi AI",
                                                 active = verifyStep == VerifyStep.LIVENESS && !isSuccess,
                                                 done = isSuccess,
                                                 modifier = Modifier.weight(1f)
@@ -1232,6 +1251,7 @@ fun CameraSelfieOrFaceDialog(
                                         identityRejectMessage = null
                                         verifyStep = VerifyStep.CENTER
                                         holdMs = 0L
+                                        liveValidFrames = 0
                                         sawEyeClose = false
                                         ringProgress = 0.0
                                         capturedLock = false

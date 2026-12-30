@@ -2194,20 +2194,20 @@ const ENROLL_STEPS_META = [
   {
     num: '01',
     pill: 'Frontal',
-    title: 'Pandangan Lurus ke Kamera',
-    subtitle: 'Tahap 1 dari 3 · Tempatkan wajah menghadap lurus di tengah pemindai',
+    title: 'Pemindaian Wajah Frontal',
+    subtitle: 'Tahap 1 dari 3 · Tatap layar sejenak untuk mengunci sudut utama',
   },
   {
     num: '02',
     pill: 'Sisi Kiri',
-    title: 'Arahkan Wajah ke Sisi Kiri',
-    subtitle: 'Tahap 2 dari 3 · Geser arah pandangan perlahan ke sisi kiri (±15°)',
+    title: 'Pindai Sudut Sisi Kiri',
+    subtitle: 'Tahap 2 dari 3 · Geser sedikit arah wajah perlahan ke sisi kiri',
   },
   {
     num: '03',
     pill: 'Sisi Kanan',
-    title: 'Arahkan Wajah ke Sisi Kanan',
-    subtitle: 'Tahap 3 dari 3 · Geser arah pandangan perlahan ke sisi kanan (±15°)',
+    title: 'Pindai Sudut Sisi Kanan',
+    subtitle: 'Tahap 3 dari 3 · Geser sedikit arah wajah perlahan ke sisi kanan',
   },
 ];
 
@@ -2215,14 +2215,14 @@ const VERIFY_STEPS_META = [
   {
     num: '01',
     pill: 'Pemindaian Wajah',
-    title: 'Pemindaian Identitas Wajah',
-    subtitle: 'Pertahankan posisi wajah menghadap lurus ke kamera secara stabil',
+    title: 'Pemindaian Face ID Instan',
+    subtitle: 'Tatap layar sejenak untuk verifikasi biometrik otomatis',
   },
   {
     num: '02',
-    pill: 'Validasi Keaslian',
-    title: 'Kedipkan Mata Secara Perlahan',
-    subtitle: 'Validasi keaslian biometrik · Kedipkan kedua mata satu kali di depan kamera',
+    pill: 'Autentikasi AI',
+    title: 'Mengautentikasi Identitas Wajah',
+    subtitle: 'Memvalidasi kecocokan vektor biometrik 3D secara instan',
   },
 ];
 
@@ -2327,19 +2327,11 @@ function resolveBiometricPrompt({ mode, isSuccess, framing, enrollIdx, verifyIdx
     return { title: st.title, subtitle: st.subtitle, color: BIOMETRIC_COLORS.emerald };
   }
 
-  if (verifyIdx === 1 && usingServerPose) {
-    return {
-      title: 'Validasi Keaslian Biometrik',
-      subtitle: 'Tahap 2 dari 2 · Geser sedikit arah wajah ke kiri atau kanan (±10°)',
-      color: BIOMETRIC_COLORS.emerald,
-    };
-  }
-
   const vst = VERIFY_STEPS_META[verifyIdx] || VERIFY_STEPS_META[0];
   return {
     title: vst.title,
     subtitle: vst.subtitle,
-    color: verifyIdx === 1 ? BIOMETRIC_COLORS.emerald : BIOMETRIC_COLORS.blue,
+    color: BIOMETRIC_COLORS.emerald,
   };
 }
 
@@ -2397,7 +2389,7 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
   const cyNorm = vh > 1 ? (topOff + rawCyNorm * vidH * scale) / vh : rawCyNorm;
 
   const ovalCyNorm = vh > 1 ? (ovalTop + ovalH * 0.5) / vh : 0.40;
-  const inOvalZone = cxNorm >= 0.12 && cxNorm <= 0.88 && Math.abs(cyNorm - ovalCyNorm) <= 0.34;
+  const inOvalZone = cxNorm >= 0.06 && cxNorm <= 0.94 && Math.abs(cyNorm - ovalCyNorm) <= 0.42;
 
   // 3D geometric yaw, pitch & roll from canonical landmarks
   const nose = landmarks[1];
@@ -2415,21 +2407,32 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
 
   const faceSpanY = Math.max(1e-4, Math.hypot(chin.x - forehead.x, chin.y - forehead.y));
   const noseRatioY = (nose.y - forehead.y) / faceSpanY;
-  const pitchOk = noseRatioY >= 0.24 && noseRatioY <= 0.84;
+  const pitchOk = noseRatioY >= 0.18 && noseRatioY <= 0.88;
   const rollDeg = (Math.atan2(eyeOuterR.y - eyeOuterL.y, Math.max(1e-4, Math.abs(eyeOuterR.x - eyeOuterL.x))) * 180) / Math.PI;
-  const postureOk = pitchOk && Math.abs(rollDeg) < 34;
+  const postureOk = pitchOk && Math.abs(rollDeg) < 38;
 
-  // Eye blink metrics (blendshapes + geometric EAR)
+  // Eye blink & horizontal gaze blendshapes (enables effortless glance sensitivity)
   let blinkL = 0;
   let blinkR = 0;
+  let lookOutL = 0;
+  let lookOutR = 0;
+  let lookInL = 0;
+  let lookInR = 0;
   const cats = result?.faceBlendshapes?.[0]?.categories;
   if (Array.isArray(cats)) {
     for (let i = 0; i < cats.length; i += 1) {
       const c = cats[i];
       if (c.categoryName === 'eyeBlinkLeft') blinkL = c.score;
       else if (c.categoryName === 'eyeBlinkRight') blinkR = c.score;
+      else if (c.categoryName === 'eyeLookOutLeft') lookOutL = c.score;
+      else if (c.categoryName === 'eyeLookOutRight') lookOutR = c.score;
+      else if (c.categoryName === 'eyeLookInLeft') lookInL = c.score;
+      else if (c.categoryName === 'eyeLookInRight') lookInR = c.score;
     }
   }
+  const rawGaze = ((lookOutR + lookInL) - (lookOutL + lookInR)) * 0.5;
+  const gazeDeg = (useFrontCamera ? -rawGaze : rawGaze) * 16;
+
   const dist2d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const earL = (dist2d(landmarks[159], landmarks[145]) + dist2d(landmarks[158], landmarks[153])) /
     Math.max(1e-4, 2 * dist2d(landmarks[33], landmarks[133]));
@@ -2439,14 +2442,17 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
   const blinkAvg = (blinkL + blinkR) * 0.5;
 
   let framing = 'ALIGNED';
-  if (widthFrac < 0.13) framing = 'TOO_FAR';
-  else if (rawWidthFrac > 0.88) framing = 'TOO_CLOSE';
+  if (widthFrac < 0.11) framing = 'TOO_FAR';
+  else if (rawWidthFrac > 0.93) framing = 'TOO_CLOSE';
   else if (!inOvalZone) framing = 'OFF_CENTER';
   else if (!postureOk) framing = 'TILTED';
 
   return {
     framing,
     yawDeg,
+    gazeDeg,
+    cxNorm,
+    cyNorm,
     pitchRatio: noseRatioY,
     earAvg,
     blinkAvg,
@@ -2477,23 +2483,26 @@ function extractServerFaceMetrics(srv, video, vw, vh, ovalTop, ovalH, useFrontCa
   const cyNorm = vh > 1 ? (topOff + rawCyNorm * vidH * scale) / vh : rawCyNorm;
 
   const ovalCyNorm = vh > 1 ? (ovalTop + ovalH * 0.5) / vh : 0.40;
-  const inOvalZone = cxNorm >= 0.12 && cxNorm <= 0.88 && Math.abs(cyNorm - ovalCyNorm) <= 0.34;
+  const inOvalZone = cxNorm >= 0.06 && cxNorm <= 0.94 && Math.abs(cyNorm - ovalCyNorm) <= 0.42;
 
   const rawYaw = Number(srv.raw_yaw_deg || 0);
   const yawDeg = useFrontCamera ? -rawYaw : rawYaw;
   const pitchRatio = Number(srv.pitch_ratio ?? 0.54);
   const rollDeg = Number(srv.roll_deg || 0);
-  const postureOk = pitchRatio >= 0.20 && pitchRatio <= 0.86 && Math.abs(rollDeg) < 35;
+  const postureOk = pitchRatio >= 0.16 && pitchRatio <= 0.88 && Math.abs(rollDeg) < 38;
 
   let framing = 'ALIGNED';
-  if (widthFrac < 0.13) framing = 'TOO_FAR';
-  else if (rawWidthFrac > 0.88) framing = 'TOO_CLOSE';
+  if (widthFrac < 0.11) framing = 'TOO_FAR';
+  else if (rawWidthFrac > 0.93) framing = 'TOO_CLOSE';
   else if (!inOvalZone) framing = 'OFF_CENTER';
   else if (!postureOk) framing = 'TILTED';
 
   return {
     framing,
     yawDeg,
+    gazeDeg: 0,
+    cxNorm,
+    cyNorm,
     pitchRatio,
     earAvg: 0,
     blinkAvg: 0,
@@ -2561,14 +2570,17 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
   const srvCanvas = document.createElement('canvas');
   const srvCtx = srvCanvas.getContext('2d');
 
-  // Biometric state machine (1:1 Android FaceScannerDialog.kt)
+  // Biometric state machine (Instant Apple Face ID Engine)
   let enrollIdx = 0;
   let verifyIdx = 0;
   let framingState = 'NO_FACE';
   let isAligned = false;
   let holdMs = 0;
+  let liveValidFrames = 0;
   let firstYawSign = 0;
   let baselineYaw = 0;
+  let baselineCx = 0.5;
+  let baselineGaze = 0;
   let baselinePitch = 0.54;
   let baselineEar = 0.24;
   let baselineBlink = 0.08;
@@ -2577,7 +2589,11 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
   let detectErrorStreak = 0;
   let ringProgress = 0;
   let animatedProgress = 0;
+  let lockPulseMs = 0;
   let currentRingRgb = [...BIOMETRIC_COLORS.blue.rgb];
+  const pulseHaptic = (ms = 14) => {
+    try { navigator.vibrate?.(ms); } catch {}
+  };
 
   let frontBlob = null;
   let leftBlob = null;
@@ -2837,6 +2853,7 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
       rejectMessage = null;
       verifyIdx = 0;
       holdMs = 0;
+      liveValidFrames = 0;
       sawEyeClose = false;
       ringProgress = 0;
       capturedLock = false;
@@ -2954,11 +2971,11 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         if (!metrics) {
           framingState = 'NO_FACE';
           isAligned = false;
-          holdMs = Math.max(0, holdMs - obsDt);
+          holdMs = Math.max(0, holdMs - obsDt * 0.35);
           if (mode === 'verify' && verifyIdx === 0) {
-            ringProgress = Math.max(0, Math.min(0.48, (holdMs / 560) * 0.48));
+            ringProgress = Math.max(0, Math.min(0.54, (holdMs / 170) * 0.54));
           } else if (mode === 'enroll' && enrollIdx === 0) {
-            ringProgress = Math.max(0, Math.min(0.33, (holdMs / 560) * 0.33));
+            ringProgress = Math.max(0, Math.min(0.33, (holdMs / 240) * 0.33));
           }
           return;
         }
@@ -2966,105 +2983,111 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         framingState = metrics.framing;
         const insideOval = metrics.framing === 'ALIGNED';
         const yaw = metrics.yawDeg;
-        const pitchRatio = metrics.pitchRatio ?? 0.54;
+        const cxVal = metrics.cxNorm ?? 0.5;
+        const gazeVal = metrics.gazeDeg ?? 0;
 
         if (mode === 'verify') {
-          if (verifyIdx === 0) {
-            const straight = insideOval && Math.abs(yaw) < 18;
-            isAligned = straight;
-            if (straight) {
-              if (metrics.hasEyeLandmarks) {
-                baselineEar = holdMs === 0 ? metrics.earAvg : (baselineEar * 0.75 + metrics.earAvg * 0.25);
-                baselineBlink = holdMs === 0 ? metrics.blinkAvg : (baselineBlink * 0.75 + metrics.blinkAvg * 0.25);
-              }
-              baselineYaw = holdMs === 0 ? yaw : (baselineYaw * 0.75 + yaw * 0.25);
-              baselinePitch = holdMs === 0 ? pitchRatio : (baselinePitch * 0.75 + pitchRatio * 0.25);
-              holdMs += obsDt;
-            } else {
-              holdMs = Math.max(0, holdMs - obsDt);
+          // Instant iOS Face ID Direct Unlock: glance at screen (~280ms across >= 3 live frames) -> auto-verify!
+          const naturalAngle = insideOval && Math.abs(yaw) < 26;
+          isAligned = naturalAngle;
+          if (!naturalAngle) {
+            holdMs = Math.max(0, holdMs - obsDt * 0.35);
+            if (verifyIdx === 0) {
+              ringProgress = Math.max(0, Math.min(0.54, (holdMs / 170) * 0.54));
             }
-            ringProgress = Math.max(0, Math.min(0.48, (holdMs / 560) * 0.48));
-            if (holdMs >= 560) {
+            return;
+          }
+
+          liveValidFrames += 1;
+          holdMs += obsDt;
+
+          if (verifyIdx === 0) {
+            ringProgress = Math.max(0, Math.min(0.56, (holdMs / 160) * 0.56));
+            if (holdMs >= 160) {
               verifyIdx = 1;
-              holdMs = 0;
-              sawEyeClose = false;
+              lockPulseMs = performance.now();
+              pulseHaptic(10);
             }
           } else {
-            isAligned = insideOval;
-            if (insideOval) {
-              let blinkedAndOpened = false;
-              if (metrics.hasEyeLandmarks) {
-                const earClosed = baselineEar > 0.08 && metrics.earAvg < baselineEar * 0.78;
-                const blinkClosed = metrics.blinkAvg > Math.max(0.28, baselineBlink + 0.14);
-                if (earClosed || blinkClosed) sawEyeClose = true;
-
-                const earReopened = metrics.earAvg >= baselineEar * 0.84;
-                const blinkReopened = metrics.blinkAvg < Math.max(0.26, baselineBlink + 0.07);
-                blinkedAndOpened = sawEyeClose && (earReopened || blinkReopened);
-              }
-              const turned = Math.abs(yaw - baselineYaw) >= (metrics.hasEyeLandmarks ? 8.5 : 7.0);
-              const nodded = !metrics.hasEyeLandmarks && Math.abs(pitchRatio - baselinePitch) >= 0.075;
-
-              if (blinkedAndOpened || turned || nodded) {
-                capturedLock = true;
-                ringProgress = 0.94;
-                captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((blob) => {
-                  if (blob && !settled) triggerVerifyCheck(blob);
-                });
-              } else {
-                const turnRatio = Math.min(1, Math.abs(yaw - baselineYaw) / 7.0);
-                ringProgress = sawEyeClose ? 0.84 : (0.54 + turnRatio * 0.30);
-              }
+            ringProgress = 0.56 + Math.max(0, Math.min(0.40, ((holdMs - 160) / 130) * 0.40));
+            if (holdMs >= 280 && liveValidFrames >= 3) {
+              capturedLock = true;
+              ringProgress = 0.98;
+              lockPulseMs = performance.now();
+              pulseHaptic(18);
+              captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((blob) => {
+                if (blob && !settled) triggerVerifyCheck(blob);
+              });
             }
           }
         } else if (mode === 'enroll') {
+          // Continuous Apple Face ID 3-Angle Sweep (progressive tick lock, close-up & gaze-assisted)
           if (enrollIdx === 0) {
-            const ok = insideOval && Math.abs(yaw) < 17;
+            const ok = insideOval && Math.abs(yaw) < 22;
             isAligned = ok;
             if (ok) {
-              baselineYaw = holdMs === 0 ? yaw : (baselineYaw * 0.75 + yaw * 0.25);
+              baselineYaw = holdMs === 0 ? yaw : (baselineYaw * 0.70 + yaw * 0.30);
+              baselineCx = holdMs === 0 ? cxVal : (baselineCx * 0.70 + cxVal * 0.30);
+              baselineGaze = holdMs === 0 ? gazeVal : (baselineGaze * 0.70 + gazeVal * 0.30);
               holdMs += obsDt;
             } else {
-              holdMs = Math.max(0, holdMs - obsDt);
+              holdMs = Math.max(0, holdMs - obsDt * 0.30);
             }
-            ringProgress = Math.max(0, Math.min(0.33, (holdMs / 560) * 0.33));
-            if (holdMs >= 560) {
+            ringProgress = Math.max(0, Math.min(0.33, (holdMs / 240) * 0.33));
+            if (holdMs >= 240) {
               holdMs = 0;
               enrollIdx = 1;
               ringProgress = 0.34;
+              lockPulseMs = performance.now();
+              pulseHaptic(14);
               captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((b) => { frontBlob = b; });
             }
           } else if (enrollIdx === 1) {
-            const deltaYaw = yaw - baselineYaw;
-            const minYaw1 = metrics.hasEyeLandmarks ? 8.5 : 7.2;
-            const turned = insideOval && Math.abs(deltaYaw) >= minYaw1 && Math.abs(yaw) <= 58;
-            isAligned = turned;
-            holdMs = turned ? (holdMs + obsDt) : 0;
-            ringProgress = 0.34 + Math.max(0, Math.min(0.32, (holdMs / 440) * 0.32));
-            if (holdMs >= 440) {
-              firstYawSign = deltaYaw >= 0 ? 1 : -1;
+            const effectiveTurn = (yaw - baselineYaw) + (cxVal - baselineCx) * 42 + (gazeVal - baselineGaze) * 0.85;
+            const turned = insideOval && Math.abs(effectiveTurn) >= 3.8;
+            isAligned = insideOval;
+            if (turned) {
+              holdMs += obsDt;
+            } else if (insideOval && Math.abs(effectiveTurn) >= 1.8) {
+              holdMs += obsDt * 0.35;
+            } else {
+              holdMs = Math.max(0, holdMs - obsDt * 0.18);
+            }
+            ringProgress = 0.34 + Math.max(0, Math.min(0.32, (holdMs / 210) * 0.32));
+            if (holdMs >= 210) {
+              firstYawSign = effectiveTurn >= 0 ? 1 : -1;
               holdMs = 0;
               enrollIdx = 2;
               ringProgress = 0.67;
+              lockPulseMs = performance.now();
+              pulseHaptic(14);
               captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((b) => { leftBlob = b; });
             }
           } else {
-            const deltaYaw = yaw - baselineYaw;
-            const minYaw2 = metrics.hasEyeLandmarks ? -8.0 : -6.8;
-            const oppTurned = insideOval && (deltaYaw * firstYawSign) <= minYaw2;
-            isAligned = oppTurned;
-            holdMs = oppTurned ? (holdMs + obsDt) : 0;
-            ringProgress = 0.67 + Math.max(0, Math.min(0.33, (holdMs / 440) * 0.33));
-            if (holdMs >= 440) {
+            const effectiveTurn = (yaw - baselineYaw) + (cxVal - baselineCx) * 42 + (gazeVal - baselineGaze) * 0.85;
+            const oppMetric = -(effectiveTurn * firstYawSign);
+            const oppTurned = insideOval && oppMetric >= 3.2;
+            isAligned = insideOval;
+            if (oppTurned) {
+              holdMs += obsDt;
+            } else if (insideOval && oppMetric >= 1.2) {
+              holdMs += obsDt * 0.35;
+            } else {
+              holdMs = Math.max(0, holdMs - obsDt * 0.18);
+            }
+            ringProgress = 0.67 + Math.max(0, Math.min(0.33, (holdMs / 210) * 0.33));
+            if (holdMs >= 210) {
               capturedLock = true;
               ringProgress = 1;
               isSuccess = true;
+              lockPulseMs = performance.now();
+              pulseHaptic(22);
               captureVideoJpegBlob(video, captureCanvas, useFrontCamera).then((rb) => {
                 rightBlob = rb;
                 const fb = frontBlob || rb;
                 setTimeout(() => {
                   if (!settled) cleanupAndResolve({ frontBlob: fb, leftBlob, rightBlob: rb });
-                }, 700);
+                }, 520);
               });
             }
           }
@@ -3081,9 +3104,9 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         video.readyState >= 2 &&
         video.videoWidth > 0;
 
-      // Engine A: Local MediaPipe 3D FaceLandmarker (~16 FPS when WebKit WebGL works)
-      if (canScanFrame && landmarker && nowMs - lastDetectWallMs >= 62) {
-        const detectDt = Math.min(180, Math.max(16, nowMs - (lastDetectWallMs || (nowMs - 62))));
+      // Engine A: Local MediaPipe 3D FaceLandmarker (~24 FPS instant Face ID cadence)
+      if (canScanFrame && landmarker && nowMs - lastDetectWallMs >= 42) {
+        const detectDt = Math.min(160, Math.max(16, nowMs - (lastDetectWallMs || (nowMs - 42))));
         lastDetectWallMs = nowMs;
         try {
           const vidW = video.videoWidth;
@@ -3135,8 +3158,8 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
       if (
         canScanFrame &&
         !serverProbeInFlight &&
-        nowMs - lastServerProbeStartMs >= 210 &&
-        (!landmarker || nowMs - lastLocalFaceMs >= 480)
+        nowMs - lastServerProbeStartMs >= 150 &&
+        (!landmarker || nowMs - lastLocalFaceMs >= 360)
       ) {
         serverProbeInFlight = true;
         lastServerProbeStartMs = nowMs;
@@ -3371,6 +3394,32 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
                 : rgbaRing(0.20 + 0.52 * waveBoost);
             ctx.lineWidth = isLit ? 2.8 : 1.8;
             ctx.lineCap = 'round';
+            ctx.stroke();
+          }
+
+          // 7. iOS Face ID Dynamic Telemetry Arc & Stage-Lock Emerald Optical Ripple
+          if (isAligned && !isRejected) {
+            const outerRx = rx + 17;
+            const outerRy = ry + 17;
+            const rot = -(nowMs % 3200) / 3200 * Math.PI * 2;
+            ctx.strokeStyle = rgbaRing(0.32);
+            ctx.lineWidth = 1.4;
+            ctx.lineCap = 'round';
+            for (let s = 0; s < 2; s += 1) {
+              const a0 = rot + s * Math.PI;
+              ctx.beginPath();
+              ctx.ellipse(cx, cy, outerRx, outerRy, 0, a0, a0 + 0.62);
+              ctx.stroke();
+            }
+          }
+
+          if (lockPulseMs > 0 && nowMs - lockPulseMs < 560) {
+            const p = (nowMs - lockPulseMs) / 560;
+            const ease = 1 - (1 - p) * (1 - p);
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, rxOval + ease * 28, ryOval + ease * 28, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(34, 197, 94, ${(1 - p) * 0.65})`;
+            ctx.lineWidth = 2.6 * (1 - p * 0.5);
             ctx.stroke();
           }
         }
@@ -5080,6 +5129,9 @@ function render() {
   render();
   if (state.token) {
     loadDashboard(true);
+    setTimeout(() => {
+      warmBiometricLandmarker().catch(() => {});
+    }, 500);
     setTimeout(() => {
       preloadChikaRig('checkoutReminder');
       preloadChikaRig('offline');

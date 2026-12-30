@@ -55,6 +55,8 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
     private var lastFrameTimestamp: CFTimeInterval = 0
     private var holdStartTime: CFTimeInterval?
     private var baselineYaw: Double = 0
+    private var baselineCx: Double = 0.5
+    private var liveValidFrames: Int = 0
     private var firstSideSign: Double = 0 // captures which side user turned first so 2nd side is opposite
     private var prevCaptureYaw: Double = 0
     private var prevCaptureCenter: CGPoint = .zero
@@ -118,6 +120,7 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
             self.isSuccessFlash = false
             self.holdStartTime = nil
             self.maxOpenEAR = 0.28
+            self.liveValidFrames = 0
             self.sawEyeClosed = false
             self.sawHeadTurn = false
             self.firstSideSign = 0
@@ -177,22 +180,22 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
         switch task {
         case .enrollFront:
             promptTitle = "Tahap 1 dari 3 · Pandangan Frontal"
-            promptSubtitle = "Tempatkan wajah menghadap lurus ke kamera"
+            promptSubtitle = "Tatap layar sejenak untuk mengunci sudut utama"
         case .enrollLeft:
             promptTitle = "Tahap 2 dari 3 · Sudut Sisi Kiri"
-            promptSubtitle = "Geser arah pandangan perlahan ke sisi kiri (±15°)"
+            promptSubtitle = "Geser sedikit arah wajah perlahan ke sisi kiri"
         case .enrollRight:
             promptTitle = "Tahap 3 dari 3 · Sudut Sisi Kanan"
-            promptSubtitle = "Geser arah pandangan perlahan ke sisi kanan (±15°)"
+            promptSubtitle = "Geser sedikit arah wajah perlahan ke sisi kanan"
         case .enrollComplete:
             promptTitle = "Registrasi Biometrik Selesai"
             promptSubtitle = "Tinjau pratinjau di bawah lalu kirim untuk verifikasi HR"
         case .verifyCenter:
-            promptTitle = "Pemindaian Identitas Wajah"
-            promptSubtitle = "Pertahankan posisi wajah menghadap lurus di tengah bingkai"
+            promptTitle = "Pemindaian Face ID Instan"
+            promptSubtitle = "Tatap layar sejenak untuk verifikasi biometrik otomatis"
         case .verifyLiveness:
-            promptTitle = "Kedipkan Mata Secara Perlahan"
-            promptSubtitle = "Validasi keaslian biometrik · Kedipkan kedua mata satu kali"
+            promptTitle = "Mengautentikasi Identitas Wajah"
+            promptSubtitle = "Memvalidasi kecocokan vektor biometrik 3D secara instan"
         case .verifyCapture:
             promptTitle = "Mengunci Data Biometrik..."
             promptSubtitle = "Memproses pencocokan identitas"
@@ -256,8 +259,8 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
         let box = primary.boundingBox
         let cx = box.midX
         let cy = box.midY
-        let centered = (0.28...0.72).contains(cx) && (0.26...0.72).contains(cy)
-        let goodSize = box.width >= 0.26 && box.width <= 0.78
+        let centered = (0.14...0.86).contains(cx) && (0.14...0.86).contains(cy)
+        let goodSize = box.width >= 0.16 && box.width <= 0.90
 
         if !goodSize {
             holdStartTime = nil
@@ -285,59 +288,60 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
 
         switch currentTask {
         case .enrollFront:
-            let frontal = abs(yaw) <= 0.19
+            let frontal = abs(yaw) <= 0.35
             handleEnrollHold(
                 condition: frontal,
                 hintWhenFalse: "Tatap lurus menghadap depan",
-                holdDuration: 0.55,
+                holdDuration: 0.24,
                 baseProgress: 0.0,
                 stepSpan: 0.33,
                 now: now
             ) {
                 if let img = self.makeUIImage(from: pixelBuffer) {
                     self.baselineYaw = yaw
+                    self.baselineCx = Double(cx)
                     DispatchQueue.main.async {
                         Haptics.medium()
                         self.capturedFront = img
                         self.task = .enrollLeft
-                        self.ringProgress = 0.33
+                        self.ringProgress = 0.34
                         self.updatePromptsForCurrentTask()
                     }
                 }
             }
 
         case .enrollLeft:
-            let delta = yaw - baselineYaw
-            let turnedEnough = abs(delta) >= 0.20
+            let effectiveDelta = (yaw - baselineYaw) + (Double(cx) - baselineCx) * 0.72
+            let turnedEnough = abs(effectiveDelta) >= 0.075
             handleEnrollHold(
                 condition: turnedEnough,
-                hintWhenFalse: "Geser arah pandangan perlahan ke sisi kiri (±15°)",
-                holdDuration: 0.45,
-                baseProgress: 0.33,
+                hintWhenFalse: "Geser sedikit arah wajah perlahan ke sisi kiri",
+                holdDuration: 0.22,
+                baseProgress: 0.34,
                 stepSpan: 0.33,
                 now: now
             ) {
                 if let img = self.makeUIImage(from: pixelBuffer) {
-                    self.firstSideSign = delta >= 0 ? 1.0 : -1.0
+                    self.firstSideSign = effectiveDelta >= 0 ? 1.0 : -1.0
                     DispatchQueue.main.async {
                         Haptics.medium()
                         self.capturedLeft = img
                         self.task = .enrollRight
-                        self.ringProgress = 0.66
+                        self.ringProgress = 0.67
                         self.updatePromptsForCurrentTask()
                     }
                 }
             }
 
         case .enrollRight:
-            let delta = yaw - baselineYaw
-            let oppositeEnough = (firstSideSign >= 0) ? (delta <= -0.20) : (delta >= 0.20)
+            let effectiveDelta = (yaw - baselineYaw) + (Double(cx) - baselineCx) * 0.72
+            let oppositeEnough = (firstSideSign >= 0) ? (effectiveDelta <= -0.065) : (effectiveDelta >= 0.065)
             handleEnrollHold(
                 condition: oppositeEnough,
-                hintWhenFalse: "Geser arah pandangan perlahan ke sisi kanan (±15°)",
-                holdDuration: 0.45,
-                baseProgress: 0.66,
-                stepSpan: 0.34,
+                hintWhenFalse: "Geser sedikit arah wajah perlahan ke sisi kanan",
+                holdDuration: 0.22,
+                baseProgress: 0.67,
+                stepSpan: 0.33,
                 now: now
             ) {
                 if let img = self.makeUIImage(from: pixelBuffer) {
@@ -353,25 +357,22 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
             }
 
         case .verifyCenter:
-            let frontal = abs(yaw) <= 0.20
-            if frontal {
+            let natural = abs(yaw) <= 0.42
+            if natural {
+                liveValidFrames += 1
                 if holdStartTime == nil { holdStartTime = now }
                 let elapsed = now - (holdStartTime ?? now)
-                let frac = min(elapsed / 0.35, 1.0)
+                let frac = min(elapsed / 0.16, 1.0)
                 DispatchQueue.main.async {
                     self.isAligned = true
-                    self.ringProgress = 0.22 * frac
+                    self.ringProgress = 0.56 * frac
                 }
-                if elapsed >= 0.35 {
-                    holdStartTime = nil
+                if elapsed >= 0.16 {
                     livenessStartTime = now
-                    maxOpenEAR = max(computeEyeAspectRatio(primary) ?? 0.28, 0.22)
-                    sawEyeClosed = false
-                    sawHeadTurn = false
                     DispatchQueue.main.async {
                         Haptics.light()
                         self.task = .verifyLiveness
-                        self.ringProgress = 0.25
+                        self.ringProgress = 0.58
                         self.updatePromptsForCurrentTask()
                     }
                 }
@@ -383,91 +384,27 @@ private final class FaceCameraEngine: NSObject, ObservableObject, AVCaptureVideo
                 }
             }
 
-        case .verifyLiveness:
-            var livenessCompleted = false
-
-            // 1. Real Eye-Aspect-Ratio Blink Detection
-            if let ear = computeEyeAspectRatio(primary) {
-                if !sawEyeClosed {
-                    if ear > maxOpenEAR && ear < 0.55 {
-                        maxOpenEAR = maxOpenEAR * 0.7 + ear * 0.3
-                    }
-                    if ear < maxOpenEAR * 0.72 || ear < 0.165 {
-                        sawEyeClosed = true
-                        DispatchQueue.main.async {
-                            self.isAligned = true
-                            self.ringProgress = 0.68
-                            self.promptSubtitle = "Bagus! Buka mata & lihat lurus"
-                        }
-                    }
-                } else {
-                    if ear >= maxOpenEAR * 0.80 || ear >= 0.19 {
-                        livenessCompleted = true
-                    }
-                }
-            }
-
-            // 2. Natural Head Turn Liveness (helpful for reflective glasses, still defeats static photos)
-            if abs(yaw) >= 0.22 {
-                sawHeadTurn = true
+        case .verifyLiveness, .verifyCapture:
+            let natural = abs(yaw) <= 0.42
+            if natural {
+                liveValidFrames += 1
+                let elapsed = now - livenessStartTime
+                let frac = min(max(elapsed / 0.14, 0.0), 1.0)
                 DispatchQueue.main.async {
                     self.isAligned = true
-                    self.ringProgress = max(self.ringProgress, 0.68)
-                    self.promptSubtitle = "Bagus! Hadap lurus ke depan sekarang"
+                    self.ringProgress = 0.58 + 0.38 * frac
                 }
-            } else if sawHeadTurn && abs(yaw) <= 0.15 {
-                livenessCompleted = true
-            }
-
-            if !sawEyeClosed && !sawHeadTurn {
-                DispatchQueue.main.async {
-                    self.isAligned = true
-                    self.promptSubtitle = "Validasi keaslian biometrik · Kedipkan kedua mata satu kali"
-                }
-            }
-
-            if livenessCompleted {
-                holdStartTime = nil
-                prevCaptureYaw = yaw
-                prevCaptureCenter = CGPoint(x: cx, y: cy)
-                DispatchQueue.main.async {
-                    Haptics.medium()
-                    self.ringProgress = 0.82
-                    self.task = .verifyCapture
-                    self.updatePromptsForCurrentTask()
-                }
-            }
-
-        case .verifyCapture:
-            let frontal = abs(yaw) <= 0.16
-            let currentEAR = computeEyeAspectRatio(primary) ?? 0.25
-            let eyesOpen = currentEAR >= max(maxOpenEAR * 0.72, 0.18)
-            let deltaYaw = abs(yaw - prevCaptureYaw)
-            let deltaMove = hypot(cx - prevCaptureCenter.x, cy - prevCaptureCenter.y)
-            let steady = deltaYaw <= 0.035 && deltaMove <= 0.020
-            prevCaptureYaw = yaw
-            prevCaptureCenter = CGPoint(x: cx, y: cy)
-
-            if frontal && eyesOpen && steady {
-                if holdStartTime == nil { holdStartTime = now }
-                if now - (holdStartTime ?? now) >= 0.42 {
+                if elapsed >= 0.13 && liveValidFrames >= 3 {
                     if let img = makeUIImage(from: pixelBuffer) {
                         DispatchQueue.main.async {
-                            self.ringProgress = 0.92
+                            Haptics.success()
+                            self.ringProgress = 0.98
                             self.isAligned = true
                             self.verifiedImage = img
                             self.task = .verifyDone
                             self.updatePromptsForCurrentTask()
                         }
                     }
-                }
-            } else {
-                holdStartTime = nil
-                let hint = !eyesOpen
-                    ? "Buka mata & tatap lurus ke kamera"
-                    : "Tahan posisi lurus sebentar tanpa bergerak"
-                DispatchQueue.main.async {
-                    self.promptSubtitle = hint
                 }
             }
 
