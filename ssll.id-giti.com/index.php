@@ -1,25 +1,30 @@
 <?php
 session_start();
 
-// Khusus iPhone Safari: arahkan ke web app /ios/ tanpa mengubah pengalaman Android & PC
+// Arahkan browser mobile (iOS & Android) ke Web App Modern (/ios/) kecuali memilih Web Klasik / Admin
 if (isset($_GET['classic']) && $_GET['classic'] === '1') {
     setcookie('loewix_prefer_classic', '1', time() + (86400 * 30), '/', '', false, true);
     $_COOKIE['loewix_prefer_classic'] = '1';
-} elseif (isset($_GET['ios']) && $_GET['ios'] === '1') {
+} elseif ((isset($_GET['ios']) && $_GET['ios'] === '1') || (isset($_GET['mobile']) && $_GET['mobile'] === '1')) {
     setcookie('loewix_prefer_classic', '', time() - 3600, '/');
     unset($_COOKIE['loewix_prefer_classic']);
 }
 
 $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
-$isIphoneSafari = (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPod') !== false || stripos($ua, 'iPad') !== false);
+$isMobileWeb = (
+    stripos($ua, 'iPhone') !== false ||
+    stripos($ua, 'iPod') !== false ||
+    stripos($ua, 'iPad') !== false ||
+    stripos($ua, 'Android') !== false
+);
 $preferClassic = ($_COOKIE['loewix_prefer_classic'] ?? '') === '1';
-$iosAssetVer = @filemtime(__DIR__ . '/ios/app.js') ?: '20261229d';
+$iosAssetVer = @filemtime(__DIR__ . '/ios/app.js') ?: '20261230a';
 $iosRedirectUrl = '/ios/index.php?v=' . $iosAssetVer;
 
 // Jika pengguna sudah login, langsung arahkan ke Dashboard
 if (isset($_SESSION['nip']) && isset($_SESSION['role'])) {
     if ($_SESSION['role'] === 'karyawan') {
-        if ($isIphoneSafari && !$preferClassic) {
+        if ($isMobileWeb && !$preferClassic) {
             header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
             header("Location: " . $iosRedirectUrl);
             exit();
@@ -32,7 +37,7 @@ if (isset($_SESSION['nip']) && isset($_SESSION['role'])) {
     }
 }
 
-if ($isIphoneSafari && !$preferClassic) {
+if ($isMobileWeb && !$preferClassic) {
     header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
     header("Location: " . $iosRedirectUrl);
     exit();
@@ -557,6 +562,14 @@ $conn->close();
                     </button>
                 </form>
             </div>
+
+            <?php if ($isMobileWeb): ?>
+            <div class="text-center mt-3" style="transform: translateZ(20px);">
+                <a href="index.php?mobile=1" class="forgot-link" style="font-size: 0.82rem;">
+                    <i class="fa-solid fa-mobile-screen-button me-1"></i>Gunakan Tampilan Aplikasi Mobile
+                </a>
+            </div>
+            <?php endif; ?>
 
         </div>
     </div>

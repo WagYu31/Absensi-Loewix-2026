@@ -60,7 +60,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if user.Role != "karyawan" {
-		WriteError(w, http.StatusForbidden, "Aplikasi iOS Fase 1 saat ini khusus akun Karyawan. Untuk Admin/Staff silakan akses portal web.")
+		WriteError(w, http.StatusForbidden, "Portal mobile ini khusus akun Karyawan. Untuk Admin/HRD silakan pilih menu Masuk sebagai Admin / Web Klasik.")
 		return
 	}
 

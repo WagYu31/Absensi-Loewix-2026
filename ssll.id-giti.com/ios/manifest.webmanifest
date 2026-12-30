@@ -1,7 +1,7 @@
 {
   "name": "Absensi Loewix",
   "short_name": "Absensi Loewix",
-  "description": "Portal Presensi, Slip Gaji, Cuti & Layanan Karyawan Loewix untuk iPhone Safari",
+  "description": "Portal Presensi, Slip Gaji, Cuti & Layanan Karyawan Loewix",
   "id": "/ios/",
   "start_url": "/ios/index.php",
   "scope": "/ios/",

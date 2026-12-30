@@ -1,4 +1,24 @@
 <?php
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && !headers_sent()) {
+    if (isset($_GET['classic']) && $_GET['classic'] === '1') {
+        setcookie('loewix_prefer_classic', '1', time() + (86400 * 30), '/', '', false, true);
+        $_COOKIE['loewix_prefer_classic'] = '1';
+    }
+    $_kl_ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+    $_kl_mobile = (
+        stripos($_kl_ua, 'iPhone') !== false ||
+        stripos($_kl_ua, 'iPod') !== false ||
+        stripos($_kl_ua, 'iPad') !== false ||
+        stripos($_kl_ua, 'Android') !== false
+    );
+    if ($_kl_mobile && (($_COOKIE['loewix_prefer_classic'] ?? '') !== '1')) {
+        $_kl_ver = @filemtime(dirname(__DIR__) . '/ios/app.js') ?: '20261230a';
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Location: /ios/index.php?v=' . $_kl_ver);
+        exit();
+    }
+}
+
 $nip = $_SESSION['nip'];
 
 $query = "SELECT *

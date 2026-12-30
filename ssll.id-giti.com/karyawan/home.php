@@ -7,9 +7,16 @@ if (isset($_GET['classic']) && $_GET['classic'] === '1') {
 }
 
 $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
-$isIphoneSafari = (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPod') !== false || stripos($ua, 'iPad') !== false);
-if ($isIphoneSafari && (($_COOKIE['loewix_prefer_classic'] ?? '') !== '1')) {
-    header('Location: /ios/');
+$isMobileWeb = (
+    stripos($ua, 'iPhone') !== false ||
+    stripos($ua, 'iPod') !== false ||
+    stripos($ua, 'iPad') !== false ||
+    stripos($ua, 'Android') !== false
+);
+if ($isMobileWeb && (($_COOKIE['loewix_prefer_classic'] ?? '') !== '1')) {
+    $ver = @filemtime(dirname(__DIR__) . '/ios/app.js') ?: '20261230a';
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Location: /ios/index.php?v=' . $ver);
     exit();
 }
 

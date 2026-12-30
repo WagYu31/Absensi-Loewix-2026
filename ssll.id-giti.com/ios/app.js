@@ -1,4 +1,4 @@
-/* Absensi Loewix — iPhone Safari Web App Client (/ios/) */
+/* Absensi Loewix — Mobile Web App Client (iOS & Android, /ios/) */
 
 const STORAGE = {
   TOKEN: 'loewix_ios_jwt',
@@ -65,6 +65,8 @@ const greetingNow = () => {
 
 const isStandalonePWA = () =>
   window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+const isAndroidDevice = () => /Android/i.test(navigator.userAgent || '');
 
 function formatDistanceLabel(meters) {
   if (meters == null || Number.isNaN(meters)) return null;
@@ -1585,8 +1587,13 @@ function renderDashboard() {
           <div class="pwa-banner" id="pwaGuideBanner">
             <img src="/img/loewix-icon-192.png" alt="" width="36" height="36" style="border-radius:9px;">
             <div>
-              <strong>Simpan ke Layar Utama iPhone</strong>
-              Ketuk tombol <b>Bagikan (Share)</b> &rarr; <b>Tambahkan ke Layar Utama</b> agar tampil layar penuh seperti aplikasi.
+              ${isAndroidDevice() ? `
+                <strong>Pasang ke Layar Utama Android</strong>
+                Ketuk menu browser <b>(&#8942;)</b> &rarr; <b>Tambahkan ke Layar utama</b>, atau <a href="/app-android.php" style="color:var(--cerulean);font-weight:700;text-decoration:underline;">unduh APK resmi</a>.
+              ` : `
+                <strong>Simpan ke Layar Utama iPhone</strong>
+                Ketuk tombol <b>Bagikan (Share)</b> &rarr; <b>Tambahkan ke Layar Utama</b> agar tampil layar penuh seperti aplikasi.
+              `}
             </div>
             <button type="button" id="closePwaBanner" class="pwa-close" aria-label="Tutup panduan">&times;</button>
           </div>
@@ -2049,7 +2056,7 @@ async function reverseGeocodeIfNeeded(lat, lon) {
 
 function startGeolocation() {
   if (!('geolocation' in navigator)) {
-    state.geo.error = 'Browser Safari tidak mendukung GPS.';
+    state.geo.error = 'Browser perangkat tidak mendukung GPS.';
     return;
   }
   if (state.geo.watchId != null) return;
@@ -2074,7 +2081,9 @@ function startGeolocation() {
     },
     (err) => {
       state.geo.error = err.code === 1
-        ? 'Izin lokasi ditolak. Buka Pengaturan Safari / iPhone → Lokasi → Izinkan.'
+        ? (isAndroidDevice()
+          ? 'Izin lokasi ditolak. Buka Pengaturan Browser / Android → Izin Situs → Lokasi → Izinkan.'
+          : 'Izin lokasi ditolak. Buka Pengaturan Safari / iPhone → Lokasi → Izinkan.')
         : 'Gagal mendapatkan sinyal GPS. Pastikan Lokasi aktif.';
       if (state.tab === 'attendance' && !state.subpage) render();
     },
@@ -2831,7 +2840,7 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
       if (!navigator.mediaDevices?.getUserMedia) {
         cameraBlocked = true;
         permTitle.textContent = 'Kamera Langsung Tidak Tersedia';
-        permDesc.textContent = 'Gunakan kamera bawaan iPhone di bawah untuk melanjutkan.';
+        permDesc.textContent = 'Gunakan kamera perangkat di bawah untuk melanjutkan.';
         syncConsoleDom();
         return;
       }
@@ -2854,7 +2863,7 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
       } catch {
         cameraBlocked = true;
         permTitle.textContent = 'Akses Kamera Diperlukan';
-        permDesc.textContent = 'Izin kamera Safari diblokir · Izinkan akses kamera atau gunakan Kamera iPhone di bawah.';
+        permDesc.textContent = 'Izin kamera diblokir · Izinkan akses kamera pada browser atau gunakan Kamera Perangkat di bawah.';
         syncConsoleDom();
       }
     };
@@ -3433,7 +3442,10 @@ function openConfirmPunchSheet(type, blob, faceVerifyInfo) {
         const fd = new FormData();
         fd.append('tipe_absen', type);
         fd.append('lokasi_absen', state.geo.address || 'Lokasi tidak terdeteksi');
-        fd.append('device_name', isStandalonePWA() ? 'iPhone PWA' : 'iPhone Safari');
+        const deviceLabel = isAndroidDevice()
+          ? (isStandalonePWA() ? 'Android PWA' : 'Android Web')
+          : (isStandalonePWA() ? 'iPhone PWA' : 'iPhone Safari');
+        fd.append('device_name', deviceLabel);
         if (state.geo.lat != null) fd.append('latitude', state.geo.lat.toFixed(7));
         if (state.geo.lon != null) fd.append('longitude', state.geo.lon.toFixed(7));
         fd.append('liveness_passed', '1');

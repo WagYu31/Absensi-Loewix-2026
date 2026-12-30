@@ -1,6 +1,6 @@
 /* sw.js - Absensi Loewix PWA Service Worker */
 
-const CACHE_NAME = 'absensi-loewix-v24';
+const CACHE_NAME = 'absensi-loewix-v25';
 const ASSETS_TO_CACHE = [
   '/img/loewix-icon-192.png',
   '/img/loewix-icon-512.png',
@@ -39,8 +39,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  
+
   const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ios/')) return;
   const isPhpPage = url.pathname.endsWith('.php') || url.pathname === '/' || !url.pathname.includes('.');
 
   if (isPhpPage) {
