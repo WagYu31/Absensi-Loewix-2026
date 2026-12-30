@@ -232,17 +232,18 @@ func (h *AttendanceHandler) Submit(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusConflict, "Anda sudah melakukan absen masuk hari ini pada pukul "+todayAtt.Masuk.Jam+" WIB.")
 			return
 		}
+		if tipeAbsen == "masuk" && todayAtt.Pulang != nil {
+			WriteError(w, http.StatusConflict, "Anda sudah melakukan absen pulang hari ini pada pukul "+todayAtt.Pulang.Jam+" WIB.")
+			return
+		}
 		if tipeAbsen == "pulang" && todayAtt.Pulang != nil {
 			WriteError(w, http.StatusConflict, "Anda sudah melakukan absen pulang hari ini pada pukul "+todayAtt.Pulang.Jam+" WIB.")
 			return
 		}
 	}
 
-	// Validasi batas waktu shift (sama persis dengan process_attendance.php)
-	if tipeAbsen == "masuk" && shiftInfo.IsPastCheckInLock {
-		WriteError(w, http.StatusForbidden, "Presensi masuk terkunci! Waktu presensi masuk telah berakhir (maksimal 1 jam setelah jam masuk shift: "+shiftInfo.CheckInLimit+" WIB).")
-		return
-	}
+	// Absen Masuk tetap dibuka tanpa kunci 1 jam agar menit keterlambatan aktual tercatat;
+	// hanya Absen Pulang yang menunggu jam buka pulang shift.
 	if tipeAbsen == "pulang" && shiftInfo.IsBeforeCheckOut {
 		WriteError(w, http.StatusForbidden, "Absen pulang terkunci! Absen pulang baru dapat dilakukan mulai pukul "+shiftInfo.MinCheckOutTime+" WIB.")
 		return

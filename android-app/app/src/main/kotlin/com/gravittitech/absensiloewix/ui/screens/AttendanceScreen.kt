@@ -436,12 +436,20 @@ fun AttendanceScreen(
                             }
                         }
                     }
-                    !hasMasuk && !pastCheckInLock -> {
+                    !hasMasuk -> {
                         LoewixPrimaryButton(
                             text = if (faceReady) "Scan Wajah & Absen Masuk" else "Absen Masuk (Check-In)",
                             onClick = { startPunch("masuk") },
                             icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
                         )
+                        if (!beforeCheckOut) {
+                            LoewixPrimaryButton(
+                                text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",
+                                onClick = { startPunch("pulang") },
+                                isEmerald = true,
+                                icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
+                            )
+                        }
                         if (inRadius == false) {
                             Text(
                                 text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
@@ -453,25 +461,11 @@ fun AttendanceScreen(
                         }
                     }
                     else -> {
-                        if (!hasMasuk && pastCheckInLock) {
-                            val checkInLim = statusData?.shift?.checkInLimit ?: "10:00"
-                            val minOutLim = statusData?.shift?.minCheckOutTime ?: "15:00"
-                            InlineNotice(
-                                text = if (beforeCheckOut) {
-                                    "Batas absen masuk ($checkInLim WIB) telah terlewat. Anda tetap dapat melakukan Absen Pulang mulai pukul $minOutLim WIB."
-                                } else {
-                                    "Absen masuk pagi ($checkInLim WIB) terlewat — silakan tetap lakukan Absen Pulang agar kehadiran hari ini tercatat."
-                                },
-                                tone = NoticeTone.WARNING
-                            )
-                        }
                         if (beforeCheckOut) {
-                            if (hasMasuk) {
-                                InlineNotice(
-                                    text = "Absen pulang dibuka mulai pukul ${statusData?.shift?.minCheckOutTime ?: "15:00"} WIB.",
-                                    tone = NoticeTone.INFO
-                                )
-                            }
+                            InlineNotice(
+                                text = "Absen pulang dibuka mulai pukul ${statusData?.shift?.minCheckOutTime ?: "15:00"} WIB.",
+                                tone = NoticeTone.INFO
+                            )
                         } else {
                             LoewixPrimaryButton(
                                 text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",

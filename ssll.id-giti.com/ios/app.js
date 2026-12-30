@@ -1450,19 +1450,17 @@ function renderDashboard() {
   const hasMasuk = Boolean(today?.masuk);
   const hasPulang = Boolean(today?.pulang);
   const bothDone = hasMasuk && hasPulang;
-  const pastCheckInLock = Boolean(d?.shift?.is_past_check_in_lock);
   const beforeCheckOut = Boolean(d?.shift?.is_before_check_out);
-  const showCheckoutCta = !hasPulang && (hasMasuk || pastCheckInLock);
+  const showCheckoutCta = hasMasuk && !hasPulang;
+  const canAlsoDirectCheckout = !hasMasuk && !hasPulang && !beforeCheckOut;
   const liveLabel = bothDone
     ? 'Selesai Hari Ini'
     : hasPulang
       ? 'Pulang Tercatat'
       : hasMasuk
         ? 'Sedang Bekerja'
-        : (pastCheckInLock && !beforeCheckOut)
-          ? 'Jam Absen Pulang'
-          : 'Siap Presensi';
-  const livePillStyle = (bothDone || hasPulang || (!hasMasuk && pastCheckInLock && !beforeCheckOut))
+        : 'Siap Presensi';
+  const livePillStyle = (bothDone || hasPulang)
     ? 'background:var(--emerald-tint);color:var(--emerald);'
     : (hasMasuk ? 'background:var(--cerulean-tint);color:var(--cerulean);' : 'background:var(--warning-tint);color:var(--warning);');
   const shiftMetaLabel = [d?.shift?.name, d?.shift?.schedule].filter(Boolean).join(' · ') || 'Memuat shift...';
@@ -1579,6 +1577,13 @@ function renderDashboard() {
                 <span>${!showCheckoutCta ? 'Absen Masuk Sekarang' : 'Absen Pulang Sekarang'}</span>
                 <span class="pill-cta-arrow">${ICONS.arrowRightSm}</span>
               </button>
+              ${canAlsoDirectCheckout ? `
+                <button type="button" id="dashGoDirectCheckoutBtn" class="pill-cta-btn cta-emerald" style="margin-top:8px;">
+                  ${ICONS.viewfinderSm}
+                  <span>Absen Pulang Sekarang</span>
+                  <span class="pill-cta-arrow">${ICONS.arrowRightSm}</span>
+                </button>
+              ` : ''}
             ` : ''}
           </div>
         </section>
@@ -1718,6 +1723,7 @@ function bindDashboardEvents() {
     render();
   });
   document.getElementById('dashGoAttendanceBtn')?.addEventListener('click', () => switchTab('attendance'));
+  document.getElementById('dashGoDirectCheckoutBtn')?.addEventListener('click', () => switchTab('attendance'));
   document.querySelectorAll('[data-subpage]').forEach((el) => {
     el.addEventListener('click', () => openSubpage(el.dataset.subpage));
   });
@@ -1893,25 +1899,47 @@ function renderAttendance() {
         </div>
       </div>
     `;
-  } else {
-    const missedMorningIn = !hasMasuk && Boolean(shift?.is_past_check_in_lock);
-    const wantMasuk = !hasMasuk && !missedMorningIn;
-    const shiftLocked = wantMasuk ? Boolean(shift?.is_past_check_in_lock) : Boolean(shift?.is_before_check_out);
-    const locked = shiftLocked || blockedStrictFace;
-    const btnLabel = wantMasuk
-      ? (shiftLocked ? 'Batas Absen Masuk Terlewat' : (blockedStrictFace ? 'Selesaikan Verifikasi Wajah Dulu' : (useFaceScanner ? 'Scan Wajah & Absen Masuk' : 'Absen Masuk (Check-In)')))
-      : (shiftLocked ? 'Belum Jam Absen Pulang' : (blockedStrictFace ? 'Selesaikan Verifikasi Wajah Dulu' : (useFaceScanner ? 'Scan Wajah & Absen Pulang' : 'Absen Pulang (Check-Out)')));
+  } else if (!hasMasuk) {
+    const beforeOut = Boolean(shift?.is_before_check_out);
+    const inLabel = blockedStrictFace
+      ? 'Selesaikan Verifikasi Wajah Dulu'
+      : (useFaceScanner ? 'Scan Wajah & Absen Masuk' : 'Absen Masuk (Check-In)');
+    const outLabel = blockedStrictFace
+      ? 'Selesaikan Verifikasi Wajah Dulu'
+      : (useFaceScanner ? 'Scan Wajah & Absen Pulang' : 'Absen Pulang (Check-Out)');
 
-    const missedBanner = missedMorningIn ? `
-      <div class="inline-notice warning" style="margin-bottom:10px;">
-        ${shiftLocked
-          ? `Batas absen masuk (${esc(shift?.check_in_limit || '10:00')} WIB) telah terlewat. Anda tetap dapat melakukan <b>Absen Pulang</b> mulai pukul ${esc(shift?.min_check_out_time || '15:00')} WIB.`
-          : `Absen masuk pagi (${esc(shift?.check_in_limit || '10:00')} WIB) terlewat &mdash; silakan tetap lakukan <b>Absen Pulang</b> agar kehadiran hari ini tercatat.`}
+    const subCaption = inRadius === false
+      ? `<div style="font-size:11.5px;color:var(--ink-2);text-align:center;margin-top:6px;">Di luar radius ${radius} m &mdash; presensi tetap bisa dikirim dan akan diverifikasi HR.</div>`
+      : '';
+
+    actionBlock = `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button type="button" id="punchMainBtn" data-type="masuk"
+          class="tactile-primary-btn tone-blue"
+          ${blockedStrictFace ? 'disabled' : ''}>
+          ${useFaceScanner ? ICONS.faceId : ICONS.viewfinderSm}
+          <span>${esc(inLabel)}</span>
+        </button>
+        ${!beforeOut ? `
+          <button type="button" id="punchSecondaryOutBtn" data-type="pulang"
+            class="tactile-primary-btn tone-emerald"
+            ${blockedStrictFace ? 'disabled' : ''}>
+            ${useFaceScanner ? ICONS.faceId : ICONS.viewfinderSm}
+            <span>${esc(outLabel)}</span>
+          </button>
+        ` : ''}
+        ${subCaption}
       </div>
-    ` : '';
+    `;
+  } else {
+    const shiftLocked = Boolean(shift?.is_before_check_out);
+    const locked = shiftLocked || blockedStrictFace;
+    const btnLabel = shiftLocked
+      ? 'Belum Jam Absen Pulang'
+      : (blockedStrictFace ? 'Selesaikan Verifikasi Wajah Dulu' : (useFaceScanner ? 'Scan Wajah & Absen Pulang' : 'Absen Pulang (Check-Out)'));
 
     let subCaption = '';
-    if (!wantMasuk && shiftLocked && shift?.min_check_out_time) {
+    if (shiftLocked && shift?.min_check_out_time) {
       subCaption = `<div style="font-size:12px;color:var(--ink-2);text-align:center;margin-top:6px;">Absen pulang dibuka mulai pukul ${esc(shift.min_check_out_time)} WIB.</div>`;
     } else if (inRadius === false) {
       subCaption = `<div style="font-size:11.5px;color:var(--ink-2);text-align:center;margin-top:6px;">Di luar radius ${radius} m &mdash; presensi tetap bisa dikirim dan akan diverifikasi HR.</div>`;
@@ -1919,9 +1947,8 @@ function renderAttendance() {
 
     actionBlock = `
       <div>
-        ${missedBanner}
-        <button type="button" id="punchMainBtn" data-type="${wantMasuk ? 'masuk' : 'pulang'}"
-          class="tactile-primary-btn ${wantMasuk ? 'tone-blue' : 'tone-emerald'}"
+        <button type="button" id="punchMainBtn" data-type="pulang"
+          class="tactile-primary-btn tone-emerald"
           ${locked ? 'disabled' : ''}>
           ${useFaceScanner ? ICONS.faceId : ICONS.viewfinderSm}
           <span>${esc(btnLabel)}</span>
@@ -2169,6 +2196,10 @@ function bindAttendanceEvents() {
   });
   document.getElementById('attEnrollFaceBtn')?.addEventListener('click', () => startFaceEnrollmentFlow());
   document.getElementById('punchMainBtn')?.addEventListener('click', (e) => {
+    const type = e.currentTarget.dataset.type;
+    startAttendanceCaptureFlow(type);
+  });
+  document.getElementById('punchSecondaryOutBtn')?.addEventListener('click', (e) => {
     const type = e.currentTarget.dataset.type;
     startAttendanceCaptureFlow(type);
   });

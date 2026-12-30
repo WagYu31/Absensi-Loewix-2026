@@ -1,10 +1,10 @@
 {
-  "version_code": 6,
-  "version_name": "1.0.5",
-  "min_required_code": 6,
-  "apk_file": "AbsensiLoewix-v1.0.5-release.apk",
-  "download_source_url": "https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/android-v1.0.5/AbsensiLoewix-v1.0.5-release.apk",
-  "sha256": "8e425fb9021bef1185e5cefd37e98186d9866b0bf1cc7996204e69984eb0fdb7",
-  "changelog": "Pembaruan Wajib v1.0.5: Sensor Face ID Instan — verifikasi wajah langsung otomatis saat menatap layar tanpa jeda kedip mata, serta pemindaian registrasi 3 sudut lebih responsif.",
+  "version_code": 7,
+  "version_name": "1.0.6",
+  "min_required_code": 7,
+  "apk_file": "AbsensiLoewix-v1.0.6-release.apk",
+  "download_source_url": "https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/android-v1.0.6/AbsensiLoewix-v1.0.6-release.apk",
+  "sha256": "d9948fe57a7d808752dc410958652d89b43d1bf46b5c49284df8c4e7fdba9fbc",
+  "changelog": "Pembaruan Wajib v1.0.6: Tombol Absen Masuk selalu tampil & aktif tanpa kunci 1 jam (menit keterlambatan aktual tercatat), serta Sensor Face ID Instan.",
   "released_at": "2026-12-30"
 }

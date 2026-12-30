@@ -678,24 +678,22 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
     val hasMasuk = masuk != null
     val hasPulang = pulang != null
     val bothDone = hasMasuk && hasPulang
-    val pastCheckInLock = data.shift.isPastCheckInLock
     val beforeCheckOut = data.shift.isBeforeCheckOut
-    val checkoutWindowWithoutIn = !hasMasuk && !hasPulang && pastCheckInLock && !beforeCheckOut
+    val canAlsoDirectCheckout = !hasMasuk && !hasPulang && !beforeCheckOut
 
     val liveText = when {
         bothDone -> "Selesai Hari Ini"
         hasPulang -> "Pulang Tercatat"
         hasMasuk -> "Sedang Bekerja"
-        checkoutWindowWithoutIn -> "Jam Absen Pulang"
         else -> "Siap Presensi"
     }
     val liveColor = when {
-        bothDone || hasPulang || checkoutWindowWithoutIn -> c.emerald
+        bothDone || hasPulang -> c.emerald
         hasMasuk -> c.cerulean
         else -> c.warning
     }
     val liveBg = when {
-        bothDone || hasPulang || checkoutWindowWithoutIn -> c.emeraldTint
+        bothDone || hasPulang -> c.emeraldTint
         hasMasuk -> c.ceruleanTint
         else -> c.warningTint
     }
@@ -781,7 +779,7 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
                 )
 
                 if (!hasPulang) {
-                    val isCheckIn = !hasMasuk && !pastCheckInLock
+                    val isCheckIn = !hasMasuk
                     val grad = if (isCheckIn) listOf(Color(0xFF2FA8FF), Color(0xFF1275E8)) else listOf(Color(0xFF1ED898), Color(0xFF07A674))
                     val shadowTint = if (isCheckIn) c.cerulean else c.emerald
 
@@ -824,6 +822,51 @@ private fun BentoTodayPresenceSection(data: DashboardData, onOpenAttendance: () 
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
+
+                    if (canAlsoDirectCheckout) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(45.dp)
+                                .shadow(if (c.isDark) 2.dp else 10.dp, CircleShape, ambientColor = c.emerald, spotColor = c.emerald)
+                                .clip(CircleShape)
+                                .clickable { onOpenAttendance() },
+                            shape = CircleShape,
+                            color = Color.Transparent
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Brush.horizontalGradient(listOf(Color(0xFF1ED898), Color(0xFF07A674))))
+                                    .padding(start = 16.dp, end = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = "Absen Pulang Sekarang",
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.24f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                }
                             }
                         }
                     }

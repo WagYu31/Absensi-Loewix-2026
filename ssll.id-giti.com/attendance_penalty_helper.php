@@ -309,7 +309,7 @@ if (!function_exists('evaluateRangeAttendanceFromPreloaded')) {
                             }
                         }
                     } else {
-                        if (strtotime($jamInStr) > strtotime('13:00')) {
+                        if (strtotime($jamInStr) > strtotime('13:00') && ($outTs - $inTs) < 3600) {
                             if ($dateStr !== $todayStr) {
                                 $tidakAbsenMasuk++;
                             }

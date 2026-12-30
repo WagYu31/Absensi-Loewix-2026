@@ -294,7 +294,8 @@ func (r *MySQLRepo) ComputeAttendancePenaltySummary(ctx context.Context, emp *Em
 					missOut++
 				}
 			} else {
-				if inSec > 13*3600 {
+				// Hanya anggap tidak absen masuk bila 2 scan sore berdekatan (< 1 jam, misal double-tap mesin saat pulang)
+				if inSec > 13*3600 && span.outDT.Sub(span.inDT) < time.Hour {
 					if dateStr != todayStr {
 						missIn++
 					}

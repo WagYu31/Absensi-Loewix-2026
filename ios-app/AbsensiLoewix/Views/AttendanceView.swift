@@ -629,10 +629,11 @@ struct AttendanceView: View {
                 RoundedRectangle(cornerRadius: DS.radiusCard, style: .continuous)
                     .strokeBorder(DS.emerald.opacity(0.28), lineWidth: 0.9)
             )
-        } else if !hasMasuk && !(statusData?.shift.isPastCheckInLock ?? false) {
+        } else if !hasMasuk {
+            let beforeOut = statusData?.shift.isBeforeCheckOut ?? true
             let faceBlocked = (faceVerif?.isStrict == true && faceVerif?.canPunchNow == false)
             let useFaceScanner = (faceVerif?.isActive == true && faceVerif?.isApproved == true)
-            VStack(spacing: 7) {
+            VStack(spacing: 10) {
                 Button {
                     Haptics.medium()
                     startPunchFlow(type: "masuk")
@@ -645,6 +646,20 @@ struct AttendanceView: View {
                 .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
                 .disabled(faceBlocked || isSubmitting || isEnrollingFace)
 
+                if !beforeOut {
+                    Button {
+                        Haptics.medium()
+                        startPunchFlow(type: "pulang")
+                    } label: {
+                        Label(
+                            faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Pulang" : "Absen Pulang (Check-Out)"),
+                            systemImage: useFaceScanner ? "faceid" : "rectangle.portrait.and.arrow.right"
+                        )
+                    }
+                    .buttonStyle(LoewixPrimaryButtonStyle(tone: .emerald))
+                    .disabled(faceBlocked || isSubmitting || isEnrollingFace)
+                }
+
                 if isInRadius == false {
                     Text("Di luar radius \(Int(radiusMeters)) m — presensi tetap bisa dikirim dan akan diverifikasi HR.")
                         .font(.system(size: 11.5))
@@ -653,22 +668,11 @@ struct AttendanceView: View {
                 }
             }
         } else {
-            let missedMorningIn = !hasMasuk && (statusData?.shift.isPastCheckInLock ?? false)
             let shiftLocked = statusData?.shift.isBeforeCheckOut ?? false
             let faceBlocked = (faceVerif?.isStrict == true && faceVerif?.canPunchNow == false)
             let locked = shiftLocked || faceBlocked
             let useFaceScanner = (faceVerif?.isActive == true && faceVerif?.isApproved == true)
             VStack(spacing: 8) {
-                if missedMorningIn {
-                    let lim = statusData?.shift.checkInLimit ?? "10:00"
-                    let minOut = statusData?.shift.minCheckOutTime ?? "15:00"
-                    InlineNotice(
-                        text: shiftLocked
-                            ? "Batas absen masuk (\(lim) WIB) telah terlewat. Anda tetap dapat melakukan Absen Pulang mulai pukul \(minOut) WIB."
-                            : "Absen masuk pagi (\(lim) WIB) terlewat — silakan tetap lakukan Absen Pulang agar kehadiran hari ini tercatat.",
-                        tone: .warning
-                    )
-                }
                 Button {
                     Haptics.medium()
                     startPunchFlow(type: "pulang")
