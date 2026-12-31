@@ -630,7 +630,6 @@ struct AttendanceView: View {
                     .strokeBorder(DS.emerald.opacity(0.28), lineWidth: 0.9)
             )
         } else if !hasMasuk {
-            let beforeOut = statusData?.shift.isBeforeCheckOut ?? true
             let faceBlocked = (faceVerif?.isStrict == true && faceVerif?.canPunchNow == false)
             let useFaceScanner = (faceVerif?.isActive == true && faceVerif?.isApproved == true)
             VStack(spacing: 10) {
@@ -646,19 +645,17 @@ struct AttendanceView: View {
                 .buttonStyle(LoewixPrimaryButtonStyle(tone: .cerulean))
                 .disabled(faceBlocked || isSubmitting || isEnrollingFace)
 
-                if !beforeOut {
-                    Button {
-                        Haptics.medium()
-                        startPunchFlow(type: "pulang")
-                    } label: {
-                        Label(
-                            faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Pulang" : "Absen Pulang (Check-Out)"),
-                            systemImage: useFaceScanner ? "faceid" : "rectangle.portrait.and.arrow.right"
-                        )
-                    }
-                    .buttonStyle(LoewixPrimaryButtonStyle(tone: .emerald))
-                    .disabled(faceBlocked || isSubmitting || isEnrollingFace)
+                Button {
+                    Haptics.medium()
+                    startPunchFlow(type: "pulang")
+                } label: {
+                    Label(
+                        faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Pulang" : "Absen Pulang (Check-Out)"),
+                        systemImage: useFaceScanner ? "faceid" : "rectangle.portrait.and.arrow.right"
+                    )
                 }
+                .buttonStyle(LoewixPrimaryButtonStyle(tone: .emerald))
+                .disabled(faceBlocked || isSubmitting || isEnrollingFace)
 
                 if isInRadius == false {
                     Text("Di luar radius \(Int(radiusMeters)) m — presensi tetap bisa dikirim dan akan diverifikasi HR.")
@@ -668,9 +665,7 @@ struct AttendanceView: View {
                 }
             }
         } else {
-            let shiftLocked = statusData?.shift.isBeforeCheckOut ?? false
             let faceBlocked = (faceVerif?.isStrict == true && faceVerif?.canPunchNow == false)
-            let locked = shiftLocked || faceBlocked
             let useFaceScanner = (faceVerif?.isActive == true && faceVerif?.isApproved == true)
             VStack(spacing: 8) {
                 Button {
@@ -678,20 +673,14 @@ struct AttendanceView: View {
                     startPunchFlow(type: "pulang")
                 } label: {
                     Label(
-                        shiftLocked
-                            ? "Belum Jam Absen Pulang"
-                            : (faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Pulang" : "Absen Pulang (Check-Out)")),
+                        faceBlocked ? "Selesaikan Verifikasi Wajah Dulu" : (useFaceScanner ? "Scan Wajah & Absen Pulang" : "Absen Pulang (Check-Out)"),
                         systemImage: useFaceScanner ? "faceid" : "rectangle.portrait.and.arrow.right"
                     )
                 }
                 .buttonStyle(LoewixPrimaryButtonStyle(tone: .emerald))
-                .disabled(locked || isSubmitting || isEnrollingFace)
+                .disabled(faceBlocked || isSubmitting || isEnrollingFace)
 
-                if shiftLocked, let minOut = statusData?.shift.minCheckOutTime {
-                    Text("Absen pulang dibuka mulai pukul \(minOut) WIB.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(DS.inkSecondary)
-                } else if isInRadius == false {
+                if isInRadius == false {
                     Text("Di luar radius \(Int(radiusMeters)) m — presensi tetap bisa dikirim dan akan diverifikasi HR.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(DS.inkSecondary)

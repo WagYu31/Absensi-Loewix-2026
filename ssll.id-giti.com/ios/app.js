@@ -1900,7 +1900,6 @@ function renderAttendance() {
       </div>
     `;
   } else if (!hasMasuk) {
-    const beforeOut = Boolean(shift?.is_before_check_out);
     const inLabel = blockedStrictFace
       ? 'Selesaikan Verifikasi Wajah Dulu'
       : (useFaceScanner ? 'Scan Wajah & Absen Masuk' : 'Absen Masuk (Check-In)');
@@ -1920,36 +1919,29 @@ function renderAttendance() {
           ${useFaceScanner ? ICONS.faceId : ICONS.viewfinderSm}
           <span>${esc(inLabel)}</span>
         </button>
-        ${!beforeOut ? `
-          <button type="button" id="punchSecondaryOutBtn" data-type="pulang"
-            class="tactile-primary-btn tone-emerald"
-            ${blockedStrictFace ? 'disabled' : ''}>
-            ${useFaceScanner ? ICONS.faceId : ICONS.viewfinderSm}
-            <span>${esc(outLabel)}</span>
-          </button>
-        ` : ''}
+        <button type="button" id="punchSecondaryOutBtn" data-type="pulang"
+          class="tactile-primary-btn tone-emerald"
+          ${blockedStrictFace ? 'disabled' : ''}>
+          ${useFaceScanner ? ICONS.faceId : ICONS.viewfinderSm}
+          <span>${esc(outLabel)}</span>
+        </button>
         ${subCaption}
       </div>
     `;
   } else {
-    const shiftLocked = Boolean(shift?.is_before_check_out);
-    const locked = shiftLocked || blockedStrictFace;
-    const btnLabel = shiftLocked
-      ? 'Belum Jam Absen Pulang'
-      : (blockedStrictFace ? 'Selesaikan Verifikasi Wajah Dulu' : (useFaceScanner ? 'Scan Wajah & Absen Pulang' : 'Absen Pulang (Check-Out)'));
+    const btnLabel = blockedStrictFace
+      ? 'Selesaikan Verifikasi Wajah Dulu'
+      : (useFaceScanner ? 'Scan Wajah & Absen Pulang' : 'Absen Pulang (Check-Out)');
 
-    let subCaption = '';
-    if (shiftLocked && shift?.min_check_out_time) {
-      subCaption = `<div style="font-size:12px;color:var(--ink-2);text-align:center;margin-top:6px;">Absen pulang dibuka mulai pukul ${esc(shift.min_check_out_time)} WIB.</div>`;
-    } else if (inRadius === false) {
-      subCaption = `<div style="font-size:11.5px;color:var(--ink-2);text-align:center;margin-top:6px;">Di luar radius ${radius} m &mdash; presensi tetap bisa dikirim dan akan diverifikasi HR.</div>`;
-    }
+    const subCaption = inRadius === false
+      ? `<div style="font-size:11.5px;color:var(--ink-2);text-align:center;margin-top:6px;">Di luar radius ${radius} m &mdash; presensi tetap bisa dikirim dan akan diverifikasi HR.</div>`
+      : '';
 
     actionBlock = `
       <div>
         <button type="button" id="punchMainBtn" data-type="pulang"
           class="tactile-primary-btn tone-emerald"
-          ${locked ? 'disabled' : ''}>
+          ${blockedStrictFace ? 'disabled' : ''}>
           ${useFaceScanner ? ICONS.faceId : ICONS.viewfinderSm}
           <span>${esc(btnLabel)}</span>
         </button>

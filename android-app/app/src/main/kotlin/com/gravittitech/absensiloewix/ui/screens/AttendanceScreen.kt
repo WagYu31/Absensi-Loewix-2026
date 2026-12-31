@@ -442,14 +442,12 @@ fun AttendanceScreen(
                             onClick = { startPunch("masuk") },
                             icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
                         )
-                        if (!beforeCheckOut) {
-                            LoewixPrimaryButton(
-                                text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",
-                                onClick = { startPunch("pulang") },
-                                isEmerald = true,
-                                icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
-                            )
-                        }
+                        LoewixPrimaryButton(
+                            text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",
+                            onClick = { startPunch("pulang") },
+                            isEmerald = true,
+                            icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
+                        )
                         if (inRadius == false) {
                             Text(
                                 text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
@@ -461,27 +459,20 @@ fun AttendanceScreen(
                         }
                     }
                     else -> {
-                        if (beforeCheckOut) {
-                            InlineNotice(
-                                text = "Absen pulang dibuka mulai pukul ${statusData?.shift?.minCheckOutTime ?: "15:00"} WIB.",
-                                tone = NoticeTone.INFO
+                        LoewixPrimaryButton(
+                            text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",
+                            onClick = { startPunch("pulang") },
+                            isEmerald = true,
+                            icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
+                        )
+                        if (inRadius == false) {
+                            Text(
+                                text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
+                                fontSize = 11.5.sp,
+                                color = c.inkSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
                             )
-                        } else {
-                            LoewixPrimaryButton(
-                                text = if (faceReady) "Scan Wajah & Absen Pulang" else "Absen Pulang (Check-Out)",
-                                onClick = { startPunch("pulang") },
-                                isEmerald = true,
-                                icon = if (faceReady) Icons.Rounded.Face else Icons.Rounded.CameraAlt
-                            )
-                            if (inRadius == false) {
-                                Text(
-                                    text = "Di luar radius ${radiusMeters.toInt()} m — presensi tetap bisa dikirim dan akan diverifikasi HR.",
-                                    fontSize = 11.5.sp,
-                                    color = c.inkSecondary,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
                         }
                     }
                 }

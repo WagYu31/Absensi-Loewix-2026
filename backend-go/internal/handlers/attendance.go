@@ -242,12 +242,8 @@ func (h *AttendanceHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Absen Masuk tetap dibuka tanpa kunci 1 jam agar menit keterlambatan aktual tercatat;
-	// hanya Absen Pulang yang menunggu jam buka pulang shift.
-	if tipeAbsen == "pulang" && shiftInfo.IsBeforeCheckOut {
-		WriteError(w, http.StatusForbidden, "Absen pulang terkunci! Absen pulang baru dapat dilakukan mulai pukul "+shiftInfo.MinCheckOutTime+" WIB.")
-		return
-	}
+	// Absen Masuk maupun Absen Pulang (termasuk pulang cepat / setengah hari) dibuka tanpa kuncian jam
+	// sehingga karyawan dapat melakukan presensi masuk atau pulang sesuai jam aktual.
 
 	// Verifikasi wajah bertahap per karyawan (off | trial | strict)
 	var (
