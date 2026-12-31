@@ -402,6 +402,51 @@ func (h *FieldIntegrationHandler) GetFieldLeaves(w http.ResponseWriter, r *http.
 	WriteOK(w, "", res)
 }
 
+// GET /api/v1/integrations/field-payslip?nik=...&nama=...&bulan=12&tahun=2026
+func (h *FieldIntegrationHandler) GetFieldPayslip(w http.ResponseWriter, r *http.Request) {
+	if !h.authorize(r) {
+		WriteError(w, http.StatusForbidden, "Akses integrasi ditolak.")
+		return
+	}
+	nik := strings.TrimSpace(r.URL.Query().Get("nik"))
+	nama := strings.TrimSpace(r.URL.Query().Get("nama"))
+	if nik == "" && nama == "" {
+		WriteError(w, http.StatusBadRequest, "Identitas karyawan (NIK/Nama) wajib disertakan.")
+		return
+	}
+
+	emp, err := h.repo.FindEmployeeForFieldSync(r.Context(), nik, nama)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			WriteError(w, http.StatusNotFound, "Data karyawan belum terhubung di Master Karyawan Absensi. Hubungi HRD.")
+			return
+		}
+		WriteError(w, http.StatusInternalServerError, "Gagal memuat data karyawan.")
+		return
+	}
+
+	now := time.Now().In(h.loc)
+	month := int(now.Month())
+	year := now.Year()
+	if mStr := strings.TrimSpace(r.URL.Query().Get("bulan")); mStr != "" {
+		if m, mErr := strconv.Atoi(mStr); mErr == nil && m >= 1 && m <= 12 {
+			month = m
+		}
+	}
+	if yStr := strings.TrimSpace(r.URL.Query().Get("tahun")); yStr != "" {
+		if y, yErr := strconv.Atoi(yStr); yErr == nil && y >= 2020 && y <= 2100 {
+			year = y
+		}
+	}
+
+	slip, err := h.repo.GetPayslip(r.Context(), emp, year, month, now)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "Gagal memuat slip gaji.")
+		return
+	}
+	WriteOK(w, "", slip)
+}
+
 type FieldCreateLeaveRequest struct {
 	Source      string `json:"source"`
 	NIK         string `json:"nik"`

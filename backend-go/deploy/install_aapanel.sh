@@ -424,6 +424,7 @@ if [[ -d "${SALES_HOOK_SRC_DIR}" && -d "${SALES_PUB_DST_DIR}" ]]; then
   echo "==> 3b2. Memasang hook Auto-Absensi Mobile Sales (aktif otomatis 2027-01-01)..."
   SALES_HOOK_FILES=(
     "api_field_cuti.php"
+    "api_field_slip_gaji.php"
     "api_sales_absensi_helper.php"
     "api_sales_clockin.php"
     "api_sales_clockout.php"
@@ -447,7 +448,7 @@ if [[ -d "${SALES_HOOK_SRC_DIR}" && -d "${SALES_PUB_DST_DIR}" ]]; then
       fi
       mv -f "${SALES_PUB_DST_DIR}/${sf}.tmp" "${SALES_PUB_DST_DIR}/${sf}"
     done
-    echo "    OK: Hook API Sales (clockin, clockout, update_report) terpasang di ${SALES_PUB_DST_DIR}"
+    echo "    OK: Hook API Sales & Field Gateway (cuti, slip_gaji, clockin, clockout, update_report) terpasang di ${SALES_PUB_DST_DIR}"
   else
     echo "PERINGATAN: Validasi sintaks PHP hook Sales gagal, file tidak diubah."
   fi
@@ -568,11 +569,11 @@ fi
 
 JADWAL_STAFF="/www/wwwroot/jadwal.id-giti.com/staff"
 if [[ -d "${JADWAL_STAFF}" ]] && command -v curl >/dev/null 2>&1; then
-  echo "==> 3d. Menyiapkan update OTA APK Teknisi v4.0.41 di ${JADWAL_STAFF}..."
+  echo "==> 3d. Menyiapkan update OTA APK Teknisi v4.0.42 di ${JADWAL_STAFF}..."
   mkdir -p "${JADWAL_STAFF}/download" "${JADWAL_STAFF}/apk"
-  TEK_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/teknisi-v4.0.41/teknisi-v4.0.41.apk"
-  TEK_APK_SHA="54e11c5dfba2b5160ed90ead3c12e26ce6a21d54894d7c7466baaf4321401613"
-  TEK_APK_DST="${JADWAL_STAFF}/download/teknisi-v4.0.41.apk"
+  TEK_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/teknisi-v4.0.42/teknisi-v4.0.42.apk"
+  TEK_APK_SHA="e7dceccc641c04dd73b3ea8342927afdf9505cda742d0368cbac41dfb7953c74"
+  TEK_APK_DST="${JADWAL_STAFF}/download/teknisi-v4.0.42.apk"
   NEED_TEK_DL=1
   if [[ -f "${TEK_APK_DST}" ]]; then
     CUR_TEK_SHA=$(sha256sum "${TEK_APK_DST}" | awk '{print tolower($1)}')
@@ -583,29 +584,29 @@ if [[ -d "${JADWAL_STAFF}" ]] && command -v curl >/dev/null 2>&1; then
   TEK_APK_READY=0
   if [[ "${NEED_TEK_DL}" -eq 0 ]]; then
     TEK_APK_READY=1
-    echo "    + APK teknisi-v4.0.41.apk sudah up-to-date."
+    echo "    + APK teknisi-v4.0.42.apk sudah up-to-date."
   else
-    echo "    + Mengunduh teknisi-v4.0.41.apk dari GitHub Releases..."
+    echo "    + Mengunduh teknisi-v4.0.42.apk dari GitHub Releases..."
     if curl -fL --retry 3 --connect-timeout 15 -o "${TEK_APK_DST}.tmp" "${TEK_APK_URL}"; then
       DL_TEK_SHA=$(sha256sum "${TEK_APK_DST}.tmp" | awk '{print tolower($1)}')
       if [[ "${DL_TEK_SHA}" == "${TEK_APK_SHA}" ]]; then
         mv -f "${TEK_APK_DST}.tmp" "${TEK_APK_DST}"
         TEK_APK_READY=1
       else
-        echo "PERINGATAN: SHA-256 teknisi-v4.0.41.apk tidak cocok, unduhan dibatalkan."
+        echo "PERINGATAN: SHA-256 teknisi-v4.0.42.apk tidak cocok, unduhan dibatalkan."
         rm -f "${TEK_APK_DST}.tmp"
       fi
     else
       rm -f "${TEK_APK_DST}.tmp"
-      echo "PERINGATAN: Gagal mengunduh teknisi-v4.0.41.apk dari GitHub Releases."
+      echo "PERINGATAN: Gagal mengunduh teknisi-v4.0.42.apk dari GitHub Releases."
     fi
   fi
 
   if [[ "${TEK_APK_READY}" -eq 1 ]]; then
     cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk"
-    cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/apk/teknisi-v4.0.41.apk"
+    cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/apk/teknisi-v4.0.42.apk"
     cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/apk/teknisi.apk"
-    chmod 644 "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.41.apk" "${JADWAL_STAFF}/apk/teknisi.apk"
+    chmod 644 "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.42.apk" "${JADWAL_STAFF}/apk/teknisi.apk"
     cat > "${JADWAL_STAFF}/api_app_version.php.tmp" <<'EOFPHP'
 <?php
 header('Content-Type: application/json');
@@ -617,11 +618,11 @@ header('Pragma: no-cache');
 header('Expires: Mon, 26 Jul 1997 05:00:00 GMT');
 
 $response = [
-    'min_version'     => '4.0.41',
-    'latest_version'  => '4.0.41',
-    'update_url'      => 'https://jadwal.id-giti.com/staff/download/teknisi-v4.0.41.apk?v=' . time(),
-    'update_message'  => 'Versi terbaru (v4.0.41) tersedia! Fitur baru Form Survei Teknisi khusus kegiatan Survei (katalog barang live dari quo.id-giti.com & foto titik kamera) langsung terhubung ke penawaran.',
-    'force_message'   => 'Silakan perbarui ke versi v4.0.41 untuk fitur Form Survei Teknisi yang terhubung langsung ke Quotation (quo.id-giti.com).',
+    'min_version'     => '4.0.42',
+    'latest_version'  => '4.0.42',
+    'update_url'      => 'https://jadwal.id-giti.com/staff/download/teknisi-v4.0.42.apk?v=' . time(),
+    'update_message'  => 'Versi terbaru (v4.0.42) tersedia! Penambahan Menu Slip Gaji Bulanan langsung di Aplikasi Teknisi, Menu Cuti & Izin, serta Form Survei Teknisi ke Quotation (quo.id-giti.com).',
+    'force_message'   => 'Silakan perbarui ke versi v4.0.42 untuk mengakses Menu Slip Gaji Bulanan, Pengajuan Cuti & Izin, serta Form Survei Teknisi.',
 ];
 
 echo json_encode($response);
@@ -630,15 +631,15 @@ EOFPHP
     chmod 644 "${JADWAL_STAFF}/api_app_version.php.tmp"
     mv -f "${JADWAL_STAFF}/api_app_version.php.tmp" "${JADWAL_STAFF}/api_app_version.php"
     if id -u www >/dev/null 2>&1; then
-      chown www:www "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.41.apk" "${JADWAL_STAFF}/apk/teknisi.apk" "${JADWAL_STAFF}/api_app_version.php"
+      chown www:www "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.42.apk" "${JADWAL_STAFF}/apk/teknisi.apk" "${JADWAL_STAFF}/api_app_version.php"
     fi
-    echo "    OK: OTA Aplikasi Teknisi v4.0.41 aktif di jadwal.id-giti.com!"
+    echo "    OK: OTA Aplikasi Teknisi v4.0.42 aktif di jadwal.id-giti.com!"
   fi
 
-  echo "==> 3e. Menyiapkan update OTA APK Loewix Sales v2.2.2 di ${JADWAL_STAFF}..."
-  SALES_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/sales-v2.2.2/LoewixSales-v2.2.2.apk"
-  SALES_APK_SHA="628f7f0d480129f024036eb2dfc880e645f8cceae1197aac6dc56c65e6ca5ad7"
-  SALES_APK_DST="${JADWAL_STAFF}/download/LoewixSales-v2.2.2.apk"
+  echo "==> 3e. Menyiapkan update OTA APK Loewix Sales v2.2.3 di ${JADWAL_STAFF}..."
+  SALES_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/sales-v2.2.3/LoewixSales-v2.2.3.apk"
+  SALES_APK_SHA="9efde77876990c46f13fff508a96d517bc44c3f37870ebec9db9617ee0027896"
+  SALES_APK_DST="${JADWAL_STAFF}/download/LoewixSales-v2.2.3.apk"
   NEED_SALES_DL=1
   if [[ -f "${SALES_APK_DST}" ]]; then
     CUR_SALES_SHA=$(sha256sum "${SALES_APK_DST}" | awk '{print tolower($1)}')
@@ -649,21 +650,21 @@ EOFPHP
   SALES_APK_READY=0
   if [[ "${NEED_SALES_DL}" -eq 0 ]]; then
     SALES_APK_READY=1
-    echo "    + APK LoewixSales-v2.2.2.apk sudah up-to-date."
+    echo "    + APK LoewixSales-v2.2.3.apk sudah up-to-date."
   else
-    echo "    + Mengunduh LoewixSales-v2.2.2.apk dari GitHub Releases..."
+    echo "    + Mengunduh LoewixSales-v2.2.3.apk dari GitHub Releases..."
     if curl -fL --retry 3 --connect-timeout 15 -o "${SALES_APK_DST}.tmp" "${SALES_APK_URL}"; then
       DL_SALES_SHA=$(sha256sum "${SALES_APK_DST}.tmp" | awk '{print tolower($1)}')
       if [[ "${DL_SALES_SHA}" == "${SALES_APK_SHA}" ]]; then
         mv -f "${SALES_APK_DST}.tmp" "${SALES_APK_DST}"
         SALES_APK_READY=1
       else
-        echo "PERINGATAN: SHA-256 LoewixSales-v2.2.2.apk tidak cocok, unduhan dibatalkan."
+        echo "PERINGATAN: SHA-256 LoewixSales-v2.2.3.apk tidak cocok, unduhan dibatalkan."
         rm -f "${SALES_APK_DST}.tmp"
       fi
     else
       rm -f "${SALES_APK_DST}.tmp"
-      echo "PERINGATAN: Gagal mengunduh LoewixSales-v2.2.2.apk dari GitHub Releases."
+      echo "PERINGATAN: Gagal mengunduh LoewixSales-v2.2.3.apk dari GitHub Releases."
     fi
   fi
 
@@ -677,15 +678,15 @@ header('Access-Control-Allow-Methods: GET');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
-$apkUrl = 'https://jadwal.id-giti.com/staff/download/LoewixSales-v2.2.2.apk?v=' . time();
-$msg = 'Pembaruan v2.2.2: Fitur baru Menu Pengajuan Cuti & Izin langsung ke HRD, penyesuaian jam pulang Sales (18:00 WIB & Sabtu 13:00 WIB), Kompas HP & Navigasi Turn-by-Turn!';
+$apkUrl = 'https://jadwal.id-giti.com/staff/download/LoewixSales-v2.2.3.apk?v=' . time();
+$msg = 'Pembaruan v2.2.3: Penambahan Menu Slip Gaji Bulanan langsung di Aplikasi Loewix Sales, Menu Pengajuan Cuti & Izin HRD, serta penyesuaian jam pulang Sales!';
 
 $response = [
     'status'         => 'success',
-    'latest_version' => '2.2.2',
-    'min_version'    => '2.2.2',
-    'version'        => '2.2.2',
-    'version_code'   => 300,
+    'latest_version' => '2.2.3',
+    'min_version'    => '2.2.3',
+    'version'        => '2.2.3',
+    'version_code'   => 301,
     'force_update'   => true,
     'update_url'     => $apkUrl,
     'download_url'   => $apkUrl,
@@ -693,10 +694,10 @@ $response = [
     'force_message'  => $msg,
     'changelog'      => $msg,
     'data' => [
-        'latest_version' => '2.2.2',
-        'min_version'    => '2.2.2',
-        'version'        => '2.2.2',
-        'version_code'   => 300,
+        'latest_version' => '2.2.3',
+        'min_version'    => '2.2.3',
+        'version'        => '2.2.3',
+        'version_code'   => 301,
         'force_update'   => true,
         'update_url'     => $apkUrl,
         'download_url'   => $apkUrl,
@@ -721,7 +722,7 @@ EOFSALESPHP
     if id -u www >/dev/null 2>&1; then
       chown www:www "${SALES_APK_DST}" "${JADWAL_STAFF}/api_sales_version.php"
     fi
-    echo "    OK: OTA Aplikasi Loewix Sales v2.2.2 aktif di jadwal.id-giti.com!"
+    echo "    OK: OTA Aplikasi Loewix Sales v2.2.3 aktif di jadwal.id-giti.com!"
   fi
 fi
 

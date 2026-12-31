@@ -166,4 +166,20 @@ func TestFieldLeavesAuthAndValidation(t *testing.T) {
 	if rec3.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 when nik & nama missing, got %d", rec3.Code)
 	}
+
+	// 3. GetFieldPayslip: tanpa secret -> 403, tanpa NIK/Nama -> 400
+	rec4 := httptest.NewRecorder()
+	req4 := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/field-payslip?nik=503&bulan=12&tahun=2026", nil)
+	h.GetFieldPayslip(rec4, req4)
+	if rec4.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 without secret on GetFieldPayslip, got %d", rec4.Code)
+	}
+
+	rec5 := httptest.NewRecorder()
+	req5 := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/field-payslip?bulan=12&tahun=2026", nil)
+	req5.Header.Set("X-Integration-Secret", "secret-cuti-2027")
+	h.GetFieldPayslip(rec5, req5)
+	if rec5.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when nik & nama missing on GetFieldPayslip, got %d", rec5.Code)
+	}
 }
