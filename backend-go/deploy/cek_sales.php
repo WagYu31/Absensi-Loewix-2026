@@ -13,7 +13,7 @@ echo "=== VERIFIKASI END-TO-END AUTO-ABSENSI SALES ===\n";
 $secretFile = $webroot . '/api-go/.field_sync_secret';
 $tekSecretFile = '/www/wwwroot/teknisi-api-github.id-giti.com/storage/app/.absensi_field_sync_secret';
 $tekPubDir = '/www/wwwroot/teknisi-api-github.id-giti.com/public';
-$otaApkFile = '/www/wwwroot/jadwal.id-giti.com/staff/download/LoewixSales-v2.2.1.apk';
+$otaApkFile = '/www/wwwroot/jadwal.id-giti.com/staff/download/LoewixSales-v2.2.2.apk';
 $otaVerFile = '/www/wwwroot/jadwal.id-giti.com/staff/api_sales_version.php';
 
 $secret = is_readable($secretFile) ? trim((string)file_get_contents($secretFile)) : '';
@@ -34,11 +34,11 @@ foreach ($hookFiles as $hf) {
     }
 }
 $otaOk = is_file($otaApkFile) && filesize($otaApkFile) > 15000000
-    && is_file($otaVerFile) && strpos((string)file_get_contents($otaVerFile), '2.2.1') !== false;
+    && is_file($otaVerFile) && strpos((string)file_get_contents($otaVerFile), '2.2.2') !== false;
 
 echo "[File & OTA] Secret Match   : " . ($secretOk ? "OK" : "GAGAL") . "\n";
 echo "[File & OTA] Hook API Sales : " . ($hookOk ? "OK (clockin + clockout + report aktif)" : "BELUM UPDATE (jalankan install_aapanel.sh)") . "\n";
-echo "[File & OTA] APK v2.2.1     : " . ($otaOk ? "OK (siap download OTA)" : "BELUM ADA (jalankan install_aapanel.sh)") . "\n\n";
+echo "[File & OTA] APK v2.2.2     : " . ($otaOk ? "OK (siap download OTA)" : "BELUM ADA (jalankan install_aapanel.sh)") . "\n\n";
 
 function hitSalesFieldApi(string $secret, array $payload): array {
     $ch = curl_init('http://127.0.0.1:8080/api/v1/integrations/field-attendance');
@@ -142,8 +142,37 @@ $r7 = hitSalesFieldApi($secret, [
 $ok7 = (($r7['data']['synced'] ?? true) === false && ($r7['data']['must_checkin_office'] ?? false) === true);
 echo "7. Baru Clock-In jam 11 Tanpa Absen Pagi: " . ($ok7 ? "AMAN (Terkunci + Animasi Peringatan Pagi)" : "GAGAL: " . json_encode($r7)) . "\n";
 
+// 8. Uji Kuota & Pengajuan Cuti Sales (field-leaves)
+$conn->query("DELETE FROM cuti WHERE nip = 'TEST003'");
+$chLvG = curl_init('http://127.0.0.1:8080/api/v1/integrations/field-leaves?nik=999003&nama=Sales+Testing&tahun=2027');
+curl_setopt_array($chLvG, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => ['Accept: application/json', 'X-Integration-Secret: ' . $secret],
+    CURLOPT_TIMEOUT => 5,
+]);
+$decLvG = json_decode((string)curl_exec($chLvG), true);
+curl_close($chLvG);
+
+$chLvP = curl_init('http://127.0.0.1:8080/api/v1/integrations/field-leaves');
+curl_setopt_array($chLvP, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Integration-Secret: ' . $secret],
+    CURLOPT_POSTFIELDS => json_encode([
+        'source' => 'sales', 'nik' => '999003', 'nama' => 'Sales Testing',
+        'tgl_mulai' => '2027-01-12', 'tgl_selesai' => '2027-01-12',
+        'jenis' => 'cuti', 'keterangan' => 'Self-check pengajuan cuti sales',
+    ]),
+    CURLOPT_TIMEOUT => 5,
+]);
+$decLvP = json_decode((string)curl_exec($chLvP), true);
+curl_close($chLvP);
+$ok8 = (!empty($decLvG['success']) && !empty($decLvP['success']));
+$conn->query("DELETE FROM cuti WHERE nip = 'TEST003'");
+echo "8. Menu Kuota & Pengajuan Cuti Sales    : " . ($ok8 ? "AMAN (Kuota & Pengajuan Cuti masuk ke HRD)" : "GAGAL: " . json_encode([$decLvG, $decLvP])) . "\n";
+
 // Bersihkan kembali data simulasi Sales Testing agar tetap kosong untuk tes HP
 $cleanTest();
 
-$allOk = $secretOk && $hookOk && $otaOk && $ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7;
-echo "\nKESIMPULAN: " . ($allOk ? "SEMUA 7 SKENARIO SALES + OTA LULUS 100% (Data Sales Testing sudah dikosongkan kembali)" : "ADA ITEM YANG PERLU DICEK DI ATAS") . "\n";
+$allOk = $secretOk && $hookOk && $otaOk && $ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7 && $ok8;
+echo "\nKESIMPULAN: " . ($allOk ? "SEMUA 8 SKENARIO SALES + CUTI + OTA LULUS 100% (Data Sales Testing sudah dikosongkan kembali)" : "ADA ITEM YANG PERLU DICEK DI ATAS") . "\n";

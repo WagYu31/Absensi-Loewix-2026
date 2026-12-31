@@ -154,8 +154,10 @@ func main() {
 	mux.HandleFunc("POST /api/v1/face/verify", requireEmployeeAuth(faceHandler.Verify))
 	mux.HandleFunc("POST /api/v1/face/detect-frame", requireEmployeeAuth(faceHandler.DetectFrame))
 
-	// Integrasi Internal Server-to-Server (Auto Clock-In/Out Kunjungan Lapangan Teknisi)
+	// Integrasi Internal Server-to-Server (Auto Clock-In/Out & Pengajuan Cuti Aplikasi Teknisi/Sales)
 	mux.HandleFunc("POST /api/v1/integrations/field-attendance", fieldHandler.SyncFieldAttendance)
+	mux.HandleFunc("GET /api/v1/integrations/field-leaves", fieldHandler.GetFieldLeaves)
+	mux.HandleFunc("POST /api/v1/integrations/field-leaves", fieldHandler.CreateFieldLeave)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

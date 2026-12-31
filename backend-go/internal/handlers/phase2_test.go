@@ -136,3 +136,34 @@ func TestFieldIntegrationAuthorizeAndPhotoGuard(t *testing.T) {
 		t.Fatal("expected NIK 999003 Sales Testing to bypass pre-2027 gate")
 	}
 }
+
+func TestFieldLeavesAuthAndValidation(t *testing.T) {
+	loc := time.FixedZone("WIB", 7*3600)
+	h := NewFieldIntegrationHandler(nil, &config.Config{
+		FieldSyncSecret: "secret-cuti-2027",
+	}, loc)
+
+	// 1. Tanpa secret -> 403 Forbidden pada GET maupun POST
+	rec1 := httptest.NewRecorder()
+	req1 := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/field-leaves?nik=503", nil)
+	h.GetFieldLeaves(rec1, req1)
+	if rec1.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 without secret on GetFieldLeaves, got %d", rec1.Code)
+	}
+
+	rec2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest(http.MethodPost, "/api/v1/integrations/field-leaves", strings.NewReader(`{}`))
+	h.CreateFieldLeave(rec2, req2)
+	if rec2.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 without secret on CreateFieldLeave, got %d", rec2.Code)
+	}
+
+	// 2. Dengan secret valid tetapi tanpa NIK/Nama pada GET -> 400 Bad Request
+	rec3 := httptest.NewRecorder()
+	req3 := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/field-leaves", nil)
+	req3.Header.Set("X-Integration-Secret", "secret-cuti-2027")
+	h.GetFieldLeaves(rec3, req3)
+	if rec3.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when nik & nama missing, got %d", rec3.Code)
+	}
+}

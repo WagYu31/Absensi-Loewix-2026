@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -359,4 +361,182 @@ func (h *FieldIntegrationHandler) copyAllowedFieldPhoto(nip string, ts time.Time
 		return ""
 	}
 	return filename
+}
+
+// GET /api/v1/integrations/field-leaves?nik=...&nama=...&tahun=2027
+func (h *FieldIntegrationHandler) GetFieldLeaves(w http.ResponseWriter, r *http.Request) {
+	if !h.authorize(r) {
+		WriteError(w, http.StatusForbidden, "Akses integrasi ditolak.")
+		return
+	}
+	nik := strings.TrimSpace(r.URL.Query().Get("nik"))
+	nama := strings.TrimSpace(r.URL.Query().Get("nama"))
+	if nik == "" && nama == "" {
+		WriteError(w, http.StatusBadRequest, "Identitas karyawan (NIK/Nama) wajib disertakan.")
+		return
+	}
+
+	emp, err := h.repo.FindEmployeeForFieldSync(r.Context(), nik, nama)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			WriteError(w, http.StatusNotFound, "Data karyawan belum terhubung di Master Karyawan Absensi. Hubungi HRD.")
+			return
+		}
+		WriteError(w, http.StatusInternalServerError, "Gagal memuat data karyawan.")
+		return
+	}
+
+	now := time.Now().In(h.loc)
+	year := now.Year()
+	if yStr := strings.TrimSpace(r.URL.Query().Get("tahun")); yStr != "" {
+		if y, yErr := strconv.Atoi(yStr); yErr == nil && y >= 2020 && y <= 2100 {
+			year = y
+		}
+	}
+
+	res, err := h.repo.GetLeaves(r.Context(), emp, year, now)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "Gagal memuat data kuota dan riwayat cuti.")
+		return
+	}
+	WriteOK(w, "", res)
+}
+
+type FieldCreateLeaveRequest struct {
+	Source      string `json:"source"`
+	NIK         string `json:"nik"`
+	Nama        string `json:"nama"`
+	TglMulai    string `json:"tgl_mulai"`
+	TglSelesai  string `json:"tgl_selesai"`
+	Jenis       string `json:"jenis"`
+	Keterangan  string `json:"keterangan"`
+	BuktiBase64 string `json:"bukti_base64,omitempty"`
+	BuktiExt    string `json:"bukti_ext,omitempty"`
+}
+
+// POST /api/v1/integrations/field-leaves
+func (h *FieldIntegrationHandler) CreateFieldLeave(w http.ResponseWriter, r *http.Request) {
+	if !h.authorize(r) {
+		WriteError(w, http.StatusForbidden, "Akses integrasi ditolak.")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
+	var req FieldCreateLeaveRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		WriteError(w, http.StatusBadRequest, "Format data pengajuan cuti tidak valid.")
+		return
+	}
+
+	emp, err := h.repo.FindEmployeeForFieldSync(r.Context(), req.NIK, req.Nama)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			WriteError(w, http.StatusNotFound, "Data karyawan belum terhubung di Master Karyawan Absensi. Hubungi HRD.")
+			return
+		}
+		WriteError(w, http.StatusInternalServerError, "Gagal memuat data karyawan.")
+		return
+	}
+
+	tglMulai := strings.TrimSpace(req.TglMulai)
+	tglSelesai := strings.TrimSpace(req.TglSelesai)
+	keterangan := strings.TrimSpace(req.Keterangan)
+	rawJenis := strings.ToLower(strings.TrimSpace(req.Jenis))
+	if tglMulai == "" || tglSelesai == "" || rawJenis == "" || keterangan == "" {
+		WriteError(w, http.StatusBadRequest, "Tanggal mulai, tanggal selesai, jenis cuti, dan keterangan wajib diisi.")
+		return
+	}
+
+	normJenis, okJenis := normalizeLeaveJenis(rawJenis)
+	if !okJenis {
+		WriteError(w, http.StatusBadRequest, "Jenis cuti tidak valid.")
+		return
+	}
+
+	sDT, err1 := time.ParseInLocation("2006-01-02", tglMulai, h.loc)
+	eDT, err2 := time.ParseInLocation("2006-01-02", tglSelesai, h.loc)
+	if err1 != nil || err2 != nil {
+		WriteError(w, http.StatusBadRequest, "Format tanggal harus YYYY-MM-DD.")
+		return
+	}
+	if eDT.Before(sDT) {
+		WriteError(w, http.StatusBadRequest, "Tanggal selesai tidak boleh sebelum tanggal mulai.")
+		return
+	}
+
+	var buktiBytes []byte
+	var buktiExt string
+	if rawB64 := strings.TrimSpace(req.BuktiBase64); rawB64 != "" {
+		if idx := strings.Index(rawB64, ","); idx != -1 {
+			rawB64 = rawB64[idx+1:]
+		}
+		rawB64 = strings.ReplaceAll(rawB64, " ", "+")
+		decoded, decErr := base64.StdEncoding.DecodeString(rawB64)
+		if decErr != nil || len(decoded) == 0 {
+			WriteError(w, http.StatusBadRequest, "Lampiran bukti tidak dapat dibaca.")
+			return
+		}
+		if len(decoded) > 5*1024*1024 {
+			WriteError(w, http.StatusBadRequest, "Ukuran lampiran bukti maksimal 5 MB.")
+			return
+		}
+		mimeType := http.DetectContentType(decoded)
+		switch mimeType {
+		case "image/jpeg":
+			buktiExt = ".jpg"
+		case "image/png":
+			buktiExt = ".png"
+		case "application/pdf":
+			buktiExt = ".pdf"
+		default:
+			extHint := strings.ToLower(strings.TrimSpace(req.BuktiExt))
+			if extHint == ".jpg" || extHint == ".jpeg" || extHint == ".png" || extHint == ".pdf" {
+				if extHint == ".jpeg" {
+					extHint = ".jpg"
+				}
+				buktiExt = extHint
+			} else {
+				WriteError(w, http.StatusBadRequest, "Format lampiran hanya mendukung JPG, PNG, atau PDF.")
+				return
+			}
+		}
+		buktiBytes = decoded
+	}
+
+	now := time.Now().In(h.loc)
+	buktiFilename := ""
+	buktiFullPath := ""
+	if len(buktiBytes) > 0 {
+		dir := filepath.Join(h.cfg.UploadRootDir, "bukti_cuti")
+		if err := os.MkdirAll(dir, 0o775); err != nil {
+			WriteError(w, http.StatusInternalServerError, "Gagal menyiapkan folder upload bukti cuti.")
+			return
+		}
+		buktiFilename = fmt.Sprintf("bukti_cuti_%s_%d%s", emp.NIP, now.Unix(), buktiExt)
+		buktiFullPath = filepath.Join(dir, buktiFilename)
+		if err := os.WriteFile(buktiFullPath, buktiBytes, 0o664); err != nil {
+			WriteError(w, http.StatusInternalServerError, "Gagal menyimpan file bukti cuti.")
+			return
+		}
+	}
+
+	if err := h.repo.InsertLeave(r.Context(), repository.InsertLeaveParams{
+		NIP:        emp.NIP,
+		TglMulai:   tglMulai,
+		TglSelesai: tglSelesai,
+		Jenis:      normJenis,
+		Keterangan: keterangan,
+		BuktiFile:  buktiFilename,
+		Now:        now,
+	}); err != nil {
+		if buktiFullPath != "" {
+			_ = os.Remove(buktiFullPath)
+		}
+		WriteError(w, http.StatusInternalServerError, "Gagal menyimpan pengajuan cuti ke database.")
+		return
+	}
+
+	WriteOK(w, "Pengajuan cuti berhasil dikirim dan menunggu persetujuan Admin HRD.", map[string]any{
+		"status": "Pending",
+	})
 }
