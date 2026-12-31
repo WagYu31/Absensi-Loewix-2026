@@ -13,7 +13,7 @@ echo "=== VERIFIKASI END-TO-END AUTO-ABSENSI TEKNISI ===\n";
 $secretFile = $webroot . '/api-go/.field_sync_secret';
 $tekSecretFile = '/www/wwwroot/teknisi-api-github.id-giti.com/storage/app/.absensi_field_sync_secret';
 $tekCtrlFile = '/www/wwwroot/teknisi-api-github.id-giti.com/app/Http/Controllers/AppTeknisi/Pelaksanaan/PelaksanaanController.php';
-$otaApkFile = '/www/wwwroot/jadwal.id-giti.com/staff/download/teknisi-v4.0.40.apk';
+$otaApkFile = '/www/wwwroot/jadwal.id-giti.com/staff/download/teknisi-v4.0.41.apk';
 
 $secret = is_readable($secretFile) ? trim((string)file_get_contents($secretFile)) : '';
 $tekSecret = is_readable($tekSecretFile) ? trim((string)file_get_contents($tekSecretFile)) : '';
@@ -23,7 +23,7 @@ $otaOk = is_file($otaApkFile) && filesize($otaApkFile) > 50000000;
 
 echo "[File & OTA] Secret Match : " . ($secretOk ? "OK" : "GAGAL") . "\n";
 echo "[File & OTA] Hook Teknisi : " . ($hookOk ? "OK (absensi_sync aktif)" : "BELUM UPDATE (jalankan install_aapanel.sh)") . "\n";
-echo "[File & OTA] APK v4.0.40  : " . ($otaOk ? "OK (siap download OTA)" : "BELUM ADA (jalankan install_aapanel.sh)") . "\n\n";
+echo "[File & OTA] APK v4.0.41  : " . ($otaOk ? "OK (siap download OTA)" : "BELUM ADA (jalankan install_aapanel.sh)") . "\n\n";
 
 function hitFieldApi(string $secret, array $payload): array {
     $ch = curl_init('http://127.0.0.1:8080/api/v1/integrations/field-attendance');
@@ -133,8 +133,31 @@ $ok7 = (!empty($decLvG['success']) && !empty($decLvP['success']));
 $conn->query("DELETE FROM cuti WHERE nip = 'TEST002'");
 echo "7. Menu Kuota & Pengajuan Cuti Teknisi  : " . ($ok7 ? "AMAN (Kuota & Pengajuan Cuti masuk ke HRD)" : "GAGAL: " . json_encode([$decLvG, $decLvP])) . "\n";
 
+// 8. Uji Integrasi Form Survei Teknisi -> Quotation (quo.id-giti.com)
+$quoRoot = '/www/wwwroot/quo.id-giti.com/quo';
+$ok8 = false;
+$quoInfo = 'quo.id-giti.com tidak ditemukan di /www/wwwroot';
+if (is_dir($quoRoot)) {
+    $apiSurveiFile = $quoRoot . '/api_survei.php';
+    $pageSurveiFile = $quoRoot . '/pages/survei/index.php';
+    $schemaSurveiFile = $quoRoot . '/includes/survei_schema.php';
+    if (is_file($apiSurveiFile) && is_file($pageSurveiFile) && is_file($schemaSurveiFile)) {
+        require_once $schemaSurveiFile;
+        $camCheckOk = (surveiEstimateCameraUnitsPerItem('PAKET HEMAT LOEWIX 8 KAMERA 2MP') === 8
+            && surveiEstimateCameraUnitsPerItem('LOEWIX #LX-1020 AHD CAMERA INDOOR 2MP') === 1
+            && surveiEstimateCameraUnitsPerItem('BRACKET CAMERA') === 0);
+        $ok8 = $camCheckOk;
+        $quoInfo = $camCheckOk
+            ? 'AMAN (API Survei, Katalog Barang Quo, Validasi Min Foto Kamera & UI Hasil Survei Aulia Aktif)'
+            : 'GAGAL validasi hitungan kamera';
+    } else {
+        $quoInfo = 'BELUM TERPASANG (jalankan install_aapanel.sh)';
+    }
+}
+echo "8. Form Survei Teknisi -> Quotation     : " . $quoInfo . "\n";
+
 // Bersihkan kembali data simulasi Teknisi Testing agar tetap kosong untuk tes HP
 $cleanTest();
 
-$allOk = $secretOk && $hookOk && $otaOk && $ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7;
-echo "\nKESIMPULAN: " . ($allOk ? "SEMUA 7 SKENARIO TEKNISI + CUTI + OTA LULUS 100% (Data Teknisi Testing sudah dikosongkan kembali)" : "ADA ITEM YANG PERLU DICEK DI ATAS") . "\n";
+$allOk = $secretOk && $hookOk && $otaOk && $ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7 && $ok8;
+echo "\nKESIMPULAN: " . ($allOk ? "SEMUA 8 SKENARIO TEKNISI + CUTI + SURVEI QUO + OTA LULUS 100% (Data Teknisi Testing sudah dikosongkan kembali)" : "ADA ITEM YANG PERLU DICEK DI ATAS") . "\n";

@@ -568,11 +568,11 @@ fi
 
 JADWAL_STAFF="/www/wwwroot/jadwal.id-giti.com/staff"
 if [[ -d "${JADWAL_STAFF}" ]] && command -v curl >/dev/null 2>&1; then
-  echo "==> 3d. Menyiapkan update OTA APK Teknisi v4.0.40 di ${JADWAL_STAFF}..."
+  echo "==> 3d. Menyiapkan update OTA APK Teknisi v4.0.41 di ${JADWAL_STAFF}..."
   mkdir -p "${JADWAL_STAFF}/download" "${JADWAL_STAFF}/apk"
-  TEK_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/teknisi-v4.0.40/teknisi-v4.0.40.apk"
-  TEK_APK_SHA="55eaf6033f095b0060308bcfdbb1c6e29dcd29401a29d1bee930a9a3d7fc5cf5"
-  TEK_APK_DST="${JADWAL_STAFF}/download/teknisi-v4.0.40.apk"
+  TEK_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/teknisi-v4.0.41/teknisi-v4.0.41.apk"
+  TEK_APK_SHA="54e11c5dfba2b5160ed90ead3c12e26ce6a21d54894d7c7466baaf4321401613"
+  TEK_APK_DST="${JADWAL_STAFF}/download/teknisi-v4.0.41.apk"
   NEED_TEK_DL=1
   if [[ -f "${TEK_APK_DST}" ]]; then
     CUR_TEK_SHA=$(sha256sum "${TEK_APK_DST}" | awk '{print tolower($1)}')
@@ -583,29 +583,29 @@ if [[ -d "${JADWAL_STAFF}" ]] && command -v curl >/dev/null 2>&1; then
   TEK_APK_READY=0
   if [[ "${NEED_TEK_DL}" -eq 0 ]]; then
     TEK_APK_READY=1
-    echo "    + APK teknisi-v4.0.40.apk sudah up-to-date."
+    echo "    + APK teknisi-v4.0.41.apk sudah up-to-date."
   else
-    echo "    + Mengunduh teknisi-v4.0.40.apk dari GitHub Releases..."
+    echo "    + Mengunduh teknisi-v4.0.41.apk dari GitHub Releases..."
     if curl -fL --retry 3 --connect-timeout 15 -o "${TEK_APK_DST}.tmp" "${TEK_APK_URL}"; then
       DL_TEK_SHA=$(sha256sum "${TEK_APK_DST}.tmp" | awk '{print tolower($1)}')
       if [[ "${DL_TEK_SHA}" == "${TEK_APK_SHA}" ]]; then
         mv -f "${TEK_APK_DST}.tmp" "${TEK_APK_DST}"
         TEK_APK_READY=1
       else
-        echo "PERINGATAN: SHA-256 teknisi-v4.0.40.apk tidak cocok, unduhan dibatalkan."
+        echo "PERINGATAN: SHA-256 teknisi-v4.0.41.apk tidak cocok, unduhan dibatalkan."
         rm -f "${TEK_APK_DST}.tmp"
       fi
     else
       rm -f "${TEK_APK_DST}.tmp"
-      echo "PERINGATAN: Gagal mengunduh teknisi-v4.0.40.apk dari GitHub Releases."
+      echo "PERINGATAN: Gagal mengunduh teknisi-v4.0.41.apk dari GitHub Releases."
     fi
   fi
 
   if [[ "${TEK_APK_READY}" -eq 1 ]]; then
     cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk"
-    cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/apk/teknisi-v4.0.40.apk"
+    cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/apk/teknisi-v4.0.41.apk"
     cp -f "${TEK_APK_DST}" "${JADWAL_STAFF}/apk/teknisi.apk"
-    chmod 644 "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.40.apk" "${JADWAL_STAFF}/apk/teknisi.apk"
+    chmod 644 "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.41.apk" "${JADWAL_STAFF}/apk/teknisi.apk"
     cat > "${JADWAL_STAFF}/api_app_version.php.tmp" <<'EOFPHP'
 <?php
 header('Content-Type: application/json');
@@ -617,11 +617,11 @@ header('Pragma: no-cache');
 header('Expires: Mon, 26 Jul 1997 05:00:00 GMT');
 
 $response = [
-    'min_version'     => '4.0.40',
-    'latest_version'  => '4.0.40',
-    'update_url'      => 'https://jadwal.id-giti.com/staff/download/teknisi-v4.0.40.apk?v=' . time(),
-    'update_message'  => 'Versi terbaru (v4.0.40) tersedia! Fitur baru Menu Pengajuan Cuti & Izin langsung ke HRD serta sinkronisasi absensi kunjungan lapangan.',
-    'force_message'   => 'Silakan perbarui ke versi v4.0.40 untuk fitur Menu Pengajuan Cuti & Izin serta sinkronisasi absensi kunjungan lapangan.',
+    'min_version'     => '4.0.41',
+    'latest_version'  => '4.0.41',
+    'update_url'      => 'https://jadwal.id-giti.com/staff/download/teknisi-v4.0.41.apk?v=' . time(),
+    'update_message'  => 'Versi terbaru (v4.0.41) tersedia! Fitur baru Form Survei Teknisi khusus kegiatan Survei (katalog barang live dari quo.id-giti.com & foto titik kamera) langsung terhubung ke penawaran.',
+    'force_message'   => 'Silakan perbarui ke versi v4.0.41 untuk fitur Form Survei Teknisi yang terhubung langsung ke Quotation (quo.id-giti.com).',
 ];
 
 echo json_encode($response);
@@ -630,9 +630,9 @@ EOFPHP
     chmod 644 "${JADWAL_STAFF}/api_app_version.php.tmp"
     mv -f "${JADWAL_STAFF}/api_app_version.php.tmp" "${JADWAL_STAFF}/api_app_version.php"
     if id -u www >/dev/null 2>&1; then
-      chown www:www "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.40.apk" "${JADWAL_STAFF}/apk/teknisi.apk" "${JADWAL_STAFF}/api_app_version.php"
+      chown www:www "${TEK_APK_DST}" "${JADWAL_STAFF}/download/teknisi-latest.apk" "${JADWAL_STAFF}/apk/teknisi-v4.0.41.apk" "${JADWAL_STAFF}/apk/teknisi.apk" "${JADWAL_STAFF}/api_app_version.php"
     fi
-    echo "    OK: OTA Aplikasi Teknisi v4.0.40 aktif di jadwal.id-giti.com!"
+    echo "    OK: OTA Aplikasi Teknisi v4.0.41 aktif di jadwal.id-giti.com!"
   fi
 
   echo "==> 3e. Menyiapkan update OTA APK Loewix Sales v2.2.2 di ${JADWAL_STAFF}..."
@@ -722,6 +722,70 @@ EOFSALESPHP
       chown www:www "${SALES_APK_DST}" "${JADWAL_STAFF}/api_sales_version.php"
     fi
     echo "    OK: OTA Aplikasi Loewix Sales v2.2.2 aktif di jadwal.id-giti.com!"
+  fi
+fi
+
+QUO_ROOT="/www/wwwroot/quo.id-giti.com"
+QUO_HOOKS_SRC="${REPO_DEPLOY_DIR}/quo-hooks"
+if [[ -d "${QUO_ROOT}/quo" && -d "${QUO_HOOKS_SRC}/quo" ]] && command -v php >/dev/null 2>&1; then
+  echo "==> 3f. Memasang integrasi Form Survei Teknisi -> Quotation di ${QUO_ROOT}..."
+  QUO_PHP_FILES=(
+    "sidebar.php"
+    "quo/includes/survei_schema.php"
+    "quo/includes/header.php"
+    "quo/includes/header-create.php"
+    "quo/api_survei.php"
+    "quo/dashboard.php"
+    "quo/pages/survei/index.php"
+    "quo/pages/quotation/create.php"
+    "quo/pages/quotation/actions.php"
+  )
+  QUO_LINT_OK=1
+  for qrel in "${QUO_PHP_FILES[@]}"; do
+    if [[ -f "${QUO_HOOKS_SRC}/${qrel}" ]]; then
+      if ! php -l "${QUO_HOOKS_SRC}/${qrel}" >/dev/null 2>&1; then
+        echo "PERINGATAN: Validasi sintaks PHP gagal pada ${qrel}, instalasi hook Quo dibatalkan."
+        QUO_LINT_OK=0
+        break
+      fi
+    fi
+  done
+
+  if [[ "${QUO_LINT_OK}" -eq 1 ]]; then
+    mkdir -p "${QUO_ROOT}/quo/pages/survei" "${QUO_ROOT}/quo/assets/uploads/survei"
+    chmod 755 "${QUO_ROOT}/quo/pages/survei" "${QUO_ROOT}/quo/assets/uploads/survei"
+    QUO_ALL_FILES=(
+      "${QUO_PHP_FILES[@]}"
+      "quo/assets/js/app.js"
+    )
+    for qrel in "${QUO_ALL_FILES[@]}"; do
+      if [[ -f "${QUO_HOOKS_SRC}/${qrel}" ]]; then
+        mkdir -p "$(dirname "${QUO_ROOT}/${qrel}")"
+        cp -f "${QUO_HOOKS_SRC}/${qrel}" "${QUO_ROOT}/${qrel}.tmp"
+        chmod 644 "${QUO_ROOT}/${qrel}.tmp"
+        if id -u www >/dev/null 2>&1; then
+          chown www:www "${QUO_ROOT}/${qrel}.tmp"
+        fi
+        mv -f "${QUO_ROOT}/${qrel}.tmp" "${QUO_ROOT}/${qrel}"
+      fi
+    done
+    if id -u www >/dev/null 2>&1; then
+      chown -R www:www "${QUO_ROOT}/quo/pages/survei" "${QUO_ROOT}/quo/assets/uploads/survei"
+    fi
+    if [[ -f "${QUO_ROOT}/quo/includes/db.php" && -f "${QUO_ROOT}/quo/includes/survei_schema.php" ]]; then
+      php -r '
+        $quoDir = $argv[1];
+        ob_start();
+        include $quoDir . "/includes/db.php";
+        ob_end_clean();
+        if (isset($conn) && ($conn instanceof mysqli) && !$conn->connect_error) {
+          require_once $quoDir . "/includes/survei_schema.php";
+          ensureSurveiTeknisiSchema($conn);
+          echo "    + Tabel survei_teknisi, survei_teknisi_items, dan survei_teknisi_fotos siap di DB Quotation.\n";
+        }
+      ' "${QUO_ROOT}/quo" || echo "PERINGATAN: Gagal menjalankan migrasi awal tabel survei_teknisi."
+    fi
+    echo "    OK: Integrasi Form Survei Teknisi -> Hasil Survei & Buat Penawaran aktif di quo.id-giti.com!"
   fi
 fi
 
