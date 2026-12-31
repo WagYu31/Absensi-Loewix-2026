@@ -18,6 +18,8 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
@@ -296,8 +298,14 @@ fun CameraSelfieOrFaceDialog(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val isAnalyzingFrame = remember { AtomicBoolean(false) }
+    val wideSensorSelector = remember {
+        ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .build()
+    }
     val imageCapture = remember {
         ImageCapture.Builder()
+            .setResolutionSelector(wideSensorSelector)
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
             .build()
     }
@@ -354,15 +362,18 @@ fun CameraSelfieOrFaceDialog(
                 } else {
                     CameraSelector.DEFAULT_BACK_CAMERA
                 }
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
-                }
+                val preview = Preview.Builder()
+                    .setResolutionSelector(wideSensorSelector)
+                    .build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
 
                 provider.unbindAll()
-                if (mode == CameraCaptureMode.SelfieOnly || detector == null) {
+                val boundCamera = if (mode == CameraCaptureMode.SelfieOnly || detector == null) {
                     provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
                 } else {
                     val analyzer = ImageAnalysis.Builder()
+                        .setResolutionSelector(wideSensorSelector)
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
 
@@ -439,7 +450,7 @@ fun CameraSelfieOrFaceDialog(
                                     Triple(rawWidthFrac, box.centerX() / uprightW, box.centerY() / uprightH)
                                 }
 
-                                val inOvalZone = cxNorm in 0.06f..0.94f && cyNorm in 0.08f..0.82f
+                                val inOvalZone = cxNorm in 0.16f..0.84f && cyNorm in 0.18f..0.82f
                                 val yaw = face.headEulerAngleY
                                 val pitch = face.headEulerAngleX
                                 val pitchOk = abs(pitch) < 32f
@@ -568,6 +579,11 @@ fun CameraSelfieOrFaceDialog(
 
                     provider.bindToLifecycle(lifecycleOwner, selector, preview, analyzer)
                 }
+                // Explicitly force widest hardware optical FOV (1.0x / ultra-wide minZoomRatio, zero digital zoom)
+                runCatching {
+                    val minZoom = boundCamera.cameraInfo.zoomState.value?.minZoomRatio ?: 1f
+                    boundCamera.cameraControl.setZoomRatio(minZoom)
+                }
                 cameraError = null
             } catch (_: Exception) {
                 cameraError = "Kamera tidak tersedia pada perangkat/emulator ini."
@@ -677,15 +693,21 @@ fun CameraSelfieOrFaceDialog(
                 .fillMaxSize()
                 .background(Color(0xFF060B14))
         ) {
-            val ovalW = minOf(maxWidth * 0.65f, 246.dp)
-            val ovalH = ovalW * 1.25f
-            val ovalTopDp = (maxHeight * 0.175f).coerceAtLeast(106.dp)
+            val ovalW = minOf(maxWidth * 0.72f, 266.dp)
+            val ovalH = ovalW * 1.24f
+            val ovalTopDp = (maxHeight * 0.155f).coerceAtLeast(96.dp)
+            val ovalCenterYDp = ovalTopDp + ovalH * 0.5f
+            val stageW = maxWidth
+            val stageH = maxOf(maxWidth * (4f / 3f), ovalH + 48.dp)
+            val stageTopDp = ovalCenterYDp - stageH * 0.5f
 
-            // 1. Live Fullscreen Camera Feed
+            // 1. True 1.0x Unzoomed 3:4 Wide-Angle Camera Stage Co-Axial with Oval Center
             if (hasPermission && cameraError == null) {
                 AndroidView(
                     factory = { previewView },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .offset(y = stageTopDp)
+                        .size(width = stageW, height = stageH)
                 )
             }
 
@@ -710,7 +732,7 @@ fun CameraSelfieOrFaceDialog(
                     // Deep obsidian scrim outside aperture
                     drawPath(
                         path = cutoutPath,
-                        color = Color(0xFF060B16).copy(alpha = 0.90f)
+                        color = Color(0xFF060B16).copy(alpha = 0.97f)
                     )
 
                     // Soft ambient biometric halo around aperture

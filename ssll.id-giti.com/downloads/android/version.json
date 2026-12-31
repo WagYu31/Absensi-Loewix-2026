@@ -1,10 +1,10 @@
 {
-  "version_code": 8,
-  "version_name": "1.0.7",
-  "min_required_code": 8,
-  "apk_file": "AbsensiLoewix-v1.0.7-release.apk",
-  "download_source_url": "https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/android-v1.0.7/AbsensiLoewix-v1.0.7-release.apk",
-  "sha256": "5198b9cf3c128ad72d7090748304671065afb8f4f83128f51dccfbaa86241cd9",
-  "changelog": "Pembaruan Wajib v1.0.7: Tombol hijau Scan Wajah & Absen Pulang selalu tampil dan langsung aktif tanpa menunggu pukul 15:00 WIB.",
+  "version_code": 9,
+  "version_name": "1.0.8",
+  "min_required_code": 9,
+  "apk_file": "AbsensiLoewix-v1.0.8-release.apk",
+  "download_source_url": "https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/android-v1.0.8/AbsensiLoewix-v1.0.8-release.apk",
+  "sha256": "ac0205187d8f63c6cf159704ee52de70b9bd04da471e1d5663110eeb6619bd47",
+  "changelog": "Pembaruan Wajib v1.0.8: Kamera pemindai menggunakan sudut lebar penuh 1.0x (tidak lagi nge-zoom), posisi lensa sejajar tepat di tengah oval, serta optimasi kamera HP lawas & kondisi backlight.",
   "released_at": "2026-12-31"
 }

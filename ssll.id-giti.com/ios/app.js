@@ -2380,7 +2380,7 @@ function captureVideoJpegBlob(video, canvas, mirror) {
   });
 }
 
-function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamera) {
+function extractFaceMetrics(result, video, stageW, stageH, ovalTop, ovalH, useFrontCamera) {
   const landmarks = result?.faceLandmarks?.[0];
   if (!landmarks || landmarks.length < 400) return null;
 
@@ -2403,16 +2403,15 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
   const rawCxNorm = useFrontCamera ? (1 - (minX + maxX) * 0.5) : ((minX + maxX) * 0.5);
   const rawCyNorm = (minY + maxY) * 0.5;
 
-  // Map raw video coordinates into object-fit: cover visible viewport coordinates
-  const scale = (vw > 1 && vh > 1) ? Math.max(vw / vidW, vh / vidH) : 1;
-  const leftOff = (vw - vidW * scale) * 0.5;
-  const topOff = (vh - vidH * scale) * 0.5;
-  const widthFrac = vw > 1 ? (rawBoxW * scale) / vw : (maxX - minX);
-  const cxNorm = vw > 1 ? (leftOff + rawCxNorm * vidW * scale) / vw : rawCxNorm;
-  const cyNorm = vh > 1 ? (topOff + rawCyNorm * vidH * scale) / vh : rawCyNorm;
+  // Map raw video coordinates into unzoomed 3:4 aperture-centered stage (where oval center == 0.50, 0.50)
+  const scale = (stageW > 1 && stageH > 1) ? Math.max(stageW / vidW, stageH / vidH) : 1;
+  const leftOff = (stageW - vidW * scale) * 0.5;
+  const topOff = (stageH - vidH * scale) * 0.5;
+  const widthFrac = stageW > 1 ? (rawBoxW * scale) / stageW : rawWidthFrac;
+  const cxNorm = stageW > 1 ? (leftOff + rawCxNorm * vidW * scale) / stageW : rawCxNorm;
+  const cyNorm = stageH > 1 ? (topOff + rawCyNorm * vidH * scale) / stageH : rawCyNorm;
 
-  const ovalCyNorm = vh > 1 ? (ovalTop + ovalH * 0.5) / vh : 0.40;
-  const inOvalZone = cxNorm >= 0.06 && cxNorm <= 0.94 && Math.abs(cyNorm - ovalCyNorm) <= 0.42;
+  const inOvalZone = cxNorm >= 0.16 && cxNorm <= 0.84 && cyNorm >= 0.18 && cyNorm <= 0.82;
 
   // 3D geometric yaw, pitch & roll from canonical landmarks
   const nose = landmarks[1];
@@ -2483,7 +2482,7 @@ function extractFaceMetrics(result, video, vw, vh, ovalTop, ovalH, useFrontCamer
   };
 }
 
-function extractServerFaceMetrics(srv, video, vw, vh, ovalTop, ovalH, useFrontCamera) {
+function extractServerFaceMetrics(srv, video, stageW, stageH, ovalTop, ovalH, useFrontCamera) {
   if (!srv || !srv.has_face || !srv.box || !(srv.img_w > 0) || !(srv.img_h > 0)) return null;
 
   const minX = srv.box.x / srv.img_w;
@@ -2498,15 +2497,14 @@ function extractServerFaceMetrics(srv, video, vw, vh, ovalTop, ovalH, useFrontCa
   const rawCxNorm = useFrontCamera ? (1 - (minX + maxX) * 0.5) : ((minX + maxX) * 0.5);
   const rawCyNorm = (minY + maxY) * 0.5;
 
-  const scale = (vw > 1 && vh > 1) ? Math.max(vw / vidW, vh / vidH) : 1;
-  const leftOff = (vw - vidW * scale) * 0.5;
-  const topOff = (vh - vidH * scale) * 0.5;
-  const widthFrac = vw > 1 ? (rawBoxW * scale) / vw : (srv.box.w / srv.img_w);
-  const cxNorm = vw > 1 ? (leftOff + rawCxNorm * vidW * scale) / vw : rawCxNorm;
-  const cyNorm = vh > 1 ? (topOff + rawCyNorm * vidH * scale) / vh : rawCyNorm;
+  const scale = (stageW > 1 && stageH > 1) ? Math.max(stageW / vidW, stageH / vidH) : 1;
+  const leftOff = (stageW - vidW * scale) * 0.5;
+  const topOff = (stageH - vidH * scale) * 0.5;
+  const widthFrac = stageW > 1 ? (rawBoxW * scale) / stageW : rawWidthFrac;
+  const cxNorm = stageW > 1 ? (leftOff + rawCxNorm * vidW * scale) / stageW : rawCxNorm;
+  const cyNorm = stageH > 1 ? (topOff + rawCyNorm * vidH * scale) / stageH : rawCyNorm;
 
-  const ovalCyNorm = vh > 1 ? (ovalTop + ovalH * 0.5) / vh : 0.40;
-  const inOvalZone = cxNorm >= 0.06 && cxNorm <= 0.94 && Math.abs(cyNorm - ovalCyNorm) <= 0.42;
+  const inOvalZone = cxNorm >= 0.16 && cxNorm <= 0.84 && cyNorm >= 0.18 && cyNorm <= 0.82;
 
   const rawYaw = Number(srv.raw_yaw_deg || 0);
   const yawDeg = useFrontCamera ? -rawYaw : rawYaw;
@@ -2637,14 +2635,18 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
   };
 
   const computeOvalRect = (vw, vh) => {
-    const oW = Math.min(vw * 0.65, 246);
-    const oH = oW * 1.25;
+    const oW = Math.min(vw * 0.72, 266);
+    const oH = oW * 1.24;
     const consoleH = consoleEl && !consoleEl.hidden ? consoleEl.offsetHeight : 200;
-    const idealTop = Math.max(vh * 0.165, 96);
-    const maxSafeTop = Math.max(66, vh - consoleH - oH - 22);
+    const idealTop = Math.max(vh * 0.155, 88);
+    const maxSafeTop = Math.max(64, vh - consoleH - oH - 18);
     const ovalTop = Math.min(idealTop, maxSafeTop);
     const ovalLeft = (vw - oW) * 0.5;
-    return { oW, oH, ovalLeft, ovalTop, cx: vw * 0.5, cy: ovalTop + oH * 0.5 };
+    const cy = ovalTop + oH * 0.5;
+    const stageW = vw;
+    const stageH = Math.max(Math.round(vw * (4 / 3)), Math.round(oH + 48));
+    const stageTop = Math.round(cy - stageH * 0.5);
+    return { oW, oH, ovalLeft, ovalTop, cx: vw * 0.5, cy, stageW, stageH, stageTop };
   };
 
   const syncConsoleDom = () => {
@@ -2907,14 +2909,31 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: useFrontCamera ? 'user' : 'environment',
-            width: { ideal: 960 },
-            height: { ideal: 1280 },
-          },
-          audio: false,
-        });
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: useFrontCamera ? 'user' : 'environment',
+              width: { ideal: 960 },
+              height: { ideal: 720 },
+              aspectRatio: { ideal: 1.333333 },
+            },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: useFrontCamera ? 'user' : 'environment' },
+            audio: false,
+          });
+        }
+        const vTrack = stream.getVideoTracks?.()[0];
+        if (vTrack?.getCapabilities && vTrack?.applyConstraints) {
+          try {
+            const caps = vTrack.getCapabilities();
+            if (caps?.zoom && typeof caps.zoom.min === 'number') {
+              await vTrack.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+            }
+          } catch {}
+        }
         video.classList.toggle('unmirrored', !useFrontCamera);
         video.srcObject = stream;
         await video.play();
@@ -2983,7 +3002,11 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         hudCanvas.height = targetH;
       }
 
-      const { oW, oH, ovalLeft, ovalTop, cx, cy } = computeOvalRect(vw, vh);
+      const { oW, oH, ovalLeft, ovalTop, cx, cy, stageW, stageH, stageTop } = computeOvalRect(vw, vh);
+      const wantTopPx = `${stageTop}px`;
+      const wantHPx = `${stageH}px`;
+      if (video.style.top !== wantTopPx) video.style.top = wantTopPx;
+      if (video.style.height !== wantHPx) video.style.height = wantHPx;
       if (!centerBadge.hidden) {
         centerBadge.style.top = `${Math.round(cy)}px`;
       }
@@ -3149,7 +3172,7 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
 
           const res = landmarker.detect(detCanvas);
           detectErrorStreak = 0;
-          const metrics = extractFaceMetrics(res, video, vw, vh, ovalTop, oH, useFrontCamera);
+          const metrics = extractFaceMetrics(res, video, stageW, stageH, ovalTop, oH, useFrontCamera);
 
           if (metrics) {
             lastLocalFaceMs = nowMs;
@@ -3214,8 +3237,8 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
             const srvMetrics = extractServerFaceMetrics(
               resp?.data,
               video,
-              curVw,
-              curVh,
+              curOval.stageW,
+              curOval.stageH,
               curOval.ovalTop,
               curOval.oH,
               useFrontCamera
@@ -3284,7 +3307,7 @@ async function runBiometricCameraModal({ mode, punchLabel = '', verifyOnServer =
         ctx.beginPath();
         ctx.rect(0, 0, vw, vh);
         ctx.ellipse(cx, cy, rxOval, ryOval, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(6, 11, 22, 0.90)';
+        ctx.fillStyle = 'rgba(6, 11, 22, 0.97)';
         ctx.fill('evenodd');
 
         // 2. Soft ambient radial biometric halo around aperture (clipped outside oval)

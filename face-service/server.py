@@ -64,11 +64,12 @@ class FaceEngine:
 
         self.lock = threading.Lock()
         self.pose_lock = threading.Lock()
+        self.clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8))
         self.detector = cv2.FaceDetectorYN.create(
             model=yunet_path,
             config="",
             input_size=(320, 320),
-            score_threshold=0.68,
+            score_threshold=0.50,
             nms_threshold=0.3,
             top_k=10,
         )
@@ -76,11 +77,17 @@ class FaceEngine:
             model=yunet_path,
             config="",
             input_size=(320, 320),
-            score_threshold=0.48,
+            score_threshold=0.44,
             nms_threshold=0.3,
             top_k=5,
         )
         self.recognizer = cv2.FaceRecognizerSF.create(model=sface_path, config="")
+
+    def _enhance_backlit(self, img: np.ndarray) -> np.ndarray:
+        lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+        l_ch, a_ch, b_ch = cv2.split(lab)
+        l_eq = self.clahe.apply(l_ch)
+        return cv2.cvtColor(cv2.merge((l_eq, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
 
     def _decode_image(self, raw_bytes: bytes) -> Optional[np.ndarray]:
         arr = np.frombuffer(raw_bytes, dtype=np.uint8)
@@ -105,6 +112,9 @@ class FaceEngine:
         with self.pose_lock:
             self.pose_detector.setInputSize((w, h))
             _, faces = self.pose_detector.detect(img)
+            if faces is None or len(faces) == 0:
+                enh = self._enhance_backlit(img)
+                _, faces = self.pose_detector.detect(enh)
 
         if faces is None or len(faces) == 0:
             return (
@@ -166,6 +176,11 @@ class FaceEngine:
         with self.lock:
             self.detector.setInputSize((w, h))
             _, faces = self.detector.detect(img)
+            work_img = img
+
+            if faces is None or len(faces) == 0:
+                work_img = self._enhance_backlit(img)
+                _, faces = self.detector.detect(work_img)
 
             if faces is None or len(faces) == 0:
                 return (
@@ -195,31 +210,35 @@ class FaceEngine:
                         "Terdeteksi lebih dari satu wajah. Pastikan hanya wajah Anda di dalam frame.",
                     )
 
-            if min(pw, ph) < 48.0:
+            if min(pw, ph) < 34.0:
                 return (
                     None,
                     "face_too_small",
                     "Wajah terlalu jauh dari kamera. Dekatkan wajah ke tengah layar.",
                 )
 
-            # Basic blur check on face ROI
+            # Basic blur & backlit shadow check on face ROI (tolerant of older denoise cameras)
             x1 = max(int(primary[0]), 0)
             y1 = max(int(primary[1]), 0)
             x2 = min(int(primary[0] + pw), w)
             y2 = min(int(primary[1] + ph), h)
-            roi = img[y1:y2, x1:x2]
+            roi = work_img[y1:y2, x1:x2]
             sharpness = 0.0
             if roi.size > 0:
                 gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+                if work_img is img and float(gray.mean()) < 72.0:
+                    work_img = self._enhance_backlit(img)
+                    roi = work_img[y1:y2, x1:x2]
+                    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
                 sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
-                if sharpness < 12.0:
+                if sharpness < 4.0:
                     return (
                         None,
                         "blurry_face",
-                        "Foto wajah terlalu buram atau gelap. Coba di tempat yang lebih terang.",
+                        "Foto wajah terlalu gelap atau tertutup. Arahkan wajah ke tempat yang cukup cahaya.",
                     )
 
-            aligned = self.recognizer.alignCrop(img, primary)
+            aligned = self.recognizer.alignCrop(work_img, primary)
             feature = self.recognizer.feature(aligned).astype(np.float64).flatten()
             norm = float(np.linalg.norm(feature))
             if norm == 0.0 or math.isnan(norm):
