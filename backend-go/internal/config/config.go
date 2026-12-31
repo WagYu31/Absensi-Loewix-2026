@@ -32,6 +32,11 @@ type Config struct {
 	FieldSyncSecret        string
 	FieldSyncActiveFrom    string
 	AllowedFieldPhotoDir   string
+	FieldDBHost            string
+	FieldDBPort            string
+	FieldDBUser            string
+	FieldDBPass            string
+	FieldDBName            string
 }
 
 func Load() (*Config, error) {
@@ -69,6 +74,37 @@ func Load() (*Config, error) {
 			cfg.FieldSyncSecret = strings.TrimSpace(string(b))
 		}
 	}
+	cfg.FieldDBHost = getEnv("FIELD_DB_HOST", "")
+	cfg.FieldDBPort = getEnv("FIELD_DB_PORT", "")
+	cfg.FieldDBUser = getEnv("FIELD_DB_USER", "")
+	cfg.FieldDBPass = getEnv("FIELD_DB_PASS", "")
+	cfg.FieldDBName = getEnv("FIELD_DB_NAME", "")
+	if cfg.FieldDBName == "" || cfg.FieldDBUser == "" {
+		fieldEnvPath := getEnv("FIELD_APP_ENV_FILE", "/www/wwwroot/teknisi-api-github.id-giti.com/.env")
+		if m := readDotEnvMap(fieldEnvPath); len(m) > 0 {
+			if cfg.FieldDBHost == "" {
+				cfg.FieldDBHost = m["DB_HOST"]
+			}
+			if cfg.FieldDBPort == "" {
+				cfg.FieldDBPort = m["DB_PORT"]
+			}
+			if cfg.FieldDBUser == "" {
+				cfg.FieldDBUser = m["DB_USERNAME"]
+			}
+			if cfg.FieldDBPass == "" {
+				cfg.FieldDBPass = m["DB_PASSWORD"]
+			}
+			if cfg.FieldDBName == "" {
+				cfg.FieldDBName = m["DB_DATABASE"]
+			}
+		}
+	}
+	if cfg.FieldDBHost == "" {
+		cfg.FieldDBHost = "127.0.0.1"
+	}
+	if cfg.FieldDBPort == "" {
+		cfg.FieldDBPort = "3306"
+	}
 	if cfg.UploadFaceDir == "" {
 		cfg.UploadFaceDir = strings.TrimRight(cfg.UploadRootDir, "/") + "/face_profiles"
 	}
@@ -87,6 +123,43 @@ func (c *Config) MySQLDSN() string {
 		"%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=true&loc=%s&time_zone=%s",
 		c.DBUser, c.DBPass, c.DBHost, c.DBPort, c.DBName, loc, tz,
 	)
+}
+
+func (c *Config) FieldMySQLDSN() string {
+	if strings.TrimSpace(c.FieldDBName) == "" || strings.TrimSpace(c.FieldDBUser) == "" {
+		return ""
+	}
+	tz := url.QueryEscape("'+07:00'")
+	loc := url.QueryEscape("Asia/Jakarta")
+	return fmt.Sprintf(
+		"%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=true&loc=%s&time_zone=%s",
+		c.FieldDBUser, c.FieldDBPass, c.FieldDBHost, c.FieldDBPort, c.FieldDBName, loc, tz,
+	)
+}
+
+func readDotEnvMap(path string) map[string]string {
+	out := make(map[string]string)
+	f, err := os.Open(path)
+	if err != nil {
+		return out
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		idx := strings.IndexByte(line, '=')
+		if idx <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:idx])
+		val := strings.Trim(strings.TrimSpace(line[idx+1:]), `"'`)
+		out[key] = val
+	}
+	return out
 }
 
 func loadDotEnv(path string) {

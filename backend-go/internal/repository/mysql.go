@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"absensi-api/internal/domain"
@@ -18,6 +19,9 @@ var ErrNotFound = errors.New("data tidak ditemukan")
 
 type MySQLRepo struct {
 	db                  *sql.DB
+	fieldDB             *sql.DB
+	fieldSnapMu         sync.RWMutex
+	fieldSnap           *FieldAccountSnapshot
 	publicBaseURL       string
 	uploadAttendanceDir string
 	uploadRootDir       string

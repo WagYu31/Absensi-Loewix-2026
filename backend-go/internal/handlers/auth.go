@@ -83,6 +83,11 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if kind, blockMsg := h.repo.CheckRestrictedFieldApp(r.Context(), emp); kind != "" {
+		WriteError(w, http.StatusForbidden, blockMsg)
+		return
+	}
+
 	token, exp, err := h.jwt.GenerateToken(emp.NIP, emp.NIK, user.Role, req.Username)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "Gagal membuat sesi login.")

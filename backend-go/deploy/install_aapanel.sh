@@ -344,6 +344,47 @@ fi
 
 # Salin secret & hook PelaksanaanController ke API Teknisi secara otomatis (tanpa terkendala SSH key repo teknisi)
 TEKNISI_ROOT="/www/wwwroot/teknisi-api-github.id-giti.com"
+if [[ -f "${TEKNISI_ROOT}/.env" && -f "${ENV_FILE}" ]] && command -v php >/dev/null 2>&1; then
+  php -r '
+    $tekEnv = $argv[1];
+    $apiEnv = $argv[2];
+    $m = [];
+    foreach (file($tekEnv, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+      $t = trim($line);
+      if ($t === "" || $t[0] === "#" || strpos($t, "=") === false) continue;
+      [$k, $v] = explode("=", $t, 2);
+      $m[trim($k)] = trim(trim($v), "\"'\''");
+    }
+    if (empty($m["DB_DATABASE"]) || empty($m["DB_USERNAME"])) exit(0);
+    $updates = [
+      "FIELD_DB_HOST" => $m["DB_HOST"] ?? "127.0.0.1",
+      "FIELD_DB_PORT" => $m["DB_PORT"] ?? "3306",
+      "FIELD_DB_USER" => $m["DB_USERNAME"],
+      "FIELD_DB_PASS" => $m["DB_PASSWORD"] ?? "",
+      "FIELD_DB_NAME" => $m["DB_DATABASE"],
+    ];
+    $lines = file($apiEnv, FILE_IGNORE_NEW_LINES);
+    $out = [];
+    foreach ($lines as $ln) {
+      $skip = false;
+      foreach ($updates as $uk => $_uv) {
+        if (preg_match("/^\\s*" . preg_quote($uk, "/") . "\\s*=/", $ln)) {
+          $skip = true;
+          break;
+        }
+      }
+      if (!$skip) $out[] = $ln;
+    }
+    foreach ($updates as $uk => $uv) {
+      $out[] = $uk . "=" . $uv;
+    }
+    file_put_contents($apiEnv, implode("\n", $out) . "\n");
+  ' "${TEKNISI_ROOT}/.env" "${ENV_FILE}"
+  chmod 600 "${ENV_FILE}"
+  if id -u www >/dev/null 2>&1; then
+    chown www:www "${ENV_FILE}"
+  fi
+fi
 TEKNISI_STORAGE_APP="${TEKNISI_ROOT}/storage/app"
 if [[ -d "${TEKNISI_STORAGE_APP}" ]]; then
   cp -f "${FIELD_SECRET_FILE}" "${TEKNISI_STORAGE_APP}/.absensi_field_sync_secret"

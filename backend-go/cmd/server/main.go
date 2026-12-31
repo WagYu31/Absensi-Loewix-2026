@@ -51,6 +51,25 @@ func main() {
 	cancelPing()
 
 	repo := repository.NewMySQLRepo(db, cfg.PublicBaseURL, cfg.UploadAttendanceDir, cfg.UploadRootDir)
+	if fieldDSN := cfg.FieldMySQLDSN(); fieldDSN != "" {
+		fieldDB, errField := sql.Open("mysql", fieldDSN)
+		if errField != nil {
+			log.Printf("PERINGATAN: gagal membuka koneksi DB aplikasi Teknisi/Sales: %v", errField)
+		} else {
+			defer fieldDB.Close()
+			fieldDB.SetMaxOpenConns(10)
+			fieldDB.SetMaxIdleConns(4)
+			fieldDB.SetConnMaxLifetime(5 * time.Minute)
+			ctxFP, cancelFP := context.WithTimeout(context.Background(), 4*time.Second)
+			if errPing := fieldDB.PingContext(ctxFP); errPing != nil {
+				log.Printf("PERINGATAN: belum dapat ping DB aplikasi Teknisi/Sales saat startup: %v", errPing)
+			} else {
+				log.Printf("Terhubung ke DB Aplikasi Teknisi/Sales %s/%s", cfg.FieldDBHost, cfg.FieldDBName)
+			}
+			cancelFP()
+			repo.SetFieldAppDB(fieldDB)
+		}
+	}
 	schemaCtx, cancelSchema := context.WithTimeout(context.Background(), 10*time.Second)
 	repo.EnsureFaceSchema(schemaCtx)
 	cancelSchema()
@@ -69,6 +88,17 @@ func main() {
 	onUnauth := func(w http.ResponseWriter, msg string) {
 		handlers.WriteError(w, http.StatusUnauthorized, msg)
 	}
+	requireEmployeeAuth := func(next http.HandlerFunc) http.HandlerFunc {
+		return jwtMgr.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+			if claims, ok := auth.ClaimsFromContext(r.Context()); ok {
+				if _, blockMsg := repo.CheckRestrictedFieldAppByNIP(r.Context(), claims.NIP); blockMsg != "" {
+					onUnauth(w, blockMsg)
+					return
+				}
+			}
+			next(w, r)
+		}, onUnauth)
+	}
 
 	mux := http.NewServeMux()
 
@@ -80,41 +110,49 @@ func main() {
 		if err := repo.Ping(ctx); err != nil {
 			dbStatus = "disconnected"
 		}
+		fieldDBStatus := "not_configured"
+		if cfg.FieldMySQLDSN() != "" {
+			fieldDBStatus = "connected"
+			if err := repo.PingFieldAppDB(ctx); err != nil {
+				fieldDBStatus = "disconnected"
+			}
+		}
 		handlers.WriteOK(w, "OK", map[string]any{
 			"status":       "ok",
 			"time_wib":     time.Now().In(loc).Format(time.RFC3339),
 			"db":           dbStatus,
+			"field_db":     fieldDBStatus,
 			"face_service": faceClient.Health(ctx),
 		})
 	})
 	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
 
-	// Protected endpoints (JWT Bearer)
-	mux.HandleFunc("GET /api/v1/auth/me", jwtMgr.RequireAuth(authHandler.Me, onUnauth))
-	mux.HandleFunc("GET /api/v1/dashboard", jwtMgr.RequireAuth(dashHandler.GetDashboard, onUnauth))
-	mux.HandleFunc("GET /api/v1/attendance/today", jwtMgr.RequireAuth(attHandler.GetToday, onUnauth))
-	mux.HandleFunc("POST /api/v1/attendance/submit", jwtMgr.RequireAuth(attHandler.Submit, onUnauth))
-	mux.HandleFunc("GET /api/v1/attendance/history", jwtMgr.RequireAuth(attHandler.GetHistory, onUnauth))
-	mux.HandleFunc("GET /api/v1/profile", jwtMgr.RequireAuth(profHandler.GetProfile, onUnauth))
-	mux.HandleFunc("PUT /api/v1/profile", jwtMgr.RequireAuth(profHandler.UpdateProfile, onUnauth))
+	// Protected endpoints (JWT Bearer + blokir otomatis akun Aplikasi Teknisi & Sales)
+	mux.HandleFunc("GET /api/v1/auth/me", requireEmployeeAuth(authHandler.Me))
+	mux.HandleFunc("GET /api/v1/dashboard", requireEmployeeAuth(dashHandler.GetDashboard))
+	mux.HandleFunc("GET /api/v1/attendance/today", requireEmployeeAuth(attHandler.GetToday))
+	mux.HandleFunc("POST /api/v1/attendance/submit", requireEmployeeAuth(attHandler.Submit))
+	mux.HandleFunc("GET /api/v1/attendance/history", requireEmployeeAuth(attHandler.GetHistory))
+	mux.HandleFunc("GET /api/v1/profile", requireEmployeeAuth(profHandler.GetProfile))
+	mux.HandleFunc("PUT /api/v1/profile", requireEmployeeAuth(profHandler.UpdateProfile))
 
 	// Fase 2 endpoints (Slip Gaji, Cuti, Cashbon, Pengumuman)
-	mux.HandleFunc("GET /api/v1/payroll/slip", jwtMgr.RequireAuth(phase2Handler.GetPayslip, onUnauth))
-	mux.HandleFunc("GET /api/v1/leaves", jwtMgr.RequireAuth(phase2Handler.GetLeaves, onUnauth))
-	mux.HandleFunc("POST /api/v1/leaves", jwtMgr.RequireAuth(phase2Handler.CreateLeave, onUnauth))
-	mux.HandleFunc("GET /api/v1/cashbon", jwtMgr.RequireAuth(phase2Handler.GetCashbon, onUnauth))
-	mux.HandleFunc("POST /api/v1/cashbon", jwtMgr.RequireAuth(phase2Handler.CreateCashbon, onUnauth))
-	mux.HandleFunc("GET /api/v1/announcements", jwtMgr.RequireAuth(phase2Handler.GetAnnouncements, onUnauth))
+	mux.HandleFunc("GET /api/v1/payroll/slip", requireEmployeeAuth(phase2Handler.GetPayslip))
+	mux.HandleFunc("GET /api/v1/leaves", requireEmployeeAuth(phase2Handler.GetLeaves))
+	mux.HandleFunc("POST /api/v1/leaves", requireEmployeeAuth(phase2Handler.CreateLeave))
+	mux.HandleFunc("GET /api/v1/cashbon", requireEmployeeAuth(phase2Handler.GetCashbon))
+	mux.HandleFunc("POST /api/v1/cashbon", requireEmployeeAuth(phase2Handler.CreateCashbon))
+	mux.HandleFunc("GET /api/v1/announcements", requireEmployeeAuth(phase2Handler.GetAnnouncements))
 
 	// Kalender Kerja & Kinerja Saya
-	mux.HandleFunc("GET /api/v1/calendar", jwtMgr.RequireAuth(phase2Handler.GetWorkCalendar, onUnauth))
-	mux.HandleFunc("GET /api/v1/performance", jwtMgr.RequireAuth(phase2Handler.GetPerformance, onUnauth))
+	mux.HandleFunc("GET /api/v1/calendar", requireEmployeeAuth(phase2Handler.GetWorkCalendar))
+	mux.HandleFunc("GET /api/v1/performance", requireEmployeeAuth(phase2Handler.GetPerformance))
 
 	// Verifikasi Wajah (Staged Rollout & Enrollment)
-	mux.HandleFunc("GET /api/v1/face/status", jwtMgr.RequireAuth(faceHandler.GetStatus, onUnauth))
-	mux.HandleFunc("POST /api/v1/face/enroll", jwtMgr.RequireAuth(faceHandler.Enroll, onUnauth))
-	mux.HandleFunc("POST /api/v1/face/verify", jwtMgr.RequireAuth(faceHandler.Verify, onUnauth))
-	mux.HandleFunc("POST /api/v1/face/detect-frame", jwtMgr.RequireAuth(faceHandler.DetectFrame, onUnauth))
+	mux.HandleFunc("GET /api/v1/face/status", requireEmployeeAuth(faceHandler.GetStatus))
+	mux.HandleFunc("POST /api/v1/face/enroll", requireEmployeeAuth(faceHandler.Enroll))
+	mux.HandleFunc("POST /api/v1/face/verify", requireEmployeeAuth(faceHandler.Verify))
+	mux.HandleFunc("POST /api/v1/face/detect-frame", requireEmployeeAuth(faceHandler.DetectFrame))
 
 	// Integrasi Internal Server-to-Server (Auto Clock-In/Out Kunjungan Lapangan Teknisi)
 	mux.HandleFunc("POST /api/v1/integrations/field-attendance", fieldHandler.SyncFieldAttendance)

@@ -130,8 +130,10 @@ async function apiRequest(path, { method = 'GET', body = null, json = null, time
   } catch {}
 
   if (res.status === 401) {
+    const msg401 = (payload && payload.message) || 'Sesi login berakhir. Silakan masuk kembali.';
+    state.loginNotice = msg401;
     logout(true);
-    throw new Error((payload && payload.message) || 'Sesi login berakhir. Silakan masuk kembali.');
+    throw new Error(msg401);
   }
   if (!res.ok || (payload && payload.success === false)) {
     throw new Error((payload && payload.message) || `Terjadi kesalahan server (${res.status}).`);
@@ -336,6 +338,7 @@ const state = {
     error: null,
   },
   faceStatus: null,
+  loginNotice: null,
   profileNotice: null,
   clockTimer: null,
 };
@@ -1147,7 +1150,7 @@ function renderLogin() {
           <p class="login-subtitle">Kelola presensi, jadwal kerja, dan slip gaji Anda</p>
         </div>
 
-        <div id="loginErrorSlot"></div>
+        <div id="loginErrorSlot">${state.loginNotice ? `<div class="inline-notice error">${esc(state.loginNotice)}</div>` : ''}</div>
 
         <form id="loginForm" class="form-stack" novalidate>
           <div>
@@ -1248,6 +1251,7 @@ function bindLoginEvents() {
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Memeriksa akun...';
+    state.loginNotice = null;
     errSlot.innerHTML = '';
 
     try {

@@ -229,8 +229,15 @@ $ok8 = ($div27 === 25
     && (int)($rJun['hari_denda_bulan'] ?? -1) === 1);
 echo "8. Rumus 480m + Free 300m + Pro-Rate /25: " . ($ok8 ? "AMAN (15hr habis -> Free 300m aktif -> lebihnya /25)" : "GAGAL: " . json_encode([$rMay, $rJun])) . "\n";
 
+// 9. Blokir Login Aplikasi/Web Absensi khusus untuk pengguna Aplikasi Teknisi & Aplikasi Loewix Sales
+$lgTek = callAbsensiApi('POST', '/api/v1/auth/login', '', ['username' => 'teknisitesting', 'password' => 'test123456']);
+$lgSal = callAbsensiApi('POST', '/api/v1/auth/login', '', ['username' => 'salestesting', 'password' => 'test123456']);
+$ok9 = ($lgTek['http'] === 403 && stripos($lgTek['msg'], 'Aplikasi Teknisi') !== false
+    && $lgSal['http'] === 403 && stripos($lgSal['msg'], 'Aplikasi Loewix Sales') !== false);
+echo "9. Blokir Login Absensi Teknisi & Sales : " . ($ok9 ? "AMAN (Teknisi & Sales ditolak HTTP 403 -> diarahkan ke aplikasi masing-masing)" : "GAGAL: tek=" . json_encode($lgTek) . " sales=" . json_encode($lgSal)) . "\n";
+
 // Bersihkan kembali data tes hari ini agar testkaryawan bersih untuk tes HP
 $cleanTodayTest001();
 
-$allOk = $apkOk && $iosOk && $ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7 && $ok8;
-echo "\nKESIMPULAN: " . ($allOk ? "SEMUA 8 SKENARIO ABSENSI + FACE SERVICE + ATURAN 2027 LULUS 100% (Akun testkaryawan siap dipakai di HP)" : "ADA ITEM YANG PERLU DICEK DI ATAS") . "\n";
+$allOk = $apkOk && $iosOk && $ok1 && $ok2 && $ok3 && $ok4 && $ok5 && $ok6 && $ok7 && $ok8 && $ok9;
+echo "\nKESIMPULAN: " . ($allOk ? "SEMUA 9 SKENARIO ABSENSI + BLOKIR TEKNISI/SALES + ATURAN 2027 LULUS 100%" : "ADA ITEM YANG PERLU DICEK DI ATAS") . "\n";
