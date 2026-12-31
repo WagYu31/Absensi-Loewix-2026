@@ -18,21 +18,24 @@ import (
 var ErrNotFound = errors.New("data tidak ditemukan")
 
 type MySQLRepo struct {
-	db                  *sql.DB
-	fieldDB             *sql.DB
-	fieldSnapMu         sync.RWMutex
-	fieldSnap           *FieldAccountSnapshot
-	publicBaseURL       string
-	uploadAttendanceDir string
-	uploadRootDir       string
+	db                   *sql.DB
+	fieldDB              *sql.DB
+	fieldSnapMu          sync.RWMutex
+	fieldSnap            *FieldAccountSnapshot
+	fieldBlockActiveFrom string
+	fieldBlockLoc        *time.Location
+	publicBaseURL        string
+	uploadAttendanceDir  string
+	uploadRootDir        string
 }
 
 func NewMySQLRepo(db *sql.DB, publicBaseURL, uploadAttendanceDir, uploadRootDir string) *MySQLRepo {
 	return &MySQLRepo{
-		db:                  db,
-		publicBaseURL:       strings.TrimRight(publicBaseURL, "/"),
-		uploadAttendanceDir: uploadAttendanceDir,
-		uploadRootDir:       uploadRootDir,
+		db:                   db,
+		fieldBlockActiveFrom: DefaultFieldBlockActiveFrom,
+		publicBaseURL:        strings.TrimRight(publicBaseURL, "/"),
+		uploadAttendanceDir:  uploadAttendanceDir,
+		uploadRootDir:        uploadRootDir,
 	}
 }
 

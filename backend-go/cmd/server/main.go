@@ -51,6 +51,7 @@ func main() {
 	cancelPing()
 
 	repo := repository.NewMySQLRepo(db, cfg.PublicBaseURL, cfg.UploadAttendanceDir, cfg.UploadRootDir)
+	repo.SetFieldBlockPolicy(cfg.FieldSyncActiveFrom, loc)
 	if fieldDSN := cfg.FieldMySQLDSN(); fieldDSN != "" {
 		fieldDB, errField := sql.Open("mysql", fieldDSN)
 		if errField != nil {

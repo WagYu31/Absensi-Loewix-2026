@@ -8,9 +8,10 @@ import (
 )
 
 const (
-	TeknisiAppPortalBlockMsg = "Akses ditutup: Akun Teknisi tidak menggunakan Aplikasi/Web Absensi. Silakan gunakan Aplikasi Teknisi Loewix (dan Mesin Fingerprint saat di kantor)."
-	SalesAppPortalBlockMsg   = "Akses ditutup: Akun Sales tidak menggunakan Aplikasi/Web Absensi. Silakan gunakan Aplikasi Loewix Sales (dan Mesin Fingerprint saat di kantor)."
-	fieldSnapshotTTL         = 60 * time.Second
+	DefaultFieldBlockActiveFrom = "2027-01-01"
+	TeknisiAppPortalBlockMsg    = "Akses ditutup: Akun Teknisi tidak menggunakan Aplikasi/Web Absensi. Silakan gunakan Aplikasi Teknisi Loewix (dan Mesin Fingerprint saat di kantor)."
+	SalesAppPortalBlockMsg      = "Akses ditutup: Akun Sales tidak menggunakan Aplikasi/Web Absensi. Silakan gunakan Aplikasi Loewix Sales (dan Mesin Fingerprint saat di kantor)."
+	fieldSnapshotTTL            = 60 * time.Second
 )
 
 type FieldAccountSnapshot struct {
@@ -19,6 +20,7 @@ type FieldAccountSnapshot struct {
 	SalesNIKs       map[string]bool
 	SalesNames      map[string]bool
 	BlockedMsgByNIP map[string]string
+	TestFieldNIPs   map[string]bool
 	FetchedAt       time.Time
 }
 
@@ -27,6 +29,40 @@ func (r *MySQLRepo) SetFieldAppDB(db *sql.DB) {
 	defer r.fieldSnapMu.Unlock()
 	r.fieldDB = db
 	r.fieldSnap = nil
+}
+
+func (r *MySQLRepo) SetFieldBlockPolicy(activeFrom string, loc *time.Location) {
+	r.fieldSnapMu.Lock()
+	defer r.fieldSnapMu.Unlock()
+	r.fieldBlockActiveFrom = strings.TrimSpace(activeFrom)
+	r.fieldBlockLoc = loc
+}
+
+func (r *MySQLRepo) fieldPolicyNowYMD() (string, string) {
+	r.fieldSnapMu.RLock()
+	af := strings.TrimSpace(r.fieldBlockActiveFrom)
+	loc := r.fieldBlockLoc
+	r.fieldSnapMu.RUnlock()
+	if af == "" {
+		af = DefaultFieldBlockActiveFrom
+	}
+	if loc == nil {
+		var err error
+		loc, err = time.LoadLocation("Asia/Jakarta")
+		if err != nil {
+			loc = time.FixedZone("WIB", 7*3600)
+		}
+	}
+	return time.Now().In(loc).Format("2006-01-02"), af
+}
+
+func isRestrictedFieldTestEmployee(emp *Employee) bool {
+	if emp == nil {
+		return false
+	}
+	nip := strings.ToUpper(strings.TrimSpace(emp.NIP))
+	nik := cleanFieldIDKey(emp.NIK)
+	return nip == "TEST002" || nip == "TEST003" || nik == "999002" || nik == "999003"
 }
 
 func (r *MySQLRepo) PingFieldAppDB(ctx context.Context) error {
@@ -83,9 +119,26 @@ func ClassifyRestrictedFieldApp(emp *Employee, snap *FieldAccountSnapshot) (stri
 	return "", ""
 }
 
-func (r *MySQLRepo) CheckRestrictedFieldApp(ctx context.Context, emp *Employee) (string, string) {
-	snap := r.getOrRefreshFieldSnapshot(ctx)
+// ClassifyRestrictedFieldAppAt mengecek apakah blokir akses Aplikasi/Web Absensi
+// sudah berlaku pada tanggal WIB tertentu (default mulai 2027-01-01; akun testing TEST002/TEST003 langsung aktif untuk uji coba).
+func ClassifyRestrictedFieldAppAt(emp *Employee, snap *FieldAccountSnapshot, dateYMD, activeFrom string) (string, string) {
+	if emp == nil || snap == nil {
+		return "", ""
+	}
+	af := strings.TrimSpace(activeFrom)
+	if !isRestrictedFieldTestEmployee(emp) && af != "" && dateYMD != "" && dateYMD < af {
+		return "", ""
+	}
 	return ClassifyRestrictedFieldApp(emp, snap)
+}
+
+func (r *MySQLRepo) CheckRestrictedFieldApp(ctx context.Context, emp *Employee) (string, string) {
+	dateYMD, activeFrom := r.fieldPolicyNowYMD()
+	if !isRestrictedFieldTestEmployee(emp) && activeFrom != "" && dateYMD < activeFrom {
+		return "", ""
+	}
+	snap := r.getOrRefreshFieldSnapshot(ctx)
+	return ClassifyRestrictedFieldAppAt(emp, snap, dateYMD, activeFrom)
 }
 
 func (r *MySQLRepo) CheckRestrictedFieldAppByNIP(ctx context.Context, nip string) (string, string) {
@@ -93,8 +146,16 @@ func (r *MySQLRepo) CheckRestrictedFieldAppByNIP(ctx context.Context, nip string
 	if cleanNIP == "" || strings.EqualFold(cleanNIP, "TEST001") {
 		return "", ""
 	}
+	dateYMD, activeFrom := r.fieldPolicyNowYMD()
+	isTestNIP := strings.EqualFold(cleanNIP, "TEST002") || strings.EqualFold(cleanNIP, "TEST003")
+	if !isTestNIP && activeFrom != "" && dateYMD < activeFrom {
+		return "", ""
+	}
 	snap := r.getOrRefreshFieldSnapshot(ctx)
 	if snap == nil {
+		return "", ""
+	}
+	if !isTestNIP && !snap.TestFieldNIPs[strings.ToUpper(cleanNIP)] && activeFrom != "" && dateYMD < activeFrom {
 		return "", ""
 	}
 	if msg, blocked := snap.BlockedMsgByNIP[cleanNIP]; blocked {
@@ -140,6 +201,7 @@ func (r *MySQLRepo) loadFieldAccountSnapshot(ctx context.Context, fdb *sql.DB) (
 		SalesNIKs:       make(map[string]bool),
 		SalesNames:      make(map[string]bool),
 		BlockedMsgByNIP: make(map[string]string),
+		TestFieldNIPs:   make(map[string]bool),
 		FetchedAt:       time.Now(),
 	}
 
@@ -276,8 +338,12 @@ func (r *MySQLRepo) loadFieldAccountSnapshot(ctx context.Context, fdb *sql.DB) (
 			for rowsEmp.Next() {
 				var e Employee
 				if rowsEmp.Scan(&e.NIP, &e.NIK, &e.Nama, &e.Jabatan) == nil {
+					cleanEmpNIP := strings.TrimSpace(e.NIP)
+					if isRestrictedFieldTestEmployee(&e) && cleanEmpNIP != "" {
+						snap.TestFieldNIPs[strings.ToUpper(cleanEmpNIP)] = true
+					}
 					if _, msg := ClassifyRestrictedFieldApp(&e, snap); msg != "" {
-						snap.BlockedMsgByNIP[strings.TrimSpace(e.NIP)] = msg
+						snap.BlockedMsgByNIP[cleanEmpNIP] = msg
 					}
 				}
 			}

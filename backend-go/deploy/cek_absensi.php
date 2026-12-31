@@ -229,12 +229,64 @@ $ok8 = ($div27 === 25
     && (int)($rJun['hari_denda_bulan'] ?? -1) === 1);
 echo "8. Rumus 480m + Free 300m + Pro-Rate /25: " . ($ok8 ? "AMAN (15hr habis -> Free 300m aktif -> lebihnya /25)" : "GAGAL: " . json_encode([$rMay, $rJun])) . "\n";
 
-// 9. Blokir Login Aplikasi/Web Absensi khusus untuk pengguna Aplikasi Teknisi & Aplikasi Loewix Sales
+// 9. Blokir Login Aplikasi/Web Absensi khusus Teknisi & Sales (aktif otomatis mulai 2027-01-01; sebelum tgl 1 karyawan asli tetap BISA login)
 $lgTek = callAbsensiApi('POST', '/api/v1/auth/login', '', ['username' => 'teknisitesting', 'password' => 'test123456']);
 $lgSal = callAbsensiApi('POST', '/api/v1/auth/login', '', ['username' => 'salestesting', 'password' => 'test123456']);
-$ok9 = ($lgTek['http'] === 403 && stripos($lgTek['msg'], 'Aplikasi Teknisi') !== false
+$testBlockOk = ($lgTek['http'] === 403 && stripos($lgTek['msg'], 'Aplikasi Teknisi') !== false
     && $lgSal['http'] === 403 && stripos($lgSal['msg'], 'Aplikasi Loewix Sales') !== false);
-echo "9. Blokir Login Absensi Teknisi & Sales : " . ($ok9 ? "AMAN (Teknisi & Sales ditolak HTTP 403 -> diarahkan ke aplikasi masing-masing)" : "GAGAL: tek=" . json_encode($lgTek) . " sales=" . json_encode($lgSal)) . "\n";
+
+$pre2027RealOk = true;
+$pre2027Note = 'aktif penuh mulai 2027-01-01';
+$apiEnvFile = $baseDir . '/api-go/.env';
+if (is_file($apiEnvFile)) {
+    $jwtSecret = '';
+    foreach (file($apiEnvFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $ln) {
+        if (strpos($ln, 'JWT_SECRET=') === 0) {
+            $jwtSecret = trim(substr($ln, strlen('JWT_SECRET=')));
+            break;
+        }
+    }
+    if ($jwtSecret !== '') {
+        $resRealTek = $conn->query("
+            SELECT u.username, k.nip, COALESCE(k.nik, '') AS nik
+            FROM users u
+            JOIN karyawan k ON k.nip = u.nip
+            WHERE u.role = 'karyawan'
+              AND k.deleted_at IS NULL
+              AND LOWER(COALESCE(k.status_karyawan, '')) = 'aktif'
+              AND (LOWER(u.username) = 'pato15' OR LOWER(COALESCE(k.jabatan, '')) LIKE '%teknisi%')
+              AND k.nip NOT IN ('TEST001', 'TEST002', 'TEST003')
+            ORDER BY (LOWER(u.username) = 'pato15') DESC
+            LIMIT 1
+        ");
+        if ($resRealTek && ($rt = $resRealTek->fetch_assoc())) {
+            $b64u = static fn(string $s): string => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+            $hdr = $b64u(json_encode(['alg' => 'HS256', 'typ' => 'JWT']));
+            $nowTs = time();
+            $pld = $b64u(json_encode([
+                'nip'      => $rt['nip'],
+                'nik'      => $rt['nik'],
+                'role'     => 'karyawan',
+                'username' => $rt['username'],
+                'sub'      => $rt['nip'],
+                'iss'      => 'absensi-loewix-api',
+                'iat'      => $nowTs,
+                'exp'      => $nowTs + 30,
+            ]));
+            $sig = $b64u(hash_hmac('sha256', $hdr . '.' . $pld, $jwtSecret, true));
+            $meReal = callAbsensiApi('GET', '/api/v1/auth/me', $hdr . '.' . $pld . '.' . $sig);
+            if ($todayYmd < '2027-01-01') {
+                $pre2027RealOk = ($meReal['http'] === 200 && $meReal['success']);
+                $pre2027Note = $rt['username'] . ' BISA akses hari ini (' . $todayYmd . '), otomatis terkunci mulai 2027-01-01';
+            } else {
+                $pre2027RealOk = ($meReal['http'] === 401);
+                $pre2027Note = $rt['username'] . ' otomatis terkunci mulai 2027-01-01';
+            }
+        }
+    }
+}
+$ok9 = $testBlockOk && $pre2027RealOk;
+echo "9. Blokir Absensi Teknisi/Sales (Tgl 1) : " . ($ok9 ? "AMAN (Simulasi OK & " . $pre2027Note . ")" : "GAGAL: tek=" . json_encode($lgTek) . " sales=" . json_encode($lgSal) . " realOk=" . ($pre2027RealOk ? '1' : '0')) . "\n";
 
 // Bersihkan kembali data tes hari ini agar testkaryawan bersih untuk tes HP
 $cleanTodayTest001();

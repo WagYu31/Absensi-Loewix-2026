@@ -86,4 +86,32 @@ func TestClassifyRestrictedFieldApp(t *testing.T) {
 			t.Fatalf("%s: expected non-empty block message", tc.name)
 		}
 	}
+
+	// Sebelum 2027-01-01 (mis. 2026-12-31): Teknisi & Sales asli TETAP BISA login Absensi,
+	// hanya akun testing (TEST002 / TEST003) yang terkunci untuk kebutuhan self-check.
+	realTek := &Employee{NIP: "24025", NIK: "503", Nama: "Robi Hidayat", Jabatan: "Teknisi"}
+	realSal := &Employee{NIP: "51884", NIK: "554", Nama: "Vahmi Wahpudin", Jabatan: "Sales"}
+	testTek := &Employee{NIP: "TEST002", NIK: "999002", Nama: "Teknisi Testing", Jabatan: "Teknisi Testing"}
+	testSal := &Employee{NIP: "TEST003", NIK: "999003", Nama: "Sales Testing", Jabatan: "Sales Testing"}
+
+	if k, _ := ClassifyRestrictedFieldAppAt(realTek, snap, "2026-12-31", DefaultFieldBlockActiveFrom); k != "" {
+		t.Fatalf("expected real Teknisi NOT blocked on 2026-12-31, got %q", k)
+	}
+	if k, _ := ClassifyRestrictedFieldAppAt(realSal, snap, "2026-12-31", DefaultFieldBlockActiveFrom); k != "" {
+		t.Fatalf("expected real Sales NOT blocked on 2026-12-31, got %q", k)
+	}
+	if k, _ := ClassifyRestrictedFieldAppAt(testTek, snap, "2026-12-31", DefaultFieldBlockActiveFrom); k != "teknisi" {
+		t.Fatalf("expected Teknisi Testing blocked on 2026-12-31 for self-check, got %q", k)
+	}
+	if k, _ := ClassifyRestrictedFieldAppAt(testSal, snap, "2026-12-31", DefaultFieldBlockActiveFrom); k != "sales" {
+		t.Fatalf("expected Sales Testing blocked on 2026-12-31 for self-check, got %q", k)
+	}
+
+	// Mulai 2027-01-01 (tgl 1): Teknisi & Sales asli otomatis terkunci dari Aplikasi/Web Absensi.
+	if k, _ := ClassifyRestrictedFieldAppAt(realTek, snap, "2027-01-01", DefaultFieldBlockActiveFrom); k != "teknisi" {
+		t.Fatalf("expected real Teknisi blocked starting 2027-01-01, got %q", k)
+	}
+	if k, _ := ClassifyRestrictedFieldAppAt(realSal, snap, "2027-01-01", DefaultFieldBlockActiveFrom); k != "sales" {
+		t.Fatalf("expected real Sales blocked starting 2027-01-01, got %q", k)
+	}
 }

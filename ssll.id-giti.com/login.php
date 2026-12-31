@@ -34,7 +34,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             );
             $ver = @filemtime(__DIR__ . '/ios/app.js') ?: '20261230b';
             $targetUrl = $isMobile ? ('/ios/index.php?v=' . $ver) : 'index.php?denied=karyawan';
-            $msg = 'Akses ditolak! Web Klasik khusus Super Admin, HRD, dan Owner. Karyawan kantor masuk melalui Aplikasi Absensi, sedangkan Teknisi & Sales wajib menggunakan Aplikasi Teknisi / Loewix Sales masing-masing.';
+            date_default_timezone_set('Asia/Jakarta');
+            $msg = (date('Y-m-d') >= '2027-01-01')
+                ? 'Akses ditolak! Web Klasik khusus Super Admin, HRD, dan Owner. Karyawan kantor masuk melalui Aplikasi Absensi, sedangkan Teknisi & Sales wajib menggunakan Aplikasi Teknisi / Loewix Sales masing-masing.'
+                : 'Akses ditolak! Web Klasik khusus Super Admin, HRD, dan Owner. Akun Karyawan wajib masuk melalui Aplikasi Absensi.';
             echo "<script>alert(" . json_encode($msg) . "); window.location.href = " . json_encode($targetUrl) . ";</script>";
             exit();
         }
