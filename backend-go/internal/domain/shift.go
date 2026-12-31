@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -164,19 +165,37 @@ func ShiftStandardEndMinutes(shiftCode string, dt time.Time) int {
 	}
 }
 
-// MinFieldCheckOutMinutes menghitung batas minimal jam pulang lapangan (dalam menit sejak 00:00)
+// FieldStandardEndMinutes mengembalikan jam pulang dasar kunjungan lapangan:
+//   - Sales: pukul 18:00 WIB pada Senin–Jumat, pukul 13:00 WIB pada Sabtu.
+//   - Teknisi (lainnya): mengikuti ShiftStandardEndMinutes (Shift M 17:30, Sabtu 13:00).
+func FieldStandardEndMinutes(source, shiftCode string, dt time.Time) int {
+	if strings.EqualFold(strings.TrimSpace(source), "sales") {
+		if dt.Weekday() == time.Saturday {
+			return 13 * 60 // 13:00
+		}
+		return 18 * 60 // 18:00
+	}
+	return ShiftStandardEndMinutes(shiftCode, dt)
+}
+
+// MinFieldCheckOutMinutes menghitung batas minimal jam pulang lapangan (default Teknisi / shift).
+func MinFieldCheckOutMinutes(shiftCode, nip string, dt time.Time, distKm float64) (minMinutes int, tierLabel string) {
+	return MinFieldCheckOutMinutesForSource("teknisi", shiftCode, nip, dt, distKm)
+}
+
+// MinFieldCheckOutMinutesForSource menghitung batas minimal jam pulang lapangan (dalam menit sejak 00:00)
 // sesuai Opsi A berdasarkan jarak lurus GPS lokasi customer dari Kantor PIK:
-//   - Dekat (< 15 km): buffer 0 menit (mis. Shift M tetap >= 17:30; Sabtu >= 13:00)
-//   - Menengah (15 - < 25 km): buffer 60 menit (mis. Shift M >= 16:30; Sabtu >= 12:00)
-//   - Jauh (25 - 40 km, mis. Depok/Bekasi): buffer 90 menit (mis. Shift M >= 16:00; Sabtu >= 11:30)
-//   - Luar Kota (> 40 km, mis. Bogor/Cikarang): buffer 120 menit (mis. Shift M >= 15:30; Sabtu >= 11:15)
+//   - Dekat (< 15 km): buffer 0 menit (Teknisi >= 17:30, Sales >= 18:00, Sabtu >= 13:00)
+//   - Menengah (15 - < 25 km): buffer 60 menit (Teknisi >= 16:30, Sales >= 17:00, Sabtu >= 12:00)
+//   - Jauh (25 - 40 km, mis. Depok/Bekasi): buffer 90 menit (Teknisi >= 16:00, Sales >= 16:30, Sabtu >= 11:30)
+//   - Luar Kota (> 40 km, mis. Bogor/Cikarang): buffer 120 menit (Teknisi >= 15:30, Sales >= 16:00, Sabtu >= 11:15)
 //
 // Selalu dijaga minimal pukul 11:15 (675 menit) agar tidak pernah terkena filter error pulang (< 11:00).
-func MinFieldCheckOutMinutes(shiftCode, nip string, dt time.Time, distKm float64) (minMinutes int, tierLabel string) {
+func MinFieldCheckOutMinutesForSource(source, shiftCode, nip string, dt time.Time, distKm float64) (minMinutes int, tierLabel string) {
 	if shiftCode == "TEST" || nip == "TEST001" {
 		return 0, "Test Bypass"
 	}
-	baseEnd := ShiftStandardEndMinutes(shiftCode, dt)
+	baseEnd := FieldStandardEndMinutes(source, shiftCode, dt)
 	buffer := 0
 	switch {
 	case distKm > 40.0:

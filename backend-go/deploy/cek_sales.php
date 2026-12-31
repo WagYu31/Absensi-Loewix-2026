@@ -13,7 +13,7 @@ echo "=== VERIFIKASI END-TO-END AUTO-ABSENSI SALES ===\n";
 $secretFile = $webroot . '/api-go/.field_sync_secret';
 $tekSecretFile = '/www/wwwroot/teknisi-api-github.id-giti.com/storage/app/.absensi_field_sync_secret';
 $tekPubDir = '/www/wwwroot/teknisi-api-github.id-giti.com/public';
-$otaApkFile = '/www/wwwroot/jadwal.id-giti.com/staff/download/LoewixSales-v1.9.15.apk';
+$otaApkFile = '/www/wwwroot/jadwal.id-giti.com/staff/download/LoewixSales-v2.2.1.apk';
 $otaVerFile = '/www/wwwroot/jadwal.id-giti.com/staff/api_sales_version.php';
 
 $secret = is_readable($secretFile) ? trim((string)file_get_contents($secretFile)) : '';
@@ -34,11 +34,11 @@ foreach ($hookFiles as $hf) {
     }
 }
 $otaOk = is_file($otaApkFile) && filesize($otaApkFile) > 15000000
-    && is_file($otaVerFile) && strpos((string)file_get_contents($otaVerFile), '1.9.15') !== false;
+    && is_file($otaVerFile) && strpos((string)file_get_contents($otaVerFile), '2.2.1') !== false;
 
 echo "[File & OTA] Secret Match   : " . ($secretOk ? "OK" : "GAGAL") . "\n";
 echo "[File & OTA] Hook API Sales : " . ($hookOk ? "OK (clockin + clockout + report aktif)" : "BELUM UPDATE (jalankan install_aapanel.sh)") . "\n";
-echo "[File & OTA] APK v1.9.15    : " . ($otaOk ? "OK (siap download OTA)" : "BELUM ADA (jalankan install_aapanel.sh)") . "\n\n";
+echo "[File & OTA] APK v2.2.1     : " . ($otaOk ? "OK (siap download OTA)" : "BELUM ADA (jalankan install_aapanel.sh)") . "\n\n";
 
 function hitSalesFieldApi(string $secret, array $payload): array {
     $ch = curl_init('http://127.0.0.1:8080/api/v1/integrations/field-attendance');
@@ -114,16 +114,16 @@ $r4 = hitSalesFieldApi($secret, [
 $ok4 = (($r4['data']['synced'] ?? true) === false && ($r4['data']['reason'] ?? '') === 'has_remaining_task_today' && empty($r4['data']['must_return_office']));
 echo "4. Selesai Toko #1 (Masih Ada Toko #2)  : " . ($ok4 ? "AMAN (belum dicatat pulang sampai kunjungan terakhir)" : "GAGAL: " . json_encode($r4)) . "\n";
 
-// 5. Clock-Out Dekat Kantor (<15 km) jam 14:00 (kunjungan terakhir) -> terkunci + animasi warning ke kantor
+// 5. Clock-Out Depok (~30 km) jam 16:15 (< 16:30 karena Sales pulang dasar 18:00 - 90m = 16:30) -> terkunci
 $r5 = hitSalesFieldApi($secret, [
     'source' => 'sales', 'nik' => '999003', 'nama' => 'Sales Testing', 'tipe_absen' => 'pulang',
-    'latitude' => -6.1450, 'longitude' => 106.7550, 'timestamp' => '2026-12-28 14:00:00',
+    'latitude' => -6.3910, 'longitude' => 106.8220, 'timestamp' => '2026-12-28 16:15:00',
     'has_remaining_task_today' => false,
 ]);
-$ok5 = (($r5['data']['synced'] ?? true) === false && ($r5['data']['must_return_office'] ?? false) === true);
-echo "5. Clock-Out Dekat (<15km) jam 14:00    : " . ($ok5 ? "AMAN (Terkunci + Animasi Peringatan Ke Kantor)" : "GAGAL: " . json_encode($r5)) . "\n";
+$ok5 = (($r5['data']['synced'] ?? true) === false && ($r5['data']['must_return_office'] ?? false) === true && ($r5['data']['min_checkout_time'] ?? '') === '16:30');
+echo "5. Clock-Out Depok (30km) jam 16:15     : " . ($ok5 ? "AMAN (Terkunci sblm 16:30 — patokan pulang Sales 18:00)" : "GAGAL: " . json_encode($r5)) . "\n";
 
-// 6. Selesai kunjungan terakhir di Depok (~30 km) jam 16:40 (>= 16:00) -> Absen Pulang APPROVED otomatis
+// 6. Selesai kunjungan terakhir di Depok (~30 km) jam 16:40 (>= 16:30) -> Absen Pulang APPROVED otomatis
 $r6 = hitSalesFieldApi($secret, [
     'source' => 'sales', 'nik' => '999003', 'nama' => 'Sales Testing', 'tipe_absen' => 'pulang',
     'customer_nama' => 'Toko CCTV Depok 2', 'alamat' => 'Depok',

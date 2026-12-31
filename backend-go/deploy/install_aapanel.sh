@@ -593,10 +593,10 @@ EOFPHP
     echo "    OK: OTA Aplikasi Teknisi v4.0.39 aktif di jadwal.id-giti.com!"
   fi
 
-  echo "==> 3e. Menyiapkan update OTA APK Loewix Sales v1.9.15 di ${JADWAL_STAFF}..."
-  SALES_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/sales-v1.9.15/LoewixSales-v1.9.15.apk"
-  SALES_APK_SHA="f5124c3ce6920945923c98b6fc7287abffbcac4c0829c77fa1a60a7a46c6cdb0"
-  SALES_APK_DST="${JADWAL_STAFF}/download/LoewixSales-v1.9.15.apk"
+  echo "==> 3e. Menyiapkan update OTA APK Loewix Sales v2.2.1 di ${JADWAL_STAFF}..."
+  SALES_APK_URL="https://github.com/WagYu31/Absensi-Loewix-2026/releases/download/sales-v2.2.1/LoewixSales-v2.2.1.apk"
+  SALES_APK_SHA="f85304b35c20990f4a24ecb266d086e721354c157112363eb069ab86c15cdaf6"
+  SALES_APK_DST="${JADWAL_STAFF}/download/LoewixSales-v2.2.1.apk"
   NEED_SALES_DL=1
   if [[ -f "${SALES_APK_DST}" ]]; then
     CUR_SALES_SHA=$(sha256sum "${SALES_APK_DST}" | awk '{print tolower($1)}')
@@ -607,21 +607,21 @@ EOFPHP
   SALES_APK_READY=0
   if [[ "${NEED_SALES_DL}" -eq 0 ]]; then
     SALES_APK_READY=1
-    echo "    + APK LoewixSales-v1.9.15.apk sudah up-to-date."
+    echo "    + APK LoewixSales-v2.2.1.apk sudah up-to-date."
   else
-    echo "    + Mengunduh LoewixSales-v1.9.15.apk dari GitHub Releases..."
+    echo "    + Mengunduh LoewixSales-v2.2.1.apk dari GitHub Releases..."
     if curl -fL --retry 3 --connect-timeout 15 -o "${SALES_APK_DST}.tmp" "${SALES_APK_URL}"; then
       DL_SALES_SHA=$(sha256sum "${SALES_APK_DST}.tmp" | awk '{print tolower($1)}')
       if [[ "${DL_SALES_SHA}" == "${SALES_APK_SHA}" ]]; then
         mv -f "${SALES_APK_DST}.tmp" "${SALES_APK_DST}"
         SALES_APK_READY=1
       else
-        echo "PERINGATAN: SHA-256 LoewixSales-v1.9.15.apk tidak cocok, unduhan dibatalkan."
+        echo "PERINGATAN: SHA-256 LoewixSales-v2.2.1.apk tidak cocok, unduhan dibatalkan."
         rm -f "${SALES_APK_DST}.tmp"
       fi
     else
       rm -f "${SALES_APK_DST}.tmp"
-      echo "PERINGATAN: Gagal mengunduh LoewixSales-v1.9.15.apk dari GitHub Releases."
+      echo "PERINGATAN: Gagal mengunduh LoewixSales-v2.2.1.apk dari GitHub Releases."
     fi
   fi
 
@@ -635,15 +635,15 @@ header('Access-Control-Allow-Methods: GET');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
-$apkUrl = 'https://jadwal.id-giti.com/staff/download/LoewixSales-v1.9.15.apk?v=' . time();
-$msg = 'Pembaruan v1.9.15: Sinkronisasi otomatis absensi kunjungan lapangan & indikator peringatan jam pulang kantor.';
+$apkUrl = 'https://jadwal.id-giti.com/staff/download/LoewixSales-v2.2.1.apk?v=' . time();
+$msg = 'Pembaruan v2.2.1: Penyesuaian jam pulang kunjungan lapangan Sales (patokan 18:00 WIB & Sabtu 13:00 WIB), Kompas HP real-time, & Mode Navigasi Turn-by-Turn!';
 
 $response = [
     'status'         => 'success',
-    'latest_version' => '1.9.15',
-    'min_version'    => '1.9.15',
-    'version'        => '1.9.15',
-    'version_code'   => 250,
+    'latest_version' => '2.2.1',
+    'min_version'    => '2.2.1',
+    'version'        => '2.2.1',
+    'version_code'   => 290,
     'force_update'   => true,
     'update_url'     => $apkUrl,
     'download_url'   => $apkUrl,
@@ -651,10 +651,10 @@ $response = [
     'force_message'  => $msg,
     'changelog'      => $msg,
     'data' => [
-        'latest_version' => '1.9.15',
-        'min_version'    => '1.9.15',
-        'version'        => '1.9.15',
-        'version_code'   => 250,
+        'latest_version' => '2.2.1',
+        'min_version'    => '2.2.1',
+        'version'        => '2.2.1',
+        'version_code'   => 290,
         'force_update'   => true,
         'update_url'     => $apkUrl,
         'download_url'   => $apkUrl,
@@ -679,7 +679,7 @@ EOFSALESPHP
     if id -u www >/dev/null 2>&1; then
       chown www:www "${SALES_APK_DST}" "${JADWAL_STAFF}/api_sales_version.php"
     fi
-    echo "    OK: OTA Aplikasi Loewix Sales v1.9.15 aktif di jadwal.id-giti.com!"
+    echo "    OK: OTA Aplikasi Loewix Sales v2.2.1 aktif di jadwal.id-giti.com!"
   fi
 fi
 

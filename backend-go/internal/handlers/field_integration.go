@@ -236,8 +236,8 @@ func (h *FieldIntegrationHandler) SyncFieldAttendance(w http.ResponseWriter, r *
 	}
 
 	// tipe == "pulang" (Opsi A berdasarkan jarak GPS dari kantor PIK)
-	stdEndMin := domain.ShiftStandardEndMinutes(effShift, eventTime)
-	minOutMin, tierLabel := domain.MinFieldCheckOutMinutes(effShift, emp.NIP, eventTime, distKm)
+	stdEndMin := domain.FieldStandardEndMinutes(req.Source, effShift, eventTime)
+	minOutMin, tierLabel := domain.MinFieldCheckOutMinutesForSource(req.Source, effShift, emp.NIP, eventTime, distKm)
 	currMin := eventTime.Hour()*60 + eventTime.Minute()
 
 	if !shiftInfo.IsBypass && req.HasRemainingTaskToday && currMin < stdEndMin {

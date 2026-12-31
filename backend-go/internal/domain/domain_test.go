@@ -208,6 +208,30 @@ func TestMinFieldCheckOutMinutes(t *testing.T) {
 		}
 	}
 
+	salesCases := []struct {
+		name      string
+		shiftCode string
+		dt        time.Time
+		distKm    float64
+		wantMin   int
+		wantTier  string
+	}{
+		{"Sales Dekat PIK (<15km) Senin (patokan 18:00 meski shift S)", "S", mon, 8.4, 18 * 60, "Dekat <15km"},
+		{"Sales Menengah BSD (15-25km) Senin (patokan 18:00 meski shift P)", "P", mon, 20.0, 17 * 60, "Menengah 15-25km"},
+		{"Sales Jauh Depok/Bekasi (25-40km) Senin", "M", mon, 32.5, 16*60 + 30, "Jauh 25-40km"},
+		{"Sales Luar Kota Bogor (>40km) Senin", "S", mon, 48.2, 16 * 60, "Luar Kota >40km"},
+		{"Sales Dekat PIK (<15km) Sabtu (13:00)", "S", sat, 5.0, 13 * 60, "Dekat <15km"},
+		{"Sales Menengah BSD (15-25km) Sabtu (12:00)", "P", sat, 18.0, 12 * 60, "Menengah 15-25km"},
+		{"Sales Jauh Depok/Bekasi (25-40km) Sabtu (11:30)", "T", sat, 28.0, 11*60 + 30, "Jauh 25-40km"},
+		{"Sales Luar Kota Bogor (>40km) Sabtu (floor 11:15)", "S", sat, 55.0, 11*60 + 15, "Luar Kota >40km"},
+	}
+	for _, tc := range salesCases {
+		gotMin, gotTier := MinFieldCheckOutMinutesForSource("sales", tc.shiftCode, "51884", tc.dt, tc.distKm)
+		if gotMin != tc.wantMin || gotTier != tc.wantTier {
+			t.Fatalf("%s: got (%d, %q), want (%d, %q)", tc.name, gotMin, gotTier, tc.wantMin, tc.wantTier)
+		}
+	}
+
 	if gotMin, _ := MinFieldCheckOutMinutes("TEST", "TEST001", mon, 2.0); gotMin != 0 {
 		t.Fatalf("expected TEST bypass to return 0 min, got %d", gotMin)
 	}
